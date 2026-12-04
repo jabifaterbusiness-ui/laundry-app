@@ -64,6 +64,8 @@ export async function getOne(req: Request, res: Response) {
   const operation = await getSyncOperation(id, {
     businessId,
     branchId,
+    actorUserId: req.user!.id,
+    actorRole: req.user!.securityRole,
   });
 
   res.status(200).json(operation);

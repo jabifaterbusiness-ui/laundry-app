@@ -258,6 +258,62 @@ describe("enqueueSyncOperation", () => {
     });
   });
 
+  it("rejects reuse of an idempotency key by a different actor", async () => {
+    const existing = {
+      id: "sync-existing",
+      businessId: BUSINESS_A,
+      branchId: BRANCH_A,
+      actorUserId: USER_A,
+      clientOperationId: "client-duplicate",
+      operationType: "ORDER_CREATE",
+      status: "PENDING",
+      payloadVersion: 1,
+      payload: validPayloads.ORDER_CREATE,
+    };
+
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(existing);
+    prismaMock.user.findFirst.mockResolvedValue({ id: "user-B" });
+
+    await expect(
+      enqueueSyncOperation({
+        context: { ...baseContext, actorUserId: "user-B" },
+        clientOperationId: "client-duplicate",
+        operationType: "ORDER_CREATE",
+        payload: validPayloads.ORDER_CREATE,
+      }),
+    ).rejects.toThrow("Client operation ID is already used in this business");
+
+    expect(prismaMock.offlineSyncOperation.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects reuse of an idempotency key from a different branch", async () => {
+    const existing = {
+      id: "sync-existing",
+      businessId: BUSINESS_A,
+      branchId: BRANCH_A,
+      actorUserId: USER_A,
+      clientOperationId: "client-duplicate",
+      operationType: "ORDER_CREATE",
+      status: "PENDING",
+      payloadVersion: 1,
+      payload: validPayloads.ORDER_CREATE,
+    };
+
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(existing);
+    prismaMock.branch.findFirst.mockResolvedValue({ id: "branch-B" });
+
+    await expect(
+      enqueueSyncOperation({
+        context: { ...baseContext, branchId: "branch-B" },
+        clientOperationId: "client-duplicate",
+        operationType: "ORDER_CREATE",
+        payload: validPayloads.ORDER_CREATE,
+      }),
+    ).rejects.toThrow("Client operation ID is already used in this business");
+
+    expect(prismaMock.offlineSyncOperation.create).not.toHaveBeenCalled();
+  });
+
   it("does not treat a duplicate from another business as the caller's operation", async () => {
     prismaMock.offlineSyncOperation.create.mockRejectedValue(
       Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
@@ -293,10 +349,7 @@ describe("getSyncOperation", () => {
     prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(operation);
 
     await expect(
-      getSyncOperation("sync-1", {
-        businessId: BUSINESS_A,
-        branchId: BRANCH_A,
-      }),
+      getSyncOperation("sync-1", baseContext),
     ).resolves.toEqual(operation);
 
     expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenCalledWith({
@@ -304,6 +357,7 @@ describe("getSyncOperation", () => {
         id: "sync-1",
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
       },
     });
   });
@@ -313,8 +367,8 @@ describe("getSyncOperation", () => {
 
     await expect(
       getSyncOperation("sync-1", {
+        ...baseContext,
         businessId: BUSINESS_B,
-        branchId: BRANCH_A,
       }),
     ).rejects.toThrow("Sync operation not found");
   });
@@ -324,10 +378,33 @@ describe("getSyncOperation", () => {
 
     await expect(
       getSyncOperation("sync-1", {
-        businessId: BUSINESS_A,
+        ...baseContext,
         branchId: BRANCH_B,
       }),
     ).rejects.toThrow("Sync operation not found");
+  });
+
+  it("does not expose another user's operation in the same business and branch", async () => {
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(null);
+
+    await expect(
+      getSyncOperation("sync-1", {
+        ...baseContext,
+        actorUserId: "user-B",
+      }),
+    ).rejects.toMatchObject({
+      message: "Sync operation not found",
+      statusCode: 404,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "sync-1",
+        businessId: BUSINESS_A,
+        branchId: BRANCH_A,
+        actorUserId: "user-B",
+      },
+    });
   });
 });
 
@@ -364,6 +441,15 @@ describe("listSyncOperations", () => {
     const expectedWhere = {
       businessId: BUSINESS_A,
       branchId: BRANCH_A,
+      actorUserId: USER_A,
+      operationType: {
+        in: [
+          "ORDER_CREATE",
+          "ORDER_UPDATE",
+          "CUSTOMER_CREATE",
+          "CUSTOMER_UPDATE",
+        ],
+      },
     };
 
     expect(prismaMock.offlineSyncOperation.findMany).toHaveBeenCalledWith({
@@ -402,6 +488,15 @@ describe("listSyncOperations", () => {
       where: {
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
+        operationType: {
+          in: [
+            "ORDER_CREATE",
+            "ORDER_UPDATE",
+            "CUSTOMER_CREATE",
+            "CUSTOMER_UPDATE",
+          ],
+        },
         status: "FAILED",
       },
       orderBy: {
@@ -410,6 +505,73 @@ describe("listSyncOperations", () => {
       skip: 10,
       take: 10,
     });
+  });
+
+  it("limits an order-only viewer to order operations", async () => {
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    prismaMock.offlineSyncOperation.findMany.mockResolvedValue([]);
+    prismaMock.offlineSyncOperation.count.mockResolvedValue(0);
+
+    await listSyncOperations({
+      context: baseContext,
+      page: 1,
+      pageSize: 25,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          actorUserId: USER_A,
+          operationType: { in: ["ORDER_CREATE", "ORDER_UPDATE"] },
+        }),
+      }),
+    );
+  });
+
+  it("limits a customer-only viewer to customer operations", async () => {
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    prismaMock.offlineSyncOperation.findMany.mockResolvedValue([]);
+    prismaMock.offlineSyncOperation.count.mockResolvedValue(0);
+
+    await listSyncOperations({
+      context: baseContext,
+      page: 1,
+      pageSize: 25,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          actorUserId: USER_A,
+          operationType: { in: ["CUSTOMER_CREATE", "CUSTOMER_UPDATE"] },
+        }),
+      }),
+    );
+  });
+
+  it("denies listing when the user has neither order nor customer view permission", async () => {
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+
+    await expect(
+      listSyncOperations({
+        context: baseContext,
+        page: 1,
+        pageSize: 25,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.offlineSyncOperation.count).not.toHaveBeenCalled();
   });
 });
 
@@ -760,6 +922,41 @@ describe("replaySyncOperation", () => {
     expect(createCustomer).not.toHaveBeenCalled();
   });
 
+
+  it("does not replay another user's operation, including an already-applied operation", async () => {
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(null);
+
+    await expect(
+      replaySyncOperation({
+        id: customerCreateOperation.id,
+        context: {
+          ...baseContext,
+          actorUserId: "user-B",
+        },
+      }),
+    ).rejects.toMatchObject({
+      message: "Sync operation not found",
+      statusCode: 404,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: customerCreateOperation.id,
+        businessId: BUSINESS_A,
+        branchId: BRANCH_A,
+        actorUserId: "user-B",
+      },
+      select: {
+        operationType: true,
+        payload: true,
+        status: true,
+      },
+    });
+
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
   it("re-checks the current permission before replaying", async () => {
     const { hasPermission: permissionMock } =
       await import("../../src/modules/permissions/permissions.service.js");
@@ -782,6 +979,67 @@ describe("replaySyncOperation", () => {
         "Insufficient permissions to replay this offline sync operation",
       statusCode: 403,
     });
+
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
+  it("checks view permission when another replay applies the operation before claim", async () => {
+    const appliedOperation = {
+      ...customerCreateOperation,
+      status: "APPLIED" as const,
+      attemptCount: 1,
+    };
+
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+        operationType: "CUSTOMER_CREATE",
+        payload: customerCreateOperation.payload,
+        status: "PENDING",
+      })
+      .mockResolvedValueOnce(appliedOperation)
+      .mockResolvedValueOnce(appliedOperation);
+
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    await expect(
+      replaySyncOperation({
+        id: customerCreateOperation.id,
+        context: baseContext,
+      }),
+    ).rejects.toMatchObject({
+      message: "Sync operation not found",
+      statusCode: 404,
+    });
+
+    expect(hasPermission).toHaveBeenNthCalledWith(
+      1,
+      USER_A,
+      BUSINESS_A,
+      "BUSINESS_OWNER",
+      "customers.create",
+    );
+    expect(hasPermission).toHaveBeenNthCalledWith(
+      2,
+      USER_A,
+      BUSINESS_A,
+      "BUSINESS_OWNER",
+      "customers.view",
+    );
+
+    expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenNthCalledWith(
+      3,
+      {
+        where: {
+          id: customerCreateOperation.id,
+          businessId: BUSINESS_A,
+          branchId: BRANCH_A,
+          actorUserId: USER_A,
+        },
+      },
+    );
 
     expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
     expect(createCustomer).not.toHaveBeenCalled();
@@ -1361,6 +1619,7 @@ describe("replaySyncOperation", () => {
         id: processingOperation.id,
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
         status: "PROCESSING",
         lastAttemptAt: staleDate,
       },
@@ -1470,6 +1729,7 @@ describe("replaySyncOperation", () => {
         id: failedOperation.id,
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
         status: "FAILED",
       },
       data: {
