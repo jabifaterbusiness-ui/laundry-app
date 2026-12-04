@@ -404,8 +404,89 @@ describe("Sync routes - list", () => {
         where: expect.objectContaining({
           businessId: "biz-A",
           branchId: BRANCH_A,
+          actorUserId: "user-1",
+          operationType: {
+            in: [
+              "ORDER_CREATE",
+              "ORDER_UPDATE",
+              "CUSTOMER_CREATE",
+              "CUSTOMER_UPDATE",
+            ],
+          },
         }),
       }),
+    );
+  });
+
+  it("lists only order operations for an order-only viewer", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+
+    vi.mocked(hasPermission).mockImplementation(
+      async (_userId, _businessId, _role, permission) =>
+        permission === "orders.view",
+    );
+
+    offlineSyncFindMany.mockResolvedValue([] as never);
+    offlineSyncCount.mockResolvedValue(0);
+
+    const res = await request(app)
+      .get("/api/v1/sync")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(200);
+    expect(offlineSyncFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: "biz-A",
+          branchId: BRANCH_A,
+          actorUserId: "user-1",
+          operationType: { in: ["ORDER_CREATE", "ORDER_UPDATE"] },
+        }),
+      }),
+    );
+    expect(hasPermission).toHaveBeenCalledWith(
+      "user-1", "biz-A", "BUSINESS_OWNER", "orders.view",
+    );
+    expect(hasPermission).toHaveBeenCalledWith(
+      "user-1", "biz-A", "BUSINESS_OWNER", "customers.view",
+    );
+  });
+
+  it("lists only customer operations for a customer-only viewer", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+
+    vi.mocked(hasPermission).mockImplementation(
+      async (_userId, _businessId, _role, permission) =>
+        permission === "customers.view",
+    );
+
+    offlineSyncFindMany.mockResolvedValue([] as never);
+    offlineSyncCount.mockResolvedValue(0);
+
+    const res = await request(app)
+      .get("/api/v1/sync")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(200);
+    expect(offlineSyncFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: "biz-A",
+          branchId: BRANCH_A,
+          actorUserId: "user-1",
+          operationType: {
+            in: ["CUSTOMER_CREATE", "CUSTOMER_UPDATE"],
+          },
+        }),
+      }),
+    );
+    expect(hasPermission).toHaveBeenCalledWith(
+      "user-1", "biz-A", "BUSINESS_OWNER", "orders.view",
+    );
+    expect(hasPermission).toHaveBeenCalledWith(
+      "user-1", "biz-A", "BUSINESS_OWNER", "customers.view",
     );
   });
 
@@ -432,6 +513,15 @@ describe("Sync routes - list", () => {
         where: {
           businessId: "biz-A",
           branchId: BRANCH_A,
+          actorUserId: "user-1",
+          operationType: {
+            in: [
+              "ORDER_CREATE",
+              "ORDER_UPDATE",
+              "CUSTOMER_CREATE",
+              "CUSTOMER_UPDATE",
+            ],
+          },
           status: "CONFLICT",
         },
       }),
@@ -471,6 +561,7 @@ describe("Sync routes - get one", () => {
         id: OPERATION_B,
         businessId: "biz-A",
         branchId: BRANCH_A,
+        actorUserId: "user-1",
       },
     });
   });
@@ -594,6 +685,7 @@ describe("Sync routes - replay", () => {
         id: OPERATION_B,
         businessId: "biz-A",
         branchId: BRANCH_A,
+        actorUserId: "user-1",
       },
       select: {
         operationType: true,
