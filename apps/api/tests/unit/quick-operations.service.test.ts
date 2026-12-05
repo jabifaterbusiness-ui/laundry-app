@@ -91,7 +91,13 @@ function executeQuickOperation(
     code,
     rawInput,
     confirmed,
-    rawReason ?? (SENSITIVE_OPERATIONS.has(code) ? "Automated test audit reason" : undefined),
+    rawReason ??
+      (code === "SI" && typeof rawInput === "object" && rawInput !== null &&
+      "reason" in rawInput && typeof rawInput.reason === "string"
+        ? rawInput.reason
+        : SENSITIVE_OPERATIONS.has(code)
+          ? "Automated test audit reason"
+          : undefined),
   );
 }
 
@@ -198,6 +204,7 @@ describe("quick-operations.service", () => {
         "33333333-3333-4333-8333-333333333333",
         "biz-A",
         "branch-A",
+        "Automated test audit reason",
       );
 
       expect(response).toEqual({
@@ -1182,6 +1189,7 @@ describe("quick-operations.service", () => {
           quantity: 10,
           type: "RECEIPT",
           createdById: "user-A",
+          reason: "Automated test audit reason",
         },
       );
 
