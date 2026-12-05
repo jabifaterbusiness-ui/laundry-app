@@ -177,6 +177,18 @@ async function resolveDuplicate(
     return null;
   }
 
+  // The idempotency key is unique per business, but an operation must
+  // never be disclosed or reused by a different actor or branch.
+  if (
+    existing.actorUserId !== input.context.actorUserId ||
+    existing.branchId !== input.context.branchId
+  ) {
+    throw new AppError(
+      "Client operation ID is already used in this business",
+      409,
+    );
+  }
+
   const payloadVersion = input.payloadVersion ?? 1;
 
   if (
@@ -282,22 +294,39 @@ export async function enqueueSyncOperation(
   }
 }
 
+function getViewPermission(
+  operationType: OfflineSyncOperationType,
+): "orders.view" | "customers.view" {
+  return operationType.startsWith("ORDER_")
+    ? "orders.view"
+    : "customers.view";
+}
+
 export async function getSyncOperation(
   id: string,
-  context: {
-    businessId: string;
-    branchId: string;
-  },
+  context: SyncContext,
 ) {
   const operation = await prisma.offlineSyncOperation.findFirst({
     where: {
       id,
       businessId: context.businessId,
       branchId: context.branchId,
+      actorUserId: context.actorUserId,
     },
   });
 
   if (!operation) {
+    throw new AppError("Sync operation not found", 404);
+  }
+
+  const allowed = await hasPermission(
+    context.actorUserId,
+    context.businessId,
+    context.actorRole,
+    getViewPermission(operation.operationType),
+  );
+
+  if (!allowed) {
     throw new AppError("Sync operation not found", 404);
   }
 
@@ -307,9 +336,35 @@ export async function getSyncOperation(
 export async function listSyncOperations(
   input: ListSyncOperationsInput,
 ) {
+  const [canViewOrders, canViewCustomers] = await Promise.all([
+    hasPermission(
+      input.context.actorUserId,
+      input.context.businessId,
+      input.context.actorRole,
+      "orders.view",
+    ),
+    hasPermission(
+      input.context.actorUserId,
+      input.context.businessId,
+      input.context.actorRole,
+      "customers.view",
+    ),
+  ]);
+
+  const visibleOperationTypes: OfflineSyncOperationType[] = [
+    ...(canViewOrders ? ["ORDER_CREATE", "ORDER_UPDATE"] as const : []),
+    ...(canViewCustomers ? ["CUSTOMER_CREATE", "CUSTOMER_UPDATE"] as const : []),
+  ];
+
+  if (visibleOperationTypes.length === 0) {
+    throw new AppError("Insufficient permissions to view offline sync operations", 403);
+  }
+
   const where = {
     businessId: input.context.businessId,
     branchId: input.context.branchId,
+    actorUserId: input.context.actorUserId,
+    operationType: { in: visibleOperationTypes },
     ...(input.status !== undefined && {
       status: input.status as OfflineSyncStatus,
     }),
@@ -368,6 +423,7 @@ async function claimSyncOperation(
       id,
       businessId: context.businessId,
       branchId: context.branchId,
+      actorUserId: context.actorUserId,
     },
   });
 
@@ -404,6 +460,7 @@ async function claimSyncOperation(
       id: existing.id,
       businessId: context.businessId,
       branchId: context.branchId,
+      actorUserId: context.actorUserId,
       ...(existing.status === "PENDING"
         ? { status: "PENDING" }
         : existing.status === "FAILED"
@@ -618,6 +675,7 @@ export async function replaySyncOperation(
       id: input.id,
       businessId: input.context.businessId,
       branchId: input.context.branchId,
+      actorUserId: input.context.actorUserId,
     },
     select: {
       operationType: true,
@@ -665,7 +723,7 @@ export async function replaySyncOperation(
   if (!claim.claimed) {
     return {
       status: "APPLIED" as const,
-      operation: claim.operation,
+      operation: await getSyncOperation(input.id, input.context),
     };
   }
 

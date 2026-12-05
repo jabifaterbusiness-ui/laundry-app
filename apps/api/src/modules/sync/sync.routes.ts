@@ -5,7 +5,7 @@ import {
 } from "../auth/auth.middleware.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
 import { requireBranchContext } from "../../middleware/branch-context.js";
-import { requirePermission } from "../../middleware/permissions.js";
+import { requireAnyPermission } from "../../middleware/permissions.js";
 import { requireRole } from "../../middleware/rbac.js";
 import { enqueue, getOne, list, replay } from "./sync.controller.js";
 
@@ -32,14 +32,14 @@ syncRouter.post(
 syncRouter.get(
   "/",
   requireRole(...SYNC_ROLES),
-  requirePermission("orders.view"),
+  requireAnyPermission(["orders.view", "customers.view"]),
   asyncHandler(list),
 );
 
 syncRouter.get(
   "/:id",
   requireRole(...SYNC_ROLES),
-  requirePermission("orders.view"),
+  requireAnyPermission(["orders.view", "customers.view"]),
   asyncHandler(getOne),
 );
 
