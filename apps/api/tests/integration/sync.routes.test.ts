@@ -14,6 +14,9 @@ vi.mock("../../src/lib/prisma.js", () => ({
         endsAt: new Date("2099-01-01T00:00:00.000Z"),
       }),
     },
+    platformConfig: {
+      upsert: vi.fn().mockResolvedValue({ offlineSyncEnabled: true }),
+    },
     $transaction: vi.fn(),
     offlineSyncOperation: {
       findFirst: vi.fn(),
@@ -53,6 +56,7 @@ import { recordAuditEvent } from "../../src/lib/audit.js";
 import { hasPermission } from "../../src/modules/permissions/permissions.service.js";
 import { createApp } from "../../src/app.js";
 
+const platformConfigUpsert = vi.mocked(prisma.platformConfig.upsert);
 const offlineSyncFindFirst = vi.mocked(prisma.offlineSyncOperation.findFirst);
 const offlineSyncFindMany = vi.mocked(prisma.offlineSyncOperation.findMany);
 const offlineSyncCount = vi.mocked(prisma.offlineSyncOperation.count);
@@ -181,6 +185,9 @@ const operationFixture = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  platformConfigUpsert.mockResolvedValue({
+    offlineSyncEnabled: true,
+  } as never);
   mockTransaction();
 
   vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
@@ -218,6 +225,23 @@ describe("Sync routes - authentication", () => {
       });
 
     expect(res.status).toBe(401);
+  });
+
+  it("rejects sync requests when platform offline sync is disabled", async () => {
+    platformConfigUpsert.mockResolvedValue({
+      offlineSyncEnabled: false,
+    } as never);
+
+    const res = await request(app)
+      .get("/api/v1/sync")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(503);
+    expect(res.body.error.message).toBe(
+      "Offline synchronization is currently disabled by the platform administrator.",
+    );
+    expect(branchFindFirst).not.toHaveBeenCalled();
   });
 
   it("rejects PLATFORM_ADMIN because it has no business context", async () => {
