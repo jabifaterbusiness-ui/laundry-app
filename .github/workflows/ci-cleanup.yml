@@ -1,0 +1,51 @@
+name: CI cleanup
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - baseline-ci-cleanup-20261205
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cleanup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build, test, typecheck and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Prisma client
+        run: npm run db:generate --workspace=apps/api
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Run API and web test suites
+        run: npm test
+
+      - name: Typecheck API and web
+        if: always()
+        run: npm run typecheck
+
+      - name: Lint API and web
+        if: always()
+        run: npm run lint
