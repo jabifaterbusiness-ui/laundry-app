@@ -148,7 +148,7 @@ describe("subscription service", () => {
       plan: "MONTHLY",
       status: "ACTIVE",
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
-      endsAt: new Date("2028-10-01T00:00:00.000Z"),
+      endsAt: new Date("2027-10-01T00:00:00.000Z"),
     };
 
     findUnique.mockResolvedValue(existing as never);
