@@ -4,6 +4,7 @@ import {
   requireBusinessContext,
 } from "../auth/auth.middleware.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
+import { requireOfflineSyncEnabled } from "./offline-sync.middleware.js";
 import { requireBranchContext } from "../../middleware/branch-context.js";
 import { requireAnyPermission } from "../../middleware/permissions.js";
 import { requireRole } from "../../middleware/rbac.js";
@@ -19,6 +20,7 @@ export const syncRouter = Router();
 
 syncRouter.use(
   requireAuth,
+  asyncHandler(requireOfflineSyncEnabled),
   requireBusinessContext,
   asyncHandler(requireBranchContext),
 );
