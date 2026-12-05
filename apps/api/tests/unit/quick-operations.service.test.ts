@@ -76,7 +76,24 @@ vi.mock("../../src/modules/payments/reconciliation.service.js", () => ({
   reconcileInvoice: reconcileInvoiceMock,
 }));
 
-import { executeQuickOperation } from "../../src/modules/quick-operations/quick-operations.service.js";
+import { executeQuickOperation as executeQuickOperationImpl } from "../../src/modules/quick-operations/quick-operations.service.js";
+
+const SENSITIVE_OPERATIONS = new Set(["MU", "TI", "TC", "MA", "VO", "RF", "RC", "SI", "SR", "SOS"]);
+function executeQuickOperation(
+  context: Parameters<typeof executeQuickOperationImpl>[0],
+  code: string,
+  rawInput: unknown,
+  confirmed = false,
+  rawReason?: unknown,
+) {
+  return executeQuickOperationImpl(
+    context,
+    code,
+    rawInput,
+    confirmed,
+    rawReason ?? (SENSITIVE_OPERATIONS.has(code) ? "Automated test audit reason" : undefined),
+  );
+}
 
 const CONTEXT = {
   userId: "user-A",
