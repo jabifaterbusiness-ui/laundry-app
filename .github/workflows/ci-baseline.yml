@@ -1,6 +1,9 @@
 name: CI baseline
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - ci-baseline-pr58-20261205
