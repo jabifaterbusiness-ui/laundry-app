@@ -260,6 +260,7 @@ describe("quick-operations.service", () => {
           metadata: expect.objectContaining({
             operationCode: "MU",
             operationName: "Manual Update",
+            reason: "Automated test audit reason",
             orderNumber: "10001",
             beforeStatus: "IN_PROGRESS",
             afterStatus: "READY_FOR_PICKUP",
@@ -412,6 +413,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "TI",
           operationName: "Transfer Invoice",
+            reason: "Automated test audit reason",
           orderNumber: "00042",
           customerId: "22222222-2222-4222-8222-222222222222",
         },
@@ -666,6 +668,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "TC",
           operationName: "Transfer Customer",
+            reason: "Automated test audit reason",
           targetCustomerId: result.targetCustomer.id,
           transferredOrderCount: 2,
           transferredOrderIds: [
@@ -759,6 +762,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "MA",
           operationName: "Merge Account",
+            reason: "Automated test audit reason",
           targetCustomerId: result.targetCustomer.id,
           mergedOrderCount: 2,
           mergedOrderIds: [
@@ -914,6 +918,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "RF",
           operationName: "Refund",
+            reason: "Automated test audit reason",
           originalPaymentId: PAYMENT_ID,
           invoiceId: INVOICE_ID,
           amount: 2000,
@@ -1735,6 +1740,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "SOS",
           operationName: "Safe Stop / Safe Exit",
+            reason: "Automated test audit reason",
           safeStop: true,
           offlineQueueReconciled: false,
           pendingOfflineOperationCount: 3,
