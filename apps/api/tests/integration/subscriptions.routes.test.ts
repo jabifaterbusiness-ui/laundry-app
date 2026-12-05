@@ -55,7 +55,7 @@ describe("subscriptions routes", () => {
       plan: "MONTHLY",
       status: "ACTIVE",
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
-      endsAt: new Date("2026-10-01T00:00:00.000Z"),
+      endsAt: new Date("2099-10-01T00:00:00.000Z"),
     };
 
     findUnique.mockResolvedValue(subscription as never);

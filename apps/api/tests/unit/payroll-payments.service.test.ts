@@ -484,6 +484,7 @@ describe("payroll-payments.service", () => {
         "biz-A",
         "branch-A",
         "user-owner-a",
+        "Correcting a posted payroll payment",
       );
 
       expect(result.payment.status).toBe("VOID");
@@ -526,6 +527,7 @@ describe("payroll-payments.service", () => {
           "biz-A",
           "branch-A",
           "user-owner-a",
+          "Correcting a posted payroll payment",
         ),
       ).rejects.toMatchObject({
         message: "Payroll payment is already void",
@@ -544,6 +546,7 @@ describe("payroll-payments.service", () => {
           "biz-B",
           "branch-B",
           "user-owner-b",
+          "Correction of a payment outside the authenticated scope",
         ),
       ).rejects.toMatchObject({
         message: "Payroll payment not found",

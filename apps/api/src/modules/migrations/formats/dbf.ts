@@ -44,6 +44,8 @@ export function readDbfHeader(name: string, buffer: Buffer): DbfHeader {
     const fieldName = descriptor
       .subarray(0, 11)
       .toString("ascii")
+      // DBF field descriptors are NUL-padded by the binary format.
+      // eslint-disable-next-line no-control-regex
       .replace(/\x00/g, "")
       .trim();
 
