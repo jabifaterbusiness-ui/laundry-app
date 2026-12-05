@@ -488,6 +488,7 @@ describe("repayments.service", () => {
         branchId: "branch-A",
         id: REPAYMENT_A,
         actorUserId: "owner-A",
+        reason: "Correction of a posted repayment",
       });
 
       expect(result).toBe(voided);
@@ -536,6 +537,7 @@ describe("repayments.service", () => {
           branchId: "branch-A",
           id: REPAYMENT_A,
           actorUserId: "owner-A",
+          reason: "Correction of a posted repayment",
         }),
       ).rejects.toMatchObject({
         message: "This repayment has already been voided",
@@ -554,6 +556,7 @@ describe("repayments.service", () => {
           branchId: "branch-B",
           id: REPAYMENT_A,
           actorUserId: "owner-B",
+          reason: "Correction of a posted repayment",
         }),
       ).rejects.toMatchObject({
         message: "Repayment not found",
@@ -608,6 +611,7 @@ describe("repayments.service", () => {
         branchId: "branch-A",
         id: REPAYMENT_A,
         actorUserId: "owner-A",
+        reason: "Correction of a posted repayment",
       });
 
       expect(prismaMock.loan.update).toHaveBeenCalledWith({
