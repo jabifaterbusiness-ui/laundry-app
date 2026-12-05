@@ -58,6 +58,7 @@ function formatPrice(amount: number, currencyCode: string) {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
       currency: currencyCode,
+      currencyDisplay: currencyCode.toUpperCase() === "NGN" ? "narrowSymbol" : "symbol",
       maximumFractionDigits: 0,
     }).format(amount);
   } catch {

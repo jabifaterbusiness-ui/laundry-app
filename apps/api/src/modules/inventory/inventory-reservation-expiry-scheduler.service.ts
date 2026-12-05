@@ -1,6 +1,12 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { logger } from "../../lib/logger.js";
+
+class InventoryReservationIntegrityError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InventoryReservationIntegrityError";
+  }
+}
 
 export async function processExpiredInventoryReservations(now = new Date()) {
   const expired = await prisma.inventoryReservation.findMany({
@@ -12,33 +18,45 @@ export async function processExpiredInventoryReservations(now = new Date()) {
 
   let released = 0;
   for (const candidate of expired) {
-    const didRelease = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT "id" FROM "inventory_reservations" WHERE "id" = ${candidate.id} AND "status" = 'ACTIVE' FOR UPDATE`);
-      const reservation = await tx.inventoryReservation.findFirst({
-        where: { id: candidate.id, status: "ACTIVE", expiresAt: { lte: now } },
-      });
-      if (!reservation) return false;
+    try {
+      const didRelease = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "inventory_reservations" WHERE "id" = ${candidate.id} AND "status" = 'ACTIVE' FOR UPDATE`;
+        const reservation = await tx.inventoryReservation.findFirst({
+          where: { id: candidate.id, status: "ACTIVE", expiresAt: { lte: now } },
+        });
+        if (!reservation) return false;
 
-      const stock = await tx.inventoryStock.findUnique({
-        where: { inventoryItemId_branchId: { inventoryItemId: reservation.inventoryItemId, branchId: reservation.branchId } },
+        const stock = await tx.inventoryStock.findUnique({
+          where: { inventoryItemId_branchId: { inventoryItemId: reservation.inventoryItemId, branchId: reservation.branchId } },
+        });
+        if (!stock) throw new InventoryReservationIntegrityError("Reserved inventory balance not found for expired reservation " + reservation.id);
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "inventory_stocks" WHERE "id" = ${stock.id} FOR UPDATE`;
+        const lockedStock = await tx.inventoryStock.findUniqueOrThrow({ where: { id: stock.id } });
+        if (lockedStock.reservedQuantity < reservation.quantity) {
+          throw new InventoryReservationIntegrityError("Reserved inventory balance is inconsistent for reservation " + reservation.id);
+        }
+        await tx.inventoryStock.update({
+          where: { id: stock.id },
+          data: { reservedQuantity: { decrement: reservation.quantity } },
+        });
+        await tx.inventoryReservation.update({
+          where: { id: reservation.id },
+          data: { status: "EXPIRED", releasedAt: now },
+        });
+        return true;
       });
-      if (!stock) throw new Error("Reserved inventory balance not found for expired reservation " + reservation.id);
-      await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT "id" FROM "inventory_stocks" WHERE "id" = ${stock.id} FOR UPDATE`);
-      const lockedStock = await tx.inventoryStock.findUniqueOrThrow({ where: { id: stock.id } });
-      if (lockedStock.reservedQuantity < reservation.quantity) {
-        throw new Error("Reserved inventory balance is inconsistent for reservation " + reservation.id);
+      if (didRelease) released += 1;
+    } catch (error) {
+      // Continue only for known reservation/stock integrity problems.
+      // Database and other operational failures must reach the scheduler-level handler.
+      if (!(error instanceof InventoryReservationIntegrityError)) {
+        throw error;
       }
-      await tx.inventoryStock.update({
-        where: { id: stock.id },
-        data: { reservedQuantity: { decrement: reservation.quantity } },
-      });
-      await tx.inventoryReservation.update({
-        where: { id: reservation.id },
-        data: { status: "EXPIRED", releasedAt: now },
-      });
-      return true;
-    });
-    if (didRelease) released += 1;
+      logger.error(
+        { reservationId: candidate.id, errorType: error.name },
+        "Expired inventory reservation was skipped because its stock balance needs review.",
+      );
+    }
   }
   return { scanned: expired.length, released };
 }
