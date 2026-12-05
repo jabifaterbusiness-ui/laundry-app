@@ -429,6 +429,15 @@ describe("Sync routes - list", () => {
         where: expect.objectContaining({
           businessId: "biz-A",
           branchId: BRANCH_A,
+          actorUserId: "user-1",
+          operationType: {
+            in: [
+              "ORDER_CREATE",
+              "ORDER_UPDATE",
+              "CUSTOMER_CREATE",
+              "CUSTOMER_UPDATE",
+            ],
+          },
         }),
       }),
     );
@@ -457,6 +466,15 @@ describe("Sync routes - list", () => {
         where: {
           businessId: "biz-A",
           branchId: BRANCH_A,
+          actorUserId: "user-1",
+          operationType: {
+            in: [
+              "ORDER_CREATE",
+              "ORDER_UPDATE",
+              "CUSTOMER_CREATE",
+              "CUSTOMER_UPDATE",
+            ],
+          },
           status: "CONFLICT",
         },
       }),
@@ -496,6 +514,7 @@ describe("Sync routes - get one", () => {
         id: OPERATION_B,
         businessId: "biz-A",
         branchId: BRANCH_A,
+        actorUserId: "user-1",
       },
     });
   });
@@ -545,6 +564,7 @@ describe("Sync routes - replay", () => {
           id: OPERATION_A,
           businessId: "biz-A",
           branchId: BRANCH_A,
+          actorUserId: "user-1",
           status: "PENDING",
         }),
         data: expect.objectContaining({
@@ -619,6 +639,7 @@ describe("Sync routes - replay", () => {
         id: OPERATION_B,
         businessId: "biz-A",
         branchId: BRANCH_A,
+        actorUserId: "user-1",
       },
       select: {
         operationType: true,
