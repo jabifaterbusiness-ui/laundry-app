@@ -320,6 +320,7 @@ describe("Company receipt endpoint", () => {
       id: "99999999-9999-9999-9999-999999999999",
       quantity: 2,
       itemName: "Shirt",
+      colors: [],
       totalPieces: 2,
       unitPrice: 4500,
       totalPrice: 9000,
