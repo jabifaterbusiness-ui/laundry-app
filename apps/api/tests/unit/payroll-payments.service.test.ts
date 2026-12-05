@@ -546,6 +546,7 @@ describe("payroll-payments.service", () => {
           "biz-B",
           "branch-B",
           "user-owner-b",
+          "Correction of a payment outside the authenticated scope",
         ),
       ).rejects.toMatchObject({
         message: "Payroll payment not found",
