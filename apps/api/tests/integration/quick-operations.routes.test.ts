@@ -179,6 +179,7 @@ describe("Quick Operations routes - authentication", () => {
     const res = await request(app)
       .post("/api/v1/quick-operations/execute")
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -196,6 +197,7 @@ describe("Quick Operations routes - authentication", () => {
       .set("Authorization", `Bearer ${PLATFORM_ADMIN}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -214,6 +216,7 @@ describe("Quick Operations routes - branch context", () => {
       .post("/api/v1/quick-operations/execute")
       .set("Authorization", `Bearer ${OWNER_A}`)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -233,6 +236,7 @@ describe("Quick Operations routes - branch context", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -260,6 +264,7 @@ describe("Quick Operations routes - branch context", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_B)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -281,6 +286,7 @@ describe("Quick Operations routes - validation and authorization", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "",
         input: {},
         confirmed: true,
@@ -307,6 +313,7 @@ describe("Quick Operations routes - validation and authorization", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -356,6 +363,7 @@ describe("Quick Operations routes - MU", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MU",
         input: {
           orderId: ORDER_A,
@@ -434,6 +442,7 @@ describe("Quick Operations routes - MU", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MU",
         input: {
           orderId: ORDER_A,
@@ -505,6 +514,7 @@ describe("Quick Operations routes - MU", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MU",
         input: {
           orderId: ORDER_A,
@@ -526,6 +536,7 @@ describe("Quick Operations routes - MU", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MU",
         input: {
           orderId: ORDER_A,
@@ -574,6 +585,7 @@ describe("Quick Operations routes - TI", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -636,6 +648,7 @@ describe("Quick Operations routes - VO", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "VO",
         input: {
           paymentId: PAYMENT_A,
@@ -702,6 +715,7 @@ describe("Quick Operations routes - RI", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RI",
         input: {
           invoiceId: INVOICE_A,
@@ -748,6 +762,7 @@ describe("Quick Operations routes - RI", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RI",
         input: {
           invoiceId: INVOICE_A,
@@ -788,6 +803,7 @@ describe("Quick Operations routes - RI", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RI",
         input: {
           invoiceId: INVOICE_A,
@@ -811,6 +827,7 @@ describe("Quick Operations routes - RI", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RI",
         input: {
           invoiceId: INVOICE_A,
@@ -836,6 +853,7 @@ describe("Quick Operations routes - RI", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RI",
         input: {
           invoiceId: "not-a-uuid",
@@ -899,6 +917,7 @@ describe("Quick Operations routes - RF", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RF",
         input: {
           paymentId: PAYMENT_A,
@@ -947,6 +966,7 @@ describe("Quick Operations routes - RF", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RF",
         input: {
           paymentId: PAYMENT_A,
@@ -977,6 +997,7 @@ describe("Quick Operations routes - RF", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RF",
         input: {
           paymentId: PAYMENT_A,
@@ -1007,6 +1028,7 @@ describe("Quick Operations routes - RF", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "RF",
         input: {
           paymentId: PAYMENT_A,
@@ -1078,6 +1100,7 @@ describe("Quick Operations routes - inventory", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SI",
         input: {
           inventoryItemId: INVENTORY_ITEM_A,
@@ -1121,6 +1144,7 @@ describe("Quick Operations routes - SOS", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SOS",
         input: {
           pendingOfflineOperationCount: 0,
@@ -1170,6 +1194,7 @@ describe("Quick Operations routes - SOS", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SOS",
         input: {},
         confirmed: false,
@@ -1192,6 +1217,7 @@ describe("Quick Operations routes - SOS", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SOS",
         input: {
           pendingOfflineOperationCount: 0,
@@ -1212,6 +1238,7 @@ describe("Quick Operations routes - SOS", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SOS",
         input: {
           orderId: ORDER_A,
@@ -1247,6 +1274,7 @@ describe("Quick Operations routes - branch/business isolation", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_B)
       .send({
+        reason: "Automated test audit reason",
         code: "TI",
         input: {
           orderId: ORDER_A,
@@ -1291,6 +1319,7 @@ describe("Quick Operations routes - SO", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SO",
         input: {
           orderId: ORDER_A,
@@ -1326,6 +1355,7 @@ describe("Quick Operations routes - SO", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SO",
         input: {
           orderId: ORDER_A,
@@ -1345,6 +1375,7 @@ describe("Quick Operations routes - SO", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SO",
         input: {
           orderId: ORDER_A,
@@ -1376,6 +1407,7 @@ describe("Quick Operations routes - SO", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SO",
         input: {
           orderId: "not-a-uuid",
@@ -1415,6 +1447,7 @@ describe("Quick Operations routes - SO", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SO",
         input: {
           orderId: ORDER_A,
@@ -1443,6 +1476,7 @@ describe("Quick Operations routes - SC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SC",
         input: {
           customerId: CUSTOMER_A,
@@ -1479,6 +1513,7 @@ describe("Quick Operations routes - SC", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SC",
         input: {
           customerId: CUSTOMER_A,
@@ -1499,6 +1534,7 @@ describe("Quick Operations routes - SC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SC",
         input: {
           customerId: CUSTOMER_A,
@@ -1526,6 +1562,7 @@ describe("Quick Operations routes - SC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SC",
         input: {
           customerId: "not-a-uuid",
@@ -1551,6 +1588,7 @@ describe("Quick Operations routes - SC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "SC",
         input: {
           customerId: CUSTOMER_A,
@@ -1610,6 +1648,7 @@ describe("Quick Operations routes - TC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TC",
         input: {
           customerId: CUSTOMER_A,
@@ -1680,6 +1719,7 @@ describe("Quick Operations routes - TC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TC",
         input: {
           customerId: CUSTOMER_A,
@@ -1701,6 +1741,7 @@ describe("Quick Operations routes - TC", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TC",
         input: {
           customerId: CUSTOMER_A,
@@ -1732,6 +1773,7 @@ describe("Quick Operations routes - TC", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "TC",
         input: {
           customerId: CUSTOMER_A,
@@ -1800,6 +1842,7 @@ describe("Quick Operations routes - MA", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MA",
         input: {
           customerId: CUSTOMER_A,
@@ -1882,6 +1925,7 @@ describe("Quick Operations routes - MA", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MA",
         input: {
           customerId: CUSTOMER_A,
@@ -1904,6 +1948,7 @@ describe("Quick Operations routes - MA", () => {
       .set("Authorization", `Bearer ${OWNER_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MA",
         input: {
           customerId: CUSTOMER_A,
@@ -1937,6 +1982,7 @@ describe("Quick Operations routes - MA", () => {
       .set("Authorization", `Bearer ${STAFF_A}`)
       .set("X-Branch-Id", BRANCH_A)
       .send({
+        reason: "Automated test audit reason",
         code: "MA",
         input: {
           customerId: CUSTOMER_A,
