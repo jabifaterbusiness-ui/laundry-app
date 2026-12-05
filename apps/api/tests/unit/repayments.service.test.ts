@@ -515,6 +515,7 @@ describe("repayments.service", () => {
           iouId: IOU_A,
           loanId: null,
           amount: 4000,
+          reason: "Correction of a posted repayment",
         },
       });
     });
