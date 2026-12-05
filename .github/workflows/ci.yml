@@ -40,11 +40,19 @@ jobs:
       - name: Build all workspaces
         run: npm run build
 
-      - name: Run API and web tests
+      - name: Run focused sync-security tests
+        run: >-
+          npm run test --workspace=apps/api --
+          tests/unit/sync.service.test.ts
+          tests/integration/sync.routes.test.ts
+
+      - name: Run API and web test suites
         run: npm test
 
       - name: Typecheck API and web
+        if: always()
         run: npm run typecheck
 
       - name: Lint API and web
+        if: always()
         run: npm run lint
