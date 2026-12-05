@@ -115,6 +115,7 @@ const invoiceFixture = {
       id: "99999999-9999-9999-9999-999999999999",
       invoiceId: INVOICE_A,
       itemName: "Shirt",
+      colors: [],
       piecesPerUnit: 1,
       quantity: 2,
       totalPieces: 2,
@@ -201,6 +202,7 @@ describe("Customer receipt endpoint", () => {
 
     expect(res.body).toEqual({
       receiptType: "CUSTOMER",
+      businessId: "biz-A",
       invoiceNumber: "00042",
       orderNumber: "00017",
       companyName: "Clean Laundry",
@@ -216,6 +218,7 @@ describe("Customer receipt endpoint", () => {
           id: "99999999-9999-9999-9999-999999999999",
           quantity: 2,
           itemName: "Shirt",
+          colors: [],
           totalPieces: 2,
           unitPrice: 4500,
           totalPrice: 9000,
@@ -317,6 +320,7 @@ describe("Company receipt endpoint", () => {
       id: "99999999-9999-9999-9999-999999999999",
       quantity: 2,
       itemName: "Shirt",
+      colors: [],
       totalPieces: 2,
       unitPrice: 4500,
       totalPrice: 9000,

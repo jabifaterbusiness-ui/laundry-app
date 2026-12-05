@@ -76,7 +76,30 @@ vi.mock("../../src/modules/payments/reconciliation.service.js", () => ({
   reconcileInvoice: reconcileInvoiceMock,
 }));
 
-import { executeQuickOperation } from "../../src/modules/quick-operations/quick-operations.service.js";
+import { executeQuickOperation as executeQuickOperationImpl } from "../../src/modules/quick-operations/quick-operations.service.js";
+
+const SENSITIVE_OPERATIONS = new Set(["MU", "TI", "TC", "MA", "VO", "RF", "RC", "SI", "SR", "SOS"]);
+function executeQuickOperation(
+  context: Parameters<typeof executeQuickOperationImpl>[0],
+  code: string,
+  rawInput: unknown,
+  confirmed = false,
+  rawReason?: unknown,
+) {
+  return executeQuickOperationImpl(
+    context,
+    code,
+    rawInput,
+    confirmed,
+    rawReason ??
+      (code === "SI" && typeof rawInput === "object" && rawInput !== null &&
+      "reason" in rawInput && typeof rawInput.reason === "string"
+        ? rawInput.reason
+        : SENSITIVE_OPERATIONS.has(code)
+          ? "Automated test audit reason"
+          : undefined),
+  );
+}
 
 const CONTEXT = {
   userId: "user-A",
@@ -181,6 +204,7 @@ describe("quick-operations.service", () => {
         "33333333-3333-4333-8333-333333333333",
         "biz-A",
         "branch-A",
+        "Automated test audit reason",
       );
 
       expect(response).toEqual({
@@ -243,6 +267,7 @@ describe("quick-operations.service", () => {
           metadata: expect.objectContaining({
             operationCode: "MU",
             operationName: "Manual Update",
+            reason: "Automated test audit reason",
             orderNumber: "10001",
             beforeStatus: "IN_PROGRESS",
             afterStatus: "READY_FOR_PICKUP",
@@ -395,6 +420,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "TI",
           operationName: "Transfer Invoice",
+            reason: "Automated test audit reason",
           orderNumber: "00042",
           customerId: "22222222-2222-4222-8222-222222222222",
         },
@@ -649,6 +675,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "TC",
           operationName: "Transfer Customer",
+            reason: "Automated test audit reason",
           targetCustomerId: result.targetCustomer.id,
           transferredOrderCount: 2,
           transferredOrderIds: [
@@ -742,6 +769,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "MA",
           operationName: "Merge Account",
+            reason: "Automated test audit reason",
           targetCustomerId: result.targetCustomer.id,
           mergedOrderCount: 2,
           mergedOrderIds: [
@@ -817,6 +845,7 @@ describe("quick-operations.service", () => {
         "33333333-3333-4333-8333-333333333333",
         "biz-A",
         "branch-A",
+        "Automated test audit reason",
       );
 
       expect(response).toEqual({
@@ -897,6 +926,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "RF",
           operationName: "Refund",
+            reason: "Automated test audit reason",
           originalPaymentId: PAYMENT_ID,
           invoiceId: INVOICE_ID,
           amount: 2000,
@@ -1160,6 +1190,7 @@ describe("quick-operations.service", () => {
           quantity: 10,
           type: "RECEIPT",
           createdById: "user-A",
+          reason: "Automated test audit reason",
         },
       );
 
@@ -1718,6 +1749,7 @@ describe("quick-operations.service", () => {
         metadata: {
           operationCode: "SOS",
           operationName: "Safe Stop / Safe Exit",
+            reason: "Automated test audit reason",
           safeStop: true,
           offlineQueueReconciled: false,
           pendingOfflineOperationCount: 3,

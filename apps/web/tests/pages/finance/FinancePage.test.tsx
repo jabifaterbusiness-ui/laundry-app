@@ -374,6 +374,9 @@ describe("FinancePage", () => {
     const confirmSpy = vi
       .spyOn(window, "confirm")
       .mockReturnValue(true);
+    const promptSpy = vi
+      .spyOn(window, "prompt")
+      .mockReturnValue("Correcting an expense entry");
 
     renderPage([
       "reports.view",
@@ -390,12 +393,14 @@ describe("FinancePage", () => {
     await waitFor(() => {
       expect(mockedFinanceApi.voidExpense).toHaveBeenCalledWith(
         "expense-1",
+        "Correcting an expense entry",
         { accessToken: "token" },
         "branch-1",
       );
     });
 
     confirmSpy.mockRestore();
+    promptSpy.mockRestore();
   });
 
   it("renders financial statement delivery settings and recipients", async () => {
@@ -452,13 +457,13 @@ describe("FinancePage", () => {
     const section = deliverySection.closest("section");
     expect(section).not.toBeNull();
 
-    const monthlyMinute = within(
+    const monthlyMinute = await within(
       section as HTMLElement,
-    ).getByLabelText("Minute");
+    ).findByLabelText("Minute");
 
-    const dailyMinute = within(
+    const dailyMinute = await within(
       section as HTMLElement,
-    ).getByLabelText("Daily minute");
+    ).findByLabelText("Daily minute");
 
     await user.click(monthlyMinute);
     await user.keyboard("5");

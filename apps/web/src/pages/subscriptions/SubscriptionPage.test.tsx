@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createSubscriptionPaymentIntent,
   getSubscription,
@@ -91,7 +91,7 @@ const subscription = {
   plan: "MONTHLY" as const,
   status: "ACTIVE" as const,
   startsAt: "2026-09-01T00:00:00.000Z",
-  endsAt: "2026-10-01T00:00:00.000Z",
+  endsAt: "2027-10-01T00:00:00.000Z",
   createdAt: "2026-09-01T00:00:00.000Z",
   updatedAt: "2026-09-01T00:00:00.000Z",
 };
@@ -197,6 +197,13 @@ function renderSubscription() {
     </QueryClientProvider>,
   );
 }
+
+afterEach(() => {
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
+  });
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -318,6 +325,9 @@ describe("SubscriptionPage", () => {
 
     fireEvent.change(methodSelect, {
       target: { value: "CARD" },
+    });
+    fireEvent.change(screen.getByLabelText("Reason for saving payment offline"), {
+      target: { value: "Internet connectivity is unavailable." },
     });
 
     const offlineButton = await screen.findByRole("button", {
