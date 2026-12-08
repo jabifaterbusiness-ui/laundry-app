@@ -105,6 +105,12 @@ describe("offline authorization", () => {
     expect(unlocked.expiresAt).toBe(created.expiresAt);
   });
 
+  it("accepts the public verification key with escaped PEM newlines from Docker build arguments", async () => {
+    vi.stubEnv("VITE_OFFLINE_GRANT_PUBLIC_KEY", publicKeyPem.replace(/\n/gu, "\\n"));
+    await expect(createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password"))
+      .resolves.toMatchObject({ expiresAt: mockMonotonicNow + 48 * 60 * 60 * 1000 });
+  });
+
   it("keeps existing workspace ciphertext readable when the lease renews with the same password", async () => {
     const first = await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
     const iv = crypto.getRandomValues(new Uint8Array(12));
