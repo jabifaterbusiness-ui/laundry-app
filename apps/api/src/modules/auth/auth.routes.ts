@@ -13,10 +13,12 @@ import {
 } from "./auth.controller.js";
 import { requireAuth } from "./auth.middleware.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
+import { issueOfflineAuthorization } from "./offline-authorization.controller.js";
 
 export const authRouter = Router();
 
 authRouter.post("/login", asyncHandler(login));
+authRouter.post("/offline-authorization", requireAuth, asyncHandler(issueOfflineAuthorization));
 authRouter.post("/forgot-password", asyncHandler(forgotPassword));
 authRouter.post("/reset-password", asyncHandler(resetPasswordController));
 authRouter.post("/refresh", asyncHandler(refresh));

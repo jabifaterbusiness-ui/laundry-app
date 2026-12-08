@@ -1,0 +1,151 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openDB } from "idb";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import type { AuthenticatedUser } from "@laundry-app/shared";
+
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+vi.mock("./api-client.js", () => ({ apiFetch: mocks.apiFetch }));
+
+import { createOfflineAuthorization, unlockOfflineAuthorization } from "./offline-authorization.js";
+
+const DB_NAME = "laundry-app-offline-authorization";
+let privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"];
+let publicKeyPem = "";
+const issuedAt = 1_800_000_000;
+let mockNow = 1_800_000_000_000;
+let mockMonotonicNow = 10_000;
+const user = {
+  id: "user-a",
+  email: "offline@example.test",
+  username: "offline-user",
+  fullName: "Offline User",
+  role: "Owner",
+  securityRole: "BUSINESS_OWNER",
+  businessId: "business-a",
+  branches: [{ id: "branch-a", name: "Main" }],
+  permissions: ["orders.create", "orders.view"],
+} as unknown as AuthenticatedUser;
+
+function base64Url(value: Buffer) {
+  return value.toString("base64url");
+}
+
+function signedGrant(branchId: string, devicePublicKey: JsonWebKey) {
+  const deviceThumbprint = createHash("sha256")
+    .update(JSON.stringify({ crv: devicePublicKey.crv, kty: devicePublicKey.kty, x: devicePublicKey.x, y: devicePublicKey.y }))
+    .digest("base64url");
+  const claims = {
+    iss: "laundryangel-offline",
+    aud: "laundryangel-web",
+    iat: issuedAt,
+    exp: issuedAt + 48 * 60 * 60,
+    sub: user.id,
+    email: user.email,
+    businessId: user.businessId,
+    branchId,
+    deviceThumbprint,
+    workspaceKey: createHash("sha256").update(`${user.id}:${user.businessId}:${branchId}`).digest("base64url"),
+    user,
+  };
+  const payload = base64Url(Buffer.from(JSON.stringify(claims)));
+  const signature = sign("sha256", Buffer.from(payload), {
+    key: privateKey,
+    dsaEncoding: "ieee-p1363",
+  });
+  return `${payload}.${base64Url(signature)}`;
+}
+
+beforeEach(async () => {
+  const db = await openDB(DB_NAME, 1, {
+    upgrade(database) {
+      if (!database.objectStoreNames.contains("credentials")) database.createObjectStore("credentials");
+    },
+  });
+  await db.clear("credentials");
+  const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  privateKey = pair.privateKey;
+  publicKeyPem = pair.publicKey.export({ type: "spki", format: "pem" }).toString();
+  vi.stubEnv("VITE_OFFLINE_GRANT_PUBLIC_KEY", publicKeyPem);
+  mocks.apiFetch.mockImplementation(async (_path: string, options: { body: string }) => {
+    const request = JSON.parse(options.body) as { branchId: string; devicePublicKey: JsonWebKey };
+    return {
+      grant: signedGrant(request.branchId, request.devicePublicKey),
+      issuedAt,
+      expiresAt: issuedAt + 48 * 60 * 60,
+    };
+  });
+  mockNow = issuedAt * 1000;
+  vi.spyOn(Date, "now").mockImplementation(() => mockNow);
+  vi.spyOn(performance, "now").mockImplementation(() => mockMonotonicNow);
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  const db = await openDB(DB_NAME);
+  await db.clear("credentials");
+});
+
+describe("offline authorization", () => {
+  it("encrypts a signed, device-bound lease and unlocks only with the account password", async () => {
+    const created = await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    expect(created.expiresAt).toBe(mockMonotonicNow + 48 * 60 * 60 * 1000);
+
+    const db = await openDB(DB_NAME);
+    const record = await db.get("credentials", user.email);
+    expect(record?.devicePrivateKey.extractable).toBe(false);
+    await expect(crypto.subtle.exportKey("jwk", record!.devicePrivateKey)).rejects.toThrow();
+    expect(new TextDecoder().decode(record?.ciphertext)).not.toContain(user.email);
+
+    await expect(unlockOfflineAuthorization(user.email, "wrong password"))
+      .rejects.toThrow("could not unlock");
+    const unlocked = await unlockOfflineAuthorization(user.email, "strong synthetic password");
+    expect(unlocked).toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
+    expect(unlocked.expiresAt).toBe(created.expiresAt);
+  });
+
+  it("accepts the public verification key with escaped PEM newlines from Docker build arguments", async () => {
+    vi.stubEnv("VITE_OFFLINE_GRANT_PUBLIC_KEY", publicKeyPem.replace(/\n/gu, "\\n"));
+    await expect(createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password"))
+      .resolves.toMatchObject({ expiresAt: mockMonotonicNow + 48 * 60 * 60 * 1000 });
+  });
+
+  it("keeps existing workspace ciphertext readable when the lease renews with the same password", async () => {
+    const first = await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const clear = new TextEncoder().encode("previously saved workspace");
+    const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, first.encryptionKey, clear);
+
+    const renewed = await createOfflineAuthorization(user, "branch-a", "renewed-online-token", "replacement password after reset");
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, renewed.encryptionKey, ciphertext);
+
+    expect(new TextDecoder().decode(decrypted)).toBe("previously saved workspace");
+    await expect(unlockOfflineAuthorization(user.email, "replacement password after reset"))
+      .resolves.toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
+    await expect(unlockOfflineAuthorization(user.email, "strong synthetic password"))
+      .rejects.toThrow("could not unlock");
+  });
+
+  it("uses monotonic time despite wall-clock changes and expires at the original 48-hour deadline", async () => {
+    const created = await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+
+    mockNow += 30 * 24 * 60 * 60 * 1000;
+    mockMonotonicNow += 60 * 60 * 1000;
+    await expect(unlockOfflineAuthorization(user.email, "strong synthetic password"))
+      .resolves.toMatchObject({ user: { id: user.id } });
+
+    mockNow -= 60 * 60 * 1000;
+    mockMonotonicNow = created.expiresAt;
+    await expect(unlockOfflineAuthorization(user.email, "strong synthetic password"))
+      .rejects.toThrow("authorization has expired");
+  });
+
+  it("fails closed after a page or browser restart when monotonic expiry continuity is lost", async () => {
+    await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    vi.resetModules();
+    const restartedModule = await import("./offline-authorization.js");
+    await expect(restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password"))
+      .rejects.toThrow("cannot be verified safely after a page or browser restart");
+  });
+});

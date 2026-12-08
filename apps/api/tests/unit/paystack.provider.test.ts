@@ -194,4 +194,27 @@ describe("paystack subscription payment provider", () => {
     expect(result.status).toBe("PENDING");
     expect(result.paymentMethodKey).toBe("BANK_TRANSFER");
   });
+
+  it("does not expose provider response messages to clients", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ status: false, message: "access_token=provider-secret" }),
+          { status: 400 },
+        ),
+      ),
+    );
+
+    await expect(
+      paystackSubscriptionPaymentProvider.verifyPayment({
+        paymentReference: "LA-PAY-123",
+        expectedAmount: 5000,
+        expectedCurrencyCode: "NGN",
+      }),
+    ).rejects.toMatchObject({
+      message: "Payment provider rejected the request",
+      statusCode: 502,
+    });
+  });
 });

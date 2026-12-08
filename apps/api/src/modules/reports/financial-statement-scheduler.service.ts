@@ -41,6 +41,12 @@ type LocalDateParts = {
 
 const MAX_DELIVERY_ATTEMPTS = 5;
 const DELIVERY_RETRY_INTERVAL_MS = 15 * 60 * 1000;
+const SAFE_DELIVERY_FAILURE_REASON = "Delivery failed; retry may be attempted.";
+
+function safeErrorType(error: unknown) {
+  if (!(error instanceof Error)) return "NonErrorThrow";
+  return error.constructor === Error ? "Error" : "TypedError";
+}
 
 function localParts(date: Date, timezone: string): LocalDateParts {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -302,15 +308,12 @@ async function deliverOne(
       },
     });
   } catch (error) {
-    const message = channel === "EMAIL"
-      ? error instanceof EmailDeliveryError ? error.message : "Email submission failed."
-      : error instanceof Error ? error.message : "Unknown delivery error";
 
     await prisma.financialStatementDelivery.update({
       where: { id: delivery.id },
       data: {
         status: "FAILED",
-        failureReason: message.slice(0, 1000),
+        failureReason: SAFE_DELIVERY_FAILURE_REASON,
         retryable: channel !== "EMAIL" || (error instanceof EmailDeliveryError && error.retryable),
       },
     });
@@ -386,11 +389,12 @@ async function processBusiness(
           },
         );
       } catch (error) {
-        logger.error(
-          error instanceof Error
-            ? `Financial statement email delivery failed for ${business.id}/${recipient.user.id}: ${error.message}`
-            : `Financial statement email delivery failed for ${business.id}/${recipient.user.id}`,
-        );
+        logger.error({
+          errorType: safeErrorType(error),
+          channel: "EMAIL",
+          businessId: business.id,
+          recipientId: recipient.id,
+        }, "Financial statement delivery failed");
       }
     }
 
@@ -415,11 +419,12 @@ async function processBusiness(
           },
         );
       } catch (error) {
-        logger.error(
-          error instanceof Error
-            ? `Financial statement WhatsApp delivery failed for ${business.id}/${recipient.user.id}: ${error.message}`
-            : `Financial statement WhatsApp delivery failed for ${business.id}/${recipient.user.id}`,
-        );
+        logger.error({
+          errorType: safeErrorType(error),
+          channel: "WHATSAPP",
+          businessId: business.id,
+          recipientId: recipient.id,
+        }, "Financial statement delivery failed");
       }
     }
   }
@@ -484,11 +489,8 @@ export async function processMonthlyFinancialStatements(
     try {
       await processBusiness(business, now, platformConfig);
     } catch (error) {
-      logger.error(
-        error instanceof Error
-          ? `Monthly financial statement processing failed for ${business.id}: ${error.message}`
-          : `Monthly financial statement processing failed for ${business.id}`,
-      );
+      logger.error({ errorType: safeErrorType(error), businessId: business.id },
+        "Monthly financial statement processing failed");
     }
   }
 
@@ -504,11 +506,7 @@ export function startFinancialStatementScheduler() {
 
   const run = () => {
     void processMonthlyFinancialStatements().catch((error) => {
-      logger.error(
-        error instanceof Error
-          ? `Financial statement scheduler failed: ${error.message}`
-          : "Financial statement scheduler failed.",
-      );
+      logger.error({ errorType: safeErrorType(error) }, "Financial statement scheduler failed");
     });
   };
 

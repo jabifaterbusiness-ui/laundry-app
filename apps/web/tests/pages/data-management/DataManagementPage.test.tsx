@@ -15,9 +15,8 @@ import {
   verifyCloudBackupConnection,
 } from "../../../src/lib/data-management-api.js";
 import { CLOUD_BACKUP_NOTIFICATION_EVENT } from "../../../src/lib/cloud-backup-notifications.js";
-
 const mockUser = vi.hoisted(() => ({
-  current: null as any,
+  current: null as unknown,
 }));
 
 const mockCloudOAuth = vi.hoisted(() => ({
@@ -27,7 +26,7 @@ const mockCloudOAuth = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../src/state/auth-store.js", () => ({
-  useAuthStore: (selector: (state: any) => unknown) =>
+  useAuthStore: (selector: (state: unknown) => unknown) =>
     selector({
       accessToken: mockCloudOAuth.accessToken,
       user: mockUser.current,
@@ -62,6 +61,9 @@ vi.mock("../../../src/components/auth/SensitiveAuthorizationProvider.js", () => 
 }));
 
 import { DataManagementPage } from "../../../src/pages/DataManagementPage.js";
+import { restoreBackup } from "../../../src/lib/data-management-api.js";
+
+const mockedRestoreBackup = vi.mocked(restoreBackup);
 
 function businessUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -80,6 +82,7 @@ function businessUser(overrides: Record<string, unknown> = {}) {
 
 describe("DataManagementPage authorization", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     mockUser.current = null;
     mockCloudOAuth.accessToken = null;
     window.localStorage.clear();

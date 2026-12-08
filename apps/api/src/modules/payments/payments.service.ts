@@ -98,7 +98,7 @@ export async function createPayment(data: CreatePaymentData) {
 
     if (data.amount > balance) {
       throw new AppError(
-        `Payment amount cannot exceed the outstanding balance of ${balance}`,
+        "Payment amount cannot exceed the outstanding balance",
         422,
       );
     }
@@ -334,7 +334,7 @@ export async function refundPayment(data: RefundPaymentData) {
 
     if (data.amount > refundableAmount) {
       throw new AppError(
-        `Refund amount cannot exceed the remaining refundable amount of ${refundableAmount}`,
+        "Refund amount cannot exceed the remaining refundable amount",
         422,
       );
     }

@@ -1156,6 +1156,7 @@ describe("QuickOperationLauncher", () => {
         "branch-1",
         expect.any(Array),
         "workspace-1",
+        undefined,
       );
     });
 

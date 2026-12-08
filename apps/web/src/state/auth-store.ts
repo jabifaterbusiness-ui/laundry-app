@@ -6,17 +6,31 @@ interface AuthState {
   user: AuthenticatedUser | null;
   accessToken: string | null;
   refreshToken: string | null;
-  // The user's currently-selected branch, distinct from their branch
-  // memberships (user.branches) - LOCKED decision, see
-  // apps/api/prisma/schema.prisma. Sent as the X-Branch-Id header on
-  // requests that need branch context; the server re-validates it against
-  // the database on every request rather than trusting this value.
+  // The server re-validates the selected branch against the database.
   activeBranchId: string | null;
   sensitiveAuthorization: string | null;
   sensitiveAuthorizationExpiresAt: string | null;
   sensitiveAuthorizationInactivityTimeoutMs: number | null;
-  setSession: (session: { user: AuthenticatedUser; accessToken: string; refreshToken: string }) => void;
-  setTokens: (tokens: { accessToken: string; refreshToken: string }) => void;
+  offlineMode: boolean;
+  offlineExpiresAt: number | null;
+  offlineEncryptionKey: CryptoKey | null;
+  setSession: (session: {
+    user: AuthenticatedUser;
+    accessToken: string;
+    refreshToken: string;
+    offlineEncryptionKey?: CryptoKey | null;
+    offlineExpiresAt?: number | null;
+  }) => void;
+  setOfflineSession: (session: {
+    user: AuthenticatedUser;
+    branchId: string;
+    encryptionKey: CryptoKey;
+    expiresAt: number;
+  }) => void;
+  setTokens: (tokens: {
+    accessToken: string;
+    refreshToken: string;
+  }) => void;
   setUser: (user: AuthenticatedUser) => void;
   setActiveBranch: (branchId: string | null) => void;
   setSensitiveAuthorization: (authorization: {
@@ -28,9 +42,6 @@ interface AuthState {
   clearSession: () => void;
 }
 
-// NOTE: in-memory only for now. Persisting tokens (and how - httpOnly
-// cookie vs storage) is a security decision that belongs to the auth
-// module implementation phase, not the foundation phase.
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -41,27 +52,65 @@ export const useAuthStore = create<AuthState>()(
       sensitiveAuthorization: null,
       sensitiveAuthorizationExpiresAt: null,
       sensitiveAuthorizationInactivityTimeoutMs: null,
+      offlineMode: false,
+      offlineExpiresAt: null,
+      offlineEncryptionKey: null,
 
       setUser: (user) => set({ user }),
 
-      setTokens: ({ accessToken, refreshToken }) => set({ accessToken, refreshToken }),
+      setTokens: ({ accessToken, refreshToken }) =>
+        set({ accessToken, refreshToken }),
 
-      setSession: ({ user, accessToken, refreshToken }) =>
+      setSession: ({
+        user,
+        accessToken,
+        refreshToken,
+        offlineEncryptionKey = null,
+        offlineExpiresAt = null,
+      }) =>
         set({
           user,
           accessToken,
           refreshToken,
           activeBranchId:
             user.branches.length === 1 ? user.branches[0]?.id ?? null : null,
+          sensitiveAuthorization: null,
+          sensitiveAuthorizationExpiresAt: null,
+          sensitiveAuthorizationInactivityTimeoutMs: null,
+          offlineMode: false,
+          offlineExpiresAt,
+          offlineEncryptionKey,
         }),
 
-      setActiveBranch: (branchId) => set({ activeBranchId: branchId }),
+      setOfflineSession: ({ user, branchId, encryptionKey, expiresAt }) =>
+        set({
+          user,
+          accessToken: null,
+          refreshToken: null,
+          activeBranchId: branchId,
+          sensitiveAuthorization: null,
+          sensitiveAuthorizationExpiresAt: null,
+          sensitiveAuthorizationInactivityTimeoutMs: null,
+          offlineMode: true,
+          offlineExpiresAt: expiresAt,
+          offlineEncryptionKey: encryptionKey,
+        }),
 
-      setSensitiveAuthorization: ({ token, expiresAt, inactivityTimeoutMs }) =>
+      setActiveBranch: (branchId) =>
+        set((state) =>
+          state.offlineMode ? {} : { activeBranchId: branchId },
+        ),
+
+      setSensitiveAuthorization: ({
+        token,
+        expiresAt,
+        inactivityTimeoutMs,
+      }) =>
         set({
           sensitiveAuthorization: token,
           sensitiveAuthorizationExpiresAt: expiresAt,
-          sensitiveAuthorizationInactivityTimeoutMs: inactivityTimeoutMs ?? 3 * 60 * 1000,
+          sensitiveAuthorizationInactivityTimeoutMs:
+            inactivityTimeoutMs ?? 3 * 60 * 1000,
         }),
 
       clearSensitiveAuthorization: () =>
@@ -80,13 +129,16 @@ export const useAuthStore = create<AuthState>()(
           sensitiveAuthorization: null,
           sensitiveAuthorizationExpiresAt: null,
           sensitiveAuthorizationInactivityTimeoutMs: null,
+          offlineMode: false,
+          offlineExpiresAt: null,
+          offlineEncryptionKey: null,
         }),
     }),
     {
       name: "laundryangel-auth-session",
       storage: createJSONStorage(() => localStorage),
 
-      // Never persist the sensitive reauthorization token.
+      // Offline authorization and sensitive reauthorization are memory-only.
       partialize: (state) => ({
         user: state.user,
         accessToken: state.accessToken,

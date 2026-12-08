@@ -92,31 +92,19 @@ describe("central email delivery", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("classifies rate limits as retryable while redacting sensitive provider message details", async () => {
-    sendMock.mockResolvedValue({
-      data: null,
-      error: {
-        statusCode: 429,
-        message: "Recipient person@example.com rejected at https://example.com/reset/secret-token with key re_SecretApiKey12345678901234567890",
-      },
-    });
+  it("classifies rate limits as retryable without exposing provider diagnostics", async () => {
+    sendMock.mockResolvedValue({ data: null, error: { statusCode: 429, message: "private provider response" } });
     await expect(sendEmail(input)).rejects.toMatchObject({
       name: "EmailDeliveryError", retryable: true,
       message: "Email provider is temporarily unavailable.",
     });
     expect(warnMock).toHaveBeenNthCalledWith(
       1,
-      {
-        feature: "receipt", attempt: 1, retryable: true, providerStatusCode: 429,
-        providerErrorCode: null,
-        providerErrorMessage: "Recipient [email] rejected at [url] with key [redacted]",
-      },
+      { feature: "receipt", attempt: 1, retryable: true, providerStatusCode: 429 },
       "Email submission failed.",
     );
     expect(warnMock).toHaveBeenCalledTimes(emailConfig.maxAttempts);
-    expect(JSON.stringify(warnMock.mock.calls)).not.toContain("person@example.com");
-    expect(JSON.stringify(warnMock.mock.calls)).not.toContain("secret-token");
-    expect(JSON.stringify(warnMock.mock.calls)).not.toContain("re_SecretApiKey");
+    expect(JSON.stringify(warnMock.mock.calls)).not.toContain("private provider response");
     expect(JSON.stringify(warnMock.mock.calls)).not.toContain(input.to);
     expect(JSON.stringify(warnMock.mock.calls)).not.toContain(input.html);
   });
@@ -126,28 +114,6 @@ describe("central email delivery", () => {
     await expect(sendEmail(input)).rejects.toMatchObject({ retryable: false });
     sendMock.mockResolvedValueOnce({ data: {}, error: null });
     await expect(sendEmail(input)).rejects.toBeInstanceOf(EmailDeliveryError);
-  });
-
-  it("records a safe provider error code for permanent 403 rejections without retrying", async () => {
-    sendMock.mockResolvedValue({
-      data: null,
-      error: { statusCode: 403, name: "authorization_error", message: "private provider response" },
-    });
-    await expect(sendEmail(input)).rejects.toMatchObject({ retryable: false });
-    expect(sendMock).toHaveBeenCalledTimes(1);
-    expect(warnMock).toHaveBeenCalledWith(
-      {
-        feature: "receipt",
-        attempt: 1,
-        retryable: false,
-        providerStatusCode: 403,
-        providerErrorCode: "authorization_error",
-        providerErrorMessage: "private provider response",
-      },
-      "Email submission failed.",
-    );
-    expect(JSON.stringify(warnMock.mock.calls)).toContain("private provider response");
-    expect(JSON.stringify(warnMock.mock.calls)).not.toContain(input.to);
   });
 
   it("retries transient failures with the same idempotency key", async () => {

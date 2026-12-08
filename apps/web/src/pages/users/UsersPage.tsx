@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
 import {
@@ -10,7 +10,8 @@ import {
   updateUser,
   deleteUser,
   type ManagedUser,
-  type UserRole,
+  type CreateUserInput,
+  type UpdateUserInput,
 } from "../../lib/users-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
@@ -46,6 +47,16 @@ export function UsersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    setForm((current) => ({ ...current, password: "" }));
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }, [currentUser?.id]);
+
+  useLayoutEffect(() => () => {
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }, []);
 
   const usersQuery = useQuery({
     queryKey: ["users", { search, status, role }],
@@ -66,57 +77,29 @@ export function UsersPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createUser(
-        {
-          fullName: form.fullName.trim(),
-          phone: form.phone.trim() || undefined,
-          email: form.email.trim(),
-          username: form.username.trim() || undefined,
-          password: form.password,
-          role: form.role.trim(),
-          branchIds: form.branchIds,
-        },
-        accessToken ?? "",
-      ),
+    mutationFn: (input: CreateUserInput) => createUser(input, accessToken ?? ""),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       closeForm();
     },
-    onError: (error) => {
-      setFormError(
-        error instanceof ApiError
-          ? error.message
-          : "Unable to create user. Please try again.",
-      );
+    onError: () => {
+      setForm((current) => ({ ...current, password: "" }));
+      if (passwordInputRef.current) passwordInputRef.current.value = "";
+      setFormError("Unable to create user. Please try again.");
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      updateUser(
-        editingUser!.id,
-        {
-          fullName: form.fullName.trim(),
-          phone: form.phone.trim() || null,
-          email: form.email.trim(),
-          username: form.username.trim() || null,
-          password: form.password || undefined,
-          role: form.role.trim(),
-          branchIds: form.branchIds,
-        },
-        accessToken ?? "",
-      ),
+    mutationFn: ({ userId, input }: { userId: string; input: UpdateUserInput }) =>
+      updateUser(userId, input, accessToken ?? ""),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       closeForm();
     },
-    onError: (error) => {
-      setFormError(
-        error instanceof ApiError
-          ? error.message
-          : "Unable to update user. Please try again.",
-      );
+    onError: () => {
+      setForm((current) => ({ ...current, password: "" }));
+      if (passwordInputRef.current) passwordInputRef.current.value = "";
+      setFormError("Unable to update user. Please try again.");
     },
   });
 
@@ -212,14 +195,33 @@ export function UsersPage() {
 
     if (form.password && form.password.length < 8) {
       setFormError("Password must be at least 8 characters.");
+      setForm((current) => ({ ...current, password: "" }));
+      if (passwordInputRef.current) passwordInputRef.current.value = "";
       return;
     }
 
     if (editingUser) {
-      updateMutation.mutate();
+      const input: UpdateUserInput = {
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        username: form.username.trim() || null,
+        password: form.password || undefined,
+        role: form.role.trim(),
+        branchIds: form.branchIds,
+      };
+      updateMutation.mutate({ userId: editingUser.id, input });
     } else {
-      createMutation.mutate();
+      const input: CreateUserInput = {
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        username: form.username.trim() || undefined,
+        password: form.password,
+        role: form.role.trim(),
+        branchIds: form.branchIds,
+      };
+      createMutation.mutate(input);
     }
+    setForm((current) => ({ ...current, password: "" }));
   }
 
   const users = usersQuery.data ?? [];
@@ -507,7 +509,10 @@ export function UsersPage() {
               <label htmlFor="user-password">Password</label>
               <input
                 id="user-password"
+                ref={passwordInputRef}
+                name="newPassword"
                 type="password"
+                autoComplete="new-password"
                 value={form.password}
                 minLength={8}
                 onChange={(event) =>

@@ -86,8 +86,22 @@ describe("inventory reservation expiry scheduler", () => {
       data: { status: "EXPIRED", releasedAt: expect.any(Date) },
     });
     expect(loggerMock.error).toHaveBeenCalledWith(
-      { reservationId: "reservation-bad", errorType: "Error" },
+      { reservationId: "reservation-bad", errorType: "InventoryReservationIntegrityError" },
       "Expired inventory reservation was skipped because its stock balance needs review.",
     );
+  });
+
+  it("propagates database failures instead of treating them as stock-integrity problems", async () => {
+    prismaMock.inventoryReservation.findMany.mockResolvedValue([{
+      id: "reservation-db-error",
+      businessId: "business-1",
+      branchId: "branch-1",
+      inventoryItemId: "item-1",
+      quantity: 1,
+    }]);
+    prismaMock.$transaction.mockRejectedValueOnce(new Error("database unavailable"));
+
+    await expect(processExpiredInventoryReservations()).rejects.toThrow("database unavailable");
+    expect(loggerMock.error).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GlobalSearch } from "../search/GlobalSearch.js";
@@ -15,6 +15,11 @@ import {
   CLOUD_BACKUP_NOTIFICATION_EVENT,
   type CloudBackupNotification,
 } from "../../lib/cloud-backup-notifications.js";
+import { revokeSession } from "../../lib/auth-api.js";
+import { verifyOfflineClock } from "../../lib/offline-authorization.js";
+
+const INACTIVITY_WARNING_MS = 13 * 60 * 1000;
+const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
 
 interface NavItem {
   label: string;
@@ -139,10 +144,12 @@ export function AppShell({ children }: PropsWithChildren) {
   const navigate = useNavigate();
 
   const user = useAuthStore((state) => state.user);
-  const clearSession = useAuthStore((state) => state.clearSession);
-  const activeBranchId = useAuthStore((state) => state.activeBranchId);
-  const setActiveBranch = useAuthStore((state) => state.setActiveBranch);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const activeBranchId = useAuthStore((state) => state.activeBranchId);
+  const offlineMode = useAuthStore((state) => state.offlineMode);
+  const offlineExpiresAt = useAuthStore((state) => state.offlineExpiresAt);
+  const clearSession = useAuthStore((state) => state.clearSession);
+  const setActiveBranch = useAuthStore((state) => state.setActiveBranch);
   const queryClient = useQueryClient();
   const activeBranches = (user?.branches ?? []).filter((branch) => branch.isActive !== false);
   const inboxQuery = useQuery({
@@ -163,6 +170,11 @@ export function AppShell({ children }: PropsWithChildren) {
   const setAppMode = useWorkstationModeStore((state) => state.setMode);
   const isWorkstationMode = appMode === "CUSTOMER_WORKSTATION";
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showInactivityWarning, setShowInactivityWarning] = useState(false);
+  const inactivityTimers = useRef<{
+    warning: number | null;
+    timeout: number | null;
+  }>({ warning: null, timeout: null });
 
   const [quickOperation, setQuickOperation] =
     useState<QuickOperationDefinition | null>(null);
@@ -174,16 +186,89 @@ export function AppShell({ children }: PropsWithChildren) {
     useState<CloudBackupNotification | null>(null);
   const [activeInboxPopupId, setActiveInboxPopupId] = useState<string | null>(null);
   const [shownInboxPopupIds, setShownInboxPopupIds] = useState<string[]>([]);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+
   useEffect(() => {
-    if (
-      isWorkstationMode &&
-      location.pathname !== "/orders" &&
-      location.pathname !== "/order-management"
-    ) {
-      navigate("/order-management", { replace: true });
-      setSidebarCollapsed(true);
+    const updateNetworkState = () => setIsOnline(navigator.onLine);
+    window.addEventListener("online", updateNetworkState);
+    window.addEventListener("offline", updateNetworkState);
+    return () => {
+      window.removeEventListener("online", updateNetworkState);
+      window.removeEventListener("offline", updateNetworkState);
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleQuickOperationOpen(event: Event) {
+      const detail = (event as CustomEvent<unknown>).detail;
+
+      if (
+        typeof detail !== "object" ||
+        detail === null ||
+        !("code" in detail) ||
+        !("name" in detail)
+      ) {
+        return;
+      }
+
+      const operation = detail as QuickOperationDefinition & {
+        recordId?: string;
+      };
+
+      setQuickOperation(operation);
+      setQuickOperationRecordId(operation.recordId ?? "");
     }
-  }, [isWorkstationMode, location.pathname, navigate]);
+
+    window.addEventListener(
+      "quick-operation:open",
+      handleQuickOperationOpen,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "quick-operation:open",
+        handleQuickOperationOpen,
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleCloudBackupNotification(event: Event) {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (
+        typeof detail !== "object" ||
+        detail === null ||
+        !("status" in detail) ||
+        !("title" in detail) ||
+        !("message" in detail) ||
+        !("source" in detail)
+      ) {
+        return;
+      }
+
+      const notification = detail as CloudBackupNotification;
+      if (
+        !["progress", "success", "error"].includes(notification.status) ||
+        typeof notification.title !== "string" ||
+        typeof notification.message !== "string" ||
+        !["manual", "scheduled", "settings"].includes(notification.source)
+      ) {
+        return;
+      }
+      setCloudBackupNotification(notification);
+    }
+
+    window.addEventListener(
+      CLOUD_BACKUP_NOTIFICATION_EVENT,
+      handleCloudBackupNotification,
+    );
+    return () => {
+      window.removeEventListener(
+        CLOUD_BACKUP_NOTIFICATION_EVENT,
+        handleCloudBackupNotification,
+      );
+    };
+  }, []);
 
   const activeInboxPopup = inboxQuery.data?.messages.find((message) =>
     message.id === activeInboxPopupId && !message.readAt && !message.dismissedAt
@@ -328,38 +413,132 @@ export function AppShell({ children }: PropsWithChildren) {
     function handleOutsidePointerDown(event: PointerEvent) {
       const target = event.target as Node;
 
-      if (
-        accountMenuRef.current &&
-        !accountMenuRef.current.contains(target)
-      ) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(target)) {
         accountMenuRef.current.removeAttribute("open");
       }
 
-      if (
-        accountActionsMenuRef.current &&
-        !accountActionsMenuRef.current.contains(target)
-      ) {
+      if (accountActionsMenuRef.current && !accountActionsMenuRef.current.contains(target)) {
         accountActionsMenuRef.current.removeAttribute("open");
       }
     }
 
     document.addEventListener("pointerdown", handleOutsidePointerDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", handleOutsidePointerDown);
-    };
+    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
   }, []);
 
-  function closeAccountMenus() {
+  const closeAccountMenus = useCallback(() => {
     accountMenuRef.current?.removeAttribute("open");
     accountActionsMenuRef.current?.removeAttribute("open");
-  }
+  }, []);
 
-  function logout() {
+  const logout = useCallback(() => {
+    const session = useAuthStore.getState();
+    if (!session.accessToken && !session.offlineMode) return;
+
+    const refreshToken = session.refreshToken;
     closeAccountMenus();
     clearSession();
+    setShowInactivityWarning(false);
     navigate("/login", { replace: true });
-  }
+
+    if (refreshToken && navigator.onLine) {
+      void revokeSession(refreshToken).catch(() => undefined);
+    }
+  }, [clearSession, navigate, closeAccountMenus]);
+
+  const resetInactivityTimers = useCallback(() => {
+    if (inactivityTimers.current.warning !== null) {
+      window.clearTimeout(inactivityTimers.current.warning);
+    }
+    if (inactivityTimers.current.timeout !== null) {
+      window.clearTimeout(inactivityTimers.current.timeout);
+    }
+
+    setShowInactivityWarning(false);
+    inactivityTimers.current.warning = window.setTimeout(
+      () => setShowInactivityWarning(true),
+      INACTIVITY_WARNING_MS,
+    );
+    inactivityTimers.current.timeout = window.setTimeout(
+      logout,
+      INACTIVITY_TIMEOUT_MS,
+    );
+  }, [logout]);
+
+  useEffect(() => {
+    if ((!accessToken && !offlineMode) || !user?.id) return;
+
+    const activityEvents = [
+      "keydown",
+      "mousedown",
+      "mousemove",
+      "wheel",
+      "touchstart",
+      "pointerdown",
+      "click",
+      "input",
+      "change",
+      "submit",
+    ] as const;
+
+    resetInactivityTimers();
+    activityEvents.forEach((eventName) => {
+      window.addEventListener(eventName, resetInactivityTimers, { passive: true });
+    });
+
+    return () => {
+      activityEvents.forEach((eventName) => {
+        window.removeEventListener(eventName, resetInactivityTimers);
+      });
+      if (inactivityTimers.current.warning !== null) {
+        window.clearTimeout(inactivityTimers.current.warning);
+        inactivityTimers.current.warning = null;
+      }
+      if (inactivityTimers.current.timeout !== null) {
+        window.clearTimeout(inactivityTimers.current.timeout);
+        inactivityTimers.current.timeout = null;
+      }
+    };
+  }, [accessToken, offlineMode, user?.id, user?.businessId, activeBranchId, location.pathname, resetInactivityTimers]);
+
+  useEffect(() => {
+    if (!offlineMode || offlineExpiresAt === null) return;
+    const remaining = offlineExpiresAt - performance.now();
+    if (remaining <= 0) {
+      logout();
+      return;
+    }
+    const timer = window.setTimeout(logout, remaining);
+    return () => window.clearTimeout(timer);
+  }, [offlineMode, offlineExpiresAt, logout]);
+
+  useEffect(() => {
+    if (!offlineMode || !user?.email) return;
+    let active = true;
+    const verifyClock = () => {
+      void verifyOfflineClock(user.email).catch(() => {
+        if (active) logout();
+      });
+    };
+    const verifyVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        // A backgrounded browser may be suspended while the device sleeps.
+        // There is no portable browser API to prove elapsed time through that
+        // suspension, so end the offline session before losing time continuity.
+        logout();
+        return;
+      }
+      verifyClock();
+    };
+    verifyClock();
+    const timer = window.setInterval(verifyClock, 60_000);
+    document.addEventListener("visibilitychange", verifyVisibility);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", verifyVisibility);
+    };
+  }, [offlineMode, user?.email, logout]);
 
   function closeMobileNav() {
     closeAccountMenus();
@@ -368,6 +547,16 @@ export function AppShell({ children }: PropsWithChildren) {
 
   return (
     <div className="app-shell">
+      {offlineMode ? (
+        <div role="status" aria-live="polite" className="offline-status-notice">
+          Offline workspace unlocked for this account. Saved drafts and queued work remain on this device. For your security, server actions and synchronization require an online sign-in; then choose Sync pending work so current account and branch access can be checked.
+          {isOnline ? <button type="button" onClick={logout}>Sign in online to synchronize</button> : null}
+        </div>
+      ) : !isOnline && (
+        <div role="status" aria-live="polite" className="offline-status-notice">
+          You are offline. Saved drafts and queued work stay on this device when browser storage is available. Lists, reference data, and server actions may need a connection.
+        </div>
+      )}
       <header className="topbar">
         <div className="topbar-inner">
           <button
@@ -409,7 +598,13 @@ export function AppShell({ children }: PropsWithChildren) {
             {activeBranches.length > 0 ? (
               <label className="branch-context-switcher">
                 <span>Branch</span>
-                <select aria-label="Active branch" value={activeBranchId ?? ""} onChange={(event) => setActiveBranch(event.target.value || null)}>
+                <select
+                  aria-label={offlineMode ? "Active branch (locked during offline session)" : "Active branch"}
+                  title={offlineMode ? "Branch switching is unavailable during an offline session" : undefined}
+                  disabled={offlineMode}
+                  value={activeBranchId ?? ""}
+                  onChange={(event) => setActiveBranch(event.target.value || null)}
+                >
                   {activeBranches.length > 1 ? <option value="">Choose branch…</option> : null}
                   {activeBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </select>
@@ -801,6 +996,26 @@ export function AppShell({ children }: PropsWithChildren) {
           setQuickOperationRecordId("");
         }}
       /> : null}
+
+      {showInactivityWarning && (accessToken || offlineMode) ? (
+        <div className="session-warning-backdrop">
+          <section
+            className="session-warning"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="session-warning-title"
+            aria-describedby="session-warning-description"
+          >
+            <h2 id="session-warning-title">Session ending soon</h2>
+            <p id="session-warning-description">
+              You will be signed out after 15 minutes of inactivity. Continue working to stay signed in.
+            </p>
+            <button type="button" onClick={resetInactivityTimers}>
+              Continue session
+            </button>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

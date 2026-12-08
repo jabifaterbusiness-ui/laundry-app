@@ -136,6 +136,18 @@ describe("processPaystackWebhook", () => {
     expect(prismaMock.paymentWebhookEvent.create).not.toHaveBeenCalled();
   });
 
+  it("uses a controlled message when a successful webhook omits its reference", async () => {
+    const body = createPayload("charge.success", {
+      id: 123456,
+      reference: undefined,
+      providerMessage: "password=payload-secret",
+    });
+
+    await expect(processPaystackWebhook(body, sign(body)))
+      .rejects.toThrow("Paystack charge.success webhook is missing a payment reference");
+    expect(prismaMock.paymentWebhookEvent.create).toHaveBeenCalled();
+  });
+
   it("processes a valid charge.success webhook and verifies the payment", async () => {
     const body = createPayload();
 

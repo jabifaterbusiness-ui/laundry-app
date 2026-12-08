@@ -2,23 +2,24 @@ import { prisma } from "./prisma.js";
 import { logger } from "./logger.js";
 
 /**
- * Keys that must never appear in audit metadata, matched case-insensitively
- * against the *whole* key (so "token" strips a "token" key but not a
- * "tokenType" key that just happens to contain the substring "token").
- * This is a defensive backstop, not the only line of defense - callers are
- * still responsible for not passing secrets into `metadata` in the first
- * place. See the LOCKED decision on AuditLog in prisma/schema.prisma.
+ * Normalized credential-bearing key names removed from audit metadata.
+ * Matching uses complete normalized names so descriptive fields such as
+ * `tokenType`, `sessionType`, and `apiKeyRotationState` remain intact.
+ * This is a defensive backstop; callers must still avoid passing secrets in
+ * metadata. See the LOCKED decision on AuditLog in prisma/schema.prisma.
  */
 const FORBIDDEN_METADATA_KEYS = new Set([
-  "password",
-  "passwordhash",
-  "accesstoken",
-  "refreshtoken",
-  "token",
-  "tokenhash",
-  "secret",
-  "authorization",
+  "password", "passwordhash", "passwordresettoken", "passwd", "passcode",
+  "accesstoken", "refreshtoken", "token", "tokens", "tokenhash",
+  "credential", "credentials", "secret", "clientsecret", "xclientsecret",
+  "authorization", "authorizationheader", "cookie", "cookieheader",
+  "session", "sessionid", "sessiontoken", "apikey", "privatekey",
 ]);
+
+function isForbiddenMetadataKey(key: string) {
+  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return FORBIDDEN_METADATA_KEYS.has(normalized);
+}
 
 /**
  * Recursively strips forbidden keys from a metadata object/array so a
@@ -33,7 +34,7 @@ export function sanitizeAuditMetadata(value: unknown): unknown {
   if (value !== null && typeof value === "object") {
     const result: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      if (FORBIDDEN_METADATA_KEYS.has(key.toLowerCase())) {
+      if (isForbiddenMetadataKey(key)) {
         continue;
       }
       result[key] = sanitizeAuditMetadata(val);
@@ -53,6 +54,16 @@ export interface AuditEventInput {
   actorUserId?: string | null;
   correlationId?: string | null;
   metadata?: Record<string, unknown> | null;
+}
+
+function safeAuditLabel(value: string) {
+  return /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "unclassified";
+}
+
+function safeCorrelationId(value: string | null | undefined) {
+  return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+    ? value
+    : undefined;
 }
 
 /**
@@ -107,7 +118,17 @@ export async function recordAuditEvent(input: AuditEventInput): Promise<void> {
           : {}),
       },
     });
-  } catch (err) {
-    logger.error({ err, action: input.action, entityType: input.entityType }, "Failed to write audit log entry");
+  } catch (error) {
+    const errorType = error instanceof Error
+      ? error.constructor === Error ? "Error" : "TypedError"
+      : "NonErrorThrow";
+    logger.error({
+      errorType,
+      action: safeAuditLabel(input.action),
+      entityType: safeAuditLabel(input.entityType),
+      ...(safeCorrelationId(input.correlationId)
+        ? { correlationId: safeCorrelationId(input.correlationId) }
+        : {}),
+    }, "Failed to write audit log entry");
   }
 }

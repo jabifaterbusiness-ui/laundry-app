@@ -1,11 +1,11 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import { pinoHttp } from "pino-http";
 import { config } from "./config/index.js";
-import { logger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { asyncHandler } from "./middleware/async-handler.js";
 import { requestContext } from "./middleware/request-context.js";
+import { createHttpRequestLogger, createJsonBodyParser } from "./lib/http-request-logger.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { auditRouter } from "./modules/audit/audit.routes.js";
 import { businessesRouter } from "./modules/businesses/businesses.routes.js";
@@ -53,24 +53,10 @@ export function createApp() {
 
   app.use(helmet());
   app.use(cors({ origin: config.cors.origin, credentials: true }));
-  app.use(
-    express.json({
-      limit: "2mb",
-      // Preserve the exact original bytes for payment-provider webhook
-      // signature verification while still exposing the parsed JSON body.
-      verify: (req, _res, buffer) => {
-        (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
-      },
-      // Large JSON files used by the migration endpoint must remain raw so
-      // the migration controller can enforce its own upload-size limit.
-      type: (req) =>
-        !req.url?.endsWith("/migrations/jobs/analyze") &&
-        !req.url?.endsWith("/migrations/backup/restore") &&
-        !req.url?.endsWith("/businesses/logo"),
-    }),
-  );
   app.use(requestContext);
-  app.use(pinoHttp({ logger, autoLogging: !config.isTest }));
+  app.use(createHttpRequestLogger({ autoLogging: !config.isTest }));
+  // Preserve original request bytes only for signed payment and WhatsApp webhooks.
+  app.use(createJsonBodyParser());
 
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok", env: config.env });
@@ -106,7 +92,7 @@ export function createApp() {
     v1.use(
       path,
       requireAuth,
-      requirePlatformOperational,
+      asyncHandler(requirePlatformOperational),
       contextMiddleware,
       requireActiveBusinessSubscription,
       router,

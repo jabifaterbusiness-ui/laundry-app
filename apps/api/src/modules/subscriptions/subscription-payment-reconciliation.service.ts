@@ -57,7 +57,7 @@ export async function reconcileOfflineSubscriptionPayment(
 
   if (intent.status !== "CREATED") {
     throw new AppError(
-      `Offline subscription payment intent cannot be reconciled from status "${intent.status}"`,
+      "Offline subscription payment intent cannot be reconciled from its current status",
       409,
     );
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { AuthenticatedUser, TokenPair } from "@laundry-app/shared";
 import { apiFetch, ApiError } from "../../lib/api-client.js";
@@ -34,6 +34,20 @@ export function BusinessRegistrationPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
+
+  function clearCredentials() {
+    setPassword("");
+    setConfirmPassword("");
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+    if (confirmPasswordInputRef.current) confirmPasswordInputRef.current.value = "";
+  }
+
+  useLayoutEffect(() => () => {
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+    if (confirmPasswordInputRef.current) confirmPasswordInputRef.current.value = "";
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -67,45 +81,44 @@ export function BusinessRegistrationPage() {
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
+      clearCredentials();
       return;
     }
 
     setSubmitting(true);
+    const request = apiFetch<RegistrationResponse>(
+      "/business-registration",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          businessName: businessName.trim(),
+          businessPhone: businessPhone.trim(),
+          businessEmail: businessEmail.trim().toLowerCase(),
+          businessWebsite: businessWebsite.trim(),
+          businessAddress: businessAddress.trim(),
+          countryCode: countryCode.trim().toUpperCase(),
+          currencyCode: currencyCode.trim().toUpperCase(),
+          timezone: timezone.trim(),
+          locale: locale.trim(),
+          ownerName: ownerName.trim(),
+          ownerEmail: ownerEmail.trim().toLowerCase(),
+          username: username.trim().toLowerCase(),
+          password,
+          confirmPassword,
+          branchName: branchName.trim(),
+        }),
+      },
+    );
+    clearCredentials();
 
     try {
-      const result = await apiFetch<RegistrationResponse>(
-        "/business-registration",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            businessName: businessName.trim(),
-            businessPhone: businessPhone.trim(),
-            businessEmail: businessEmail.trim().toLowerCase(),
-            businessWebsite: businessWebsite.trim(),
-            businessAddress: businessAddress.trim(),
-            countryCode: countryCode.trim().toUpperCase(),
-            currencyCode: currencyCode.trim().toUpperCase(),
-            timezone: timezone.trim(),
-            locale: locale.trim(),
-            ownerName: ownerName.trim(),
-            ownerEmail: ownerEmail.trim().toLowerCase(),
-            username: username.trim().toLowerCase(),
-            password,
-            confirmPassword,
-            branchName: branchName.trim(),
-          }),
-        },
-      );
-
+      const result = await request;
       setSession(result);
       navigate("/", { replace: true });
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to create your Laundry Angel business.",
-      );
+    } catch {
+      setError("Unable to create your Laundry Angel business.");
     } finally {
+      clearCredentials();
       setSubmitting(false);
     }
   }
@@ -434,6 +447,7 @@ export function BusinessRegistrationPage() {
               <label htmlFor="registration-password">Password</label>
               <input
                 id="registration-password"
+                ref={passwordInputRef}
                 name="password"
                 type="password"
                 value={password}
@@ -443,6 +457,7 @@ export function BusinessRegistrationPage() {
                 maxLength={128}
                 autoComplete="new-password"
                 required
+                onInvalid={clearCredentials}
               />
             </div>
 
@@ -452,6 +467,7 @@ export function BusinessRegistrationPage() {
               </label>
               <input
                 id="registration-confirm-password"
+                ref={confirmPasswordInputRef}
                 name="confirmPassword"
                 type="password"
                 value={confirmPassword}
@@ -461,6 +477,7 @@ export function BusinessRegistrationPage() {
                 maxLength={128}
                 autoComplete="new-password"
                 required
+                onInvalid={clearCredentials}
               />
             </div>
           </div>
@@ -480,7 +497,7 @@ export function BusinessRegistrationPage() {
           <span>Already have a Laundry Angel account?</span>
         </div>
 
-        <Link to="/login" className="auth-signup">
+        <Link to="/login" className="auth-signup" onClick={clearCredentials}>
           Sign in to Laundry Angel
         </Link>
 

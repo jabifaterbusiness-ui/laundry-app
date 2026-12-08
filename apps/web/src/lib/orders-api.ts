@@ -4,9 +4,10 @@ import type {
   OrderStatus,
   PaginatedResult,
 } from "@laundry-app/shared";
-import { apiFetch, NetworkError } from "./api-client.js";
+import { apiFetch, ApiError, NetworkError } from "./api-client.js";
 import {
   enqueueOfflineSyncOperation,
+  updateOfflineSyncOperation,
   type OfflineSyncQueueEntry,
 } from "./offline-sync-queue.js";
 
@@ -58,12 +59,43 @@ export interface OfflineOrderSyncContext {
 export type OrderMutationResult =
   | {
       queued: false;
+      alreadyApplied?: false;
       order: Order;
+    }
+  | {
+      queued: false;
+      alreadyApplied: true;
     }
   | {
       queued: true;
       operation: OfflineSyncQueueEntry;
+      message?: string;
     };
+
+export type OrderStatusMutationResult =
+  | { queued: false; order: Order }
+  | { queued: true; operation: OfflineSyncQueueEntry };
+
+const SYNC_OPERATION_IN_PROGRESS_MESSAGE =
+  "Sync operation is already being processed";
+
+interface OrderCreateAcknowledgement {
+  operationStatus: "APPLIED" | "CONFLICT" | "REJECTED" | "FAILED";
+  operationId: string;
+  alreadyApplied?: boolean;
+}
+
+type OrderWithSyncOperation = Order & {
+  syncOperationId?: string;
+};
+
+type OrderCreateResponse = OrderWithSyncOperation | OrderCreateAcknowledgement;
+
+function isOrderCreateAcknowledgement(
+  result: OrderCreateResponse,
+): result is OrderCreateAcknowledgement {
+  return "operationStatus" in result;
+}
 
 function canQueueOrderMutation(
   context: OfflineOrderSyncContext,
@@ -158,17 +190,30 @@ export async function updateOrder(
   });
 }
 
+export function createOrder(
+  input: CreateOrderInput,
+  auth: { accessToken: string | null },
+  branchId?: string | null,
+): Promise<Order>;
+export function createOrder(
+  input: CreateOrderInput,
+  auth: { accessToken: string | null },
+  branchId: string | null | undefined,
+  idempotencyKey: string,
+): Promise<OrderCreateResponse>;
 export async function createOrder(
   input: CreateOrderInput,
   auth: { accessToken: string | null },
   branchId?: string | null,
   idempotencyKey?: string,
-): Promise<Order> {
-  return apiFetch<Order>("/orders", {
+): Promise<OrderCreateResponse> {
+  return apiFetch<OrderCreateResponse>("/orders", {
     method: "POST",
     accessToken: auth.accessToken,
     branchId,
-    ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
+    ...(idempotencyKey
+      ? { headers: { "Idempotency-Key": idempotencyKey } }
+      : {}),
     body: JSON.stringify(input),
   });
 }
@@ -226,44 +271,164 @@ export async function createOrderWithOfflineQueue(
   auth: { accessToken: string | null },
   syncContext: OfflineOrderSyncContext,
 ): Promise<OrderMutationResult> {
+  if (!canQueueOrderMutation(syncContext)) {
+    throw new NetworkError(
+      "The current business, branch, and user context is not ready to save this order safely.",
+    );
+  }
+
+  // Persist the intent before sending. Retries reuse this same operation ID.
   const clientOperationId = crypto.randomUUID();
+  const operation = await enqueueOfflineSyncOperation({
+    businessId: syncContext.businessId,
+    branchId: syncContext.branchId,
+    actorUserId: syncContext.actorUserId,
+    clientOperationId,
+    operationType: "ORDER_CREATE",
+    payload: input,
+  });
+
+  if (!auth.accessToken) {
+    return {
+      queued: true,
+      operation,
+      message:
+        "Order saved offline. It will be synchronized after this account signs in online.",
+    };
+  }
+
+  let response: OrderCreateResponse;
+
   try {
-    const order = await createOrder(
+    response = await createOrder(
       input,
       auth,
       syncContext.branchId,
       clientOperationId,
     );
-
-    return {
-      queued: false,
-      order,
-    };
   } catch (error) {
-    if (!(error instanceof NetworkError)) {
-      throw error;
+    const syncOperationInProgress =
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.message === SYNC_OPERATION_IN_PROGRESS_MESSAGE;
+    const uncertainServerFailure =
+      error instanceof ApiError && error.status >= 500;
+
+    if (
+      error instanceof NetworkError ||
+      uncertainServerFailure ||
+      syncOperationInProgress
+    ) {
+      return { queued: true, operation };
     }
 
-    if (!canQueueOrderMutation(syncContext)) {
-      throw new NetworkError(
-        "The server is unavailable and offline order storage is not ready for the current account or branch.",
-      );
+    if (error instanceof ApiError && error.status === 409) {
+      const message =
+        "The server found a permanent conflict for this order operation. Review it before retrying.";
+      try {
+        await updateOfflineSyncOperation(operation.id!, {
+          status: "CONFLICT",
+          lastError: message,
+        });
+      } catch {
+        // Retain the original local intent.
+      }
+      return {
+        queued: true,
+        operation: { ...operation, status: "CONFLICT" },
+        message:
+          "The server found a permanent conflict for this order operation. It remains saved for review or recovery.",
+      };
     }
 
-    const operation = await enqueueOfflineSyncOperation({
-      businessId: syncContext.businessId,
-      branchId: syncContext.branchId,
-      actorUserId: syncContext.actorUserId,
-      clientOperationId,
-      operationType: "ORDER_CREATE",
-      payload: input,
-    });
+    if (error instanceof ApiError) {
+      const message =
+        "The server rejected this order operation. Review it before retrying.";
+      try {
+        await updateOfflineSyncOperation(operation.id!, {
+          status: "REJECTED",
+          lastError: message,
+        });
+      } catch {
+        // Retain the original local intent.
+      }
+      return {
+        queued: true,
+        operation: { ...operation, status: "REJECTED" },
+        message:
+          "The server rejected this order operation. It remains saved for review or recovery.",
+      };
+    }
 
+    try {
+      await updateOfflineSyncOperation(operation.id!, {
+        status: "FAILED",
+        lastError:
+          "The order request did not complete. The saved operation was retained.",
+      });
+    } catch {
+      // Retain the original local intent.
+    }
     return {
       queued: true,
       operation,
+      message:
+        "The order request did not complete. Its saved operation remains available for recovery.",
     };
   }
+
+  if (isOrderCreateAcknowledgement(response)) {
+    try {
+      await updateOfflineSyncOperation(operation.id!, {
+        serverOperationId: response.operationId,
+        status: response.operationStatus,
+      });
+    } catch {
+      return {
+        queued: true,
+        operation,
+        message:
+          "The server responded, but this browser could not save the confirmation. Do not submit the order again; reconnect to recover the saved operation.",
+      };
+    }
+
+    if (response.operationStatus === "APPLIED") {
+      return { queued: false, alreadyApplied: true };
+    }
+
+    return {
+      queued: true,
+      operation: {
+        ...operation,
+        serverOperationId: response.operationId,
+        status: response.operationStatus,
+      },
+      message:
+        response.operationStatus === "CONFLICT"
+          ? "The order operation conflicts with current business data and remains saved for review."
+          : response.operationStatus === "REJECTED"
+            ? "The server rejected the order operation. It remains saved for review or recovery."
+            : "The order operation did not complete. It remains saved for a later retry.",
+    };
+  }
+
+  try {
+    await updateOfflineSyncOperation(operation.id!, {
+      ...(response.syncOperationId
+        ? { serverOperationId: response.syncOperationId }
+        : {}),
+      status: "APPLIED",
+    });
+  } catch {
+    return {
+      queued: true,
+      operation,
+      message:
+        "The server accepted the order, but this browser could not save its confirmation. Do not submit it again; reconnect and allow synchronization to confirm it.",
+    };
+  }
+
+  return { queued: false, order: response };
 }
 
 export async function updateOrderStatusWithOfflineQueue(
@@ -273,7 +438,38 @@ export async function updateOrderStatusWithOfflineQueue(
   syncContext: OfflineOrderSyncContext,
   pickupOverrideReason?: string,
   notificationChoice: "EMAIL" | "WHATSAPP" | "NONE" = "NONE",
-): Promise<OrderMutationResult> {
+): Promise<OrderStatusMutationResult> {
+  if (!auth.accessToken && !canQueueOrderMutation(syncContext)) {
+    throw new NetworkError(
+      "Offline order storage is not ready for the current account or branch.",
+    );
+  }
+
+  const queueStatusUpdate = () =>
+    enqueueOfflineSyncOperation({
+      businessId: syncContext.businessId,
+      branchId: syncContext.branchId,
+      actorUserId: syncContext.actorUserId,
+      clientOperationId: crypto.randomUUID(),
+      operationType: "ORDER_UPDATE",
+      payload: {
+        action: "UPDATE_STATUS",
+        orderId: id,
+        status,
+        ...(pickupOverrideReason?.trim()
+          ? { pickupOverrideReason: pickupOverrideReason.trim() }
+          : {}),
+        notificationChoice,
+      },
+    });
+
+  if (!auth.accessToken) {
+    return {
+      queued: true,
+      operation: await queueStatusUpdate(),
+    };
+  }
+
   try {
     const order = await updateOrderStatus(
       id,
@@ -283,11 +479,7 @@ export async function updateOrderStatusWithOfflineQueue(
       pickupOverrideReason,
       notificationChoice,
     );
-
-    return {
-      queued: false,
-      order,
-    };
+    return { queued: false, order };
   } catch (error) {
     if (!(error instanceof NetworkError)) {
       throw error;
@@ -299,24 +491,9 @@ export async function updateOrderStatusWithOfflineQueue(
       );
     }
 
-    const operation = await enqueueOfflineSyncOperation({
-      businessId: syncContext.businessId,
-      branchId: syncContext.branchId,
-      actorUserId: syncContext.actorUserId,
-      clientOperationId: crypto.randomUUID(),
-      operationType: "ORDER_UPDATE",
-      payload: {
-        action: "UPDATE_STATUS",
-        orderId: id,
-        status,
-        ...(pickupOverrideReason?.trim() ? { pickupOverrideReason: pickupOverrideReason.trim() } : {}),
-        notificationChoice,
-      },
-    });
-
     return {
       queued: true,
-      operation,
+      operation: await queueStatusUpdate(),
     };
   }
 }

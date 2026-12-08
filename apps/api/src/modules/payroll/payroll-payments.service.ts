@@ -200,7 +200,7 @@ export async function createPayrollPayment(
 
     if (data.amount > balance) {
       throw new AppError(
-        `Payroll payment amount cannot exceed the outstanding balance of ${balance}`,
+        "Payroll payment amount cannot exceed the outstanding balance",
         422,
       );
     }

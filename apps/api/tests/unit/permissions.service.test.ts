@@ -282,7 +282,7 @@ describe("permission administration helpers", () => {
 
   it("rejects an unknown permission definition", () => {
     expect(() => getPermissionDefinition("unknown.permission")).toThrow(
-      "Unknown permission: unknown.permission",
+      "Unknown permission",
     );
   });
 

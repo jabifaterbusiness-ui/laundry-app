@@ -41,7 +41,10 @@ export function DataManagementPage() {
   const restoreFileReadId = useRef(0);
   const [restoreReason, setRestoreReason] = useState("");
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const backupPasswordInputRef = useRef<HTMLInputElement>(null);
+  const restorePasswordInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageIsError, setMessageIsError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cloudConnections, setCloudConnections] = useState<CloudBackupConnection[]>([]);
   const [cloudRuns, setCloudRuns] = useState<CloudBackupRun[]>([]);
@@ -676,8 +679,12 @@ export function DataManagementPage() {
       return;
     }
 
+    const legacyBackupPassword = restorePassword;
+    const businessRestorePassword = organizationRestorePassword;
+
     setBusy(true);
     setMessage(null);
+    setMessageIsError(false);
     try {
       const authorization = await requestSensitiveAuthorization();
       if (!authorization) {
@@ -685,20 +692,32 @@ export function DataManagementPage() {
         return;
       }
 
+      // Clear credential fields before the network request; retain local values
+      // only for this in-flight request.
+      setRestorePassword("");
+      setOrganizationRestorePassword("");
+
       const result = await restoreBackup(
         restoreFile,
-        restoreFormat === "LAUNDRYBK" ? restorePassword : "",
-        organizationRestorePassword,
+        restoreFormat === "LAUNDRYBK" ? legacyBackupPassword : "",
+        businessRestorePassword,
         trimmedReason,
         { accessToken, sensitiveAuthorization: authorization },
       );
-      setOrganizationRestorePassword("");
       setMessage(
         `Restore completed: ${result.created} records created, ${result.updated} updated, ${result.mapped} safely mapped, and ${result.skippedUsers} existing staff accounts preserved without credential/security changes.`,
       );
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : "Restore failed.");
+      const safeMessage = error instanceof ApiError
+        ? [legacyBackupPassword, businessRestorePassword]
+            .filter(Boolean)
+            .reduce((message, secret) => message.split(secret).join("[redacted]"), error.message)
+        : "Restore failed.";
+      setMessageIsError(true);
+      setMessage(safeMessage);
     } finally {
+      setRestorePassword("");
+      setOrganizationRestorePassword("");
       setBusy(false);
     }
   }
@@ -752,7 +771,7 @@ export function DataManagementPage() {
         </div>
       </header>
 
-      {message && <p className="data-management-feedback" role="status">{message}</p>}
+      {message && <p className="data-management-feedback" role={messageIsError ? "alert" : "status"}>{message}</p>}
 
       <section className="data-management-tools" aria-label="Backup and migration tools">
         <div className="data-management-section-heading">

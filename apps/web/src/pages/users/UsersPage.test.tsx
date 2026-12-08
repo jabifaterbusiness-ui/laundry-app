@@ -193,6 +193,137 @@ describe("UsersPage", () => {
     });
   });
 
+  it("clears a new user's password after a failed create request", async () => {
+    mockedCreateUser.mockRejectedValueOnce(new Error("Unable to create user"));
+    renderUsers();
+
+    await screen.findByText("Laundry Supervisor");
+    fireEvent.click(screen.getByRole("button", { name: "New user" }));
+    fireEvent.change(screen.getByLabelText("Full name"), {
+      target: { value: "New Staff" },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "new@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Role"), {
+      target: { value: "Cashier" },
+    });
+
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "Password123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /create user/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to create user. Please try again.",
+    );
+    expect(passwordInput).toHaveValue("");
+  });
+
+  it("clears a new user's password as the create request starts", async () => {
+    mockedCreateUser.mockImplementationOnce(() => new Promise(() => {}));
+    renderUsers();
+    await screen.findByText("Laundry Supervisor");
+    fireEvent.click(screen.getByRole("button", { name: "New user" }));
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "New Staff" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Cashier" } });
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "Password123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /create user/i }));
+    await waitFor(() => expect(mockedCreateUser).toHaveBeenCalled());
+    expect(mockedCreateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ password: "Password123!" }),
+      "token",
+    );
+    expect(passwordInput).toHaveValue("");
+  });
+
+  it("clears the staff password input when the page unmounts", async () => {
+    const view = renderUsers();
+    await screen.findByText("Laundry Supervisor");
+    fireEvent.click(screen.getByRole("button", { name: "New user" }));
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    fireEvent.change(passwordInput, { target: { value: "Password123!" } });
+
+    view.unmount();
+    expect(passwordInput.value).toBe("");
+  });
+
+  it("clears a replacement password after a failed user update", async () => {
+    mockedUpdateUser.mockRejectedValueOnce(new Error("Unable to update user"));
+    renderUsers();
+
+    const userButton = await screen.findByRole("button", { name: "John Staff" });
+    fireEvent.click(userButton);
+
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "Replacement123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to update user. Please try again.",
+    );
+    expect(passwordInput).toHaveValue("");
+  });
+
+  it("passes the captured update payload while clearing the visible password", async () => {
+    mockUser = {
+      ...mockUser,
+      securityRole: "BUSINESS_OWNER",
+    };
+    mockedListBranches.mockResolvedValue([{
+      id: "branch-1",
+      businessId: "business-1",
+      name: "Central Branch",
+      address: null,
+      isActive: true,
+      createdAt: "2026-09-01T00:00:00.000Z",
+      updatedAt: "2026-09-01T00:00:00.000Z",
+    }]);
+
+    let resolveUpdate!: (user: import("../../lib/users-api.js").ManagedUser) => void;
+    mockedUpdateUser.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveUpdate = resolve;
+    }));
+    renderUsers();
+
+    fireEvent.click(await screen.findByRole("button", { name: "John Staff" }));
+    await screen.findByLabelText("Central Branch");
+    fireEvent.change(screen.getByLabelText("Full name"), {
+      target: { value: "  John Revised  " },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "  john.revised@example.com  " },
+    });
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "  john.revised  " },
+    });
+    fireEvent.change(screen.getByLabelText("Role"), {
+      target: { value: "  Cashier  " },
+    });
+    fireEvent.click(screen.getByLabelText("Central Branch"));
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "Replacement123!" } });
+    fireEvent.submit(screen.getByLabelText("Full name").closest("form")!);
+
+    await waitFor(() => expect(mockedUpdateUser).toHaveBeenCalledWith(
+      "staff-1",
+      {
+        fullName: "John Revised",
+        email: "john.revised@example.com",
+        username: "john.revised",
+        password: "Replacement123!",
+        role: "Cashier",
+        branchIds: ["branch-1"],
+      },
+      "token",
+    ));
+    expect(passwordInput).toHaveValue("");
+
+    resolveUpdate(users[0]!);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Edit user" })).not.toBeInTheDocument());
+  });
+
   it("shows the delete action only with users.delete permission", async () => {
     const firstRender = renderUsers();
 

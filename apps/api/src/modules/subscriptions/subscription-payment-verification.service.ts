@@ -1,30 +1,11 @@
-import { Prisma, type SubscriptionPlan } from "@prisma/client";
+import { Prisma, type SubscriptionPaymentStatus, type SubscriptionPlan } from "@prisma/client";
+import { addPlanDuration } from "./subscription-duration.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { getSubscriptionPaymentProvider } from "./providers/payment-provider.registry.js";
 import { sendSubscriptionPaymentConfirmationEmail } from "./subscription-payment-confirmation-email.service.js";
 
-function addPlanDuration(date: Date, plan: SubscriptionPlan) {
-  const result = new Date(date);
-
-  switch (plan) {
-    case "WEEKLY":
-      result.setDate(result.getDate() + 7);
-      break;
-    case "MONTHLY":
-      result.setMonth(result.getMonth() + 1);
-      break;
-    case "QUARTERLY":
-      result.setMonth(result.getMonth() + 3);
-      break;
-    case "YEARLY":
-      result.setFullYear(result.getFullYear() + 1);
-      break;
-  }
-
-  return result;
-}
 
 async function activateSubscriptionForVerifiedPayment(
   tx: Prisma.TransactionClient,
@@ -154,39 +135,70 @@ export async function verifySubscriptionPayment(
     );
   }
 
-  if (verification.status === "PENDING") {
-    const updatedIntent = await prisma.subscriptionPaymentIntent.update({
-      where: { id: intent.id },
-      data: { status: "PENDING" },
+  if (
+    verification.status === "PENDING" ||
+    verification.status === "REQUIRES_VERIFICATION" ||
+    verification.status === "FAILED"
+  ) {
+    const allowedCurrentStatuses: SubscriptionPaymentStatus[] =
+      verification.status === "PENDING"
+        ? ["CREATED", "PENDING", "PROCESSING"]
+        : verification.status === "REQUIRES_VERIFICATION"
+          ? ["CREATED", "PENDING", "PROCESSING", "REQUIRES_VERIFICATION"]
+          : ["CREATED", "PENDING", "PROCESSING", "REQUIRES_VERIFICATION", "FAILED"];
+
+    // Only advance statuses that are still eligible for this provider result.
+    // In particular, never let a delayed non-success result overwrite SUCCESSFUL.
+    await prisma.subscriptionPaymentIntent.updateMany({
+      where: {
+        id: intent.id,
+        businessId,
+        origin: "ONLINE",
+        status: { in: allowedCurrentStatuses },
+      },
+      data: { status: verification.status },
     });
 
-    return {
-      intent: updatedIntent,
-      payment: null,
-      subscription: null,
-      alreadyProcessed: false,
-    };
-  }
-
-  if (verification.status === "REQUIRES_VERIFICATION") {
-    const updatedIntent = await prisma.subscriptionPaymentIntent.update({
+    const updatedIntent = await prisma.subscriptionPaymentIntent.findUnique({
       where: { id: intent.id },
-      data: { status: "REQUIRES_VERIFICATION" },
     });
 
-    return {
-      intent: updatedIntent,
-      payment: null,
-      subscription: null,
-      alreadyProcessed: false,
-    };
-  }
+    if (!updatedIntent) {
+      throw new AppError("Subscription payment intent not found", 404);
+    }
 
-  if (verification.status === "FAILED") {
-    const updatedIntent = await prisma.subscriptionPaymentIntent.update({
-      where: { id: intent.id },
-      data: { status: "FAILED" },
-    });
+    // A concurrent verification may have completed successfully while this
+    // provider request was in flight. Return that committed payment instead
+    // of reporting a stale non-success result.
+    if (updatedIntent.status === "SUCCESSFUL") {
+      const successfulPayment = await prisma.subscriptionPayment.findUnique({
+        where: { intentId: intent.id },
+      });
+
+      if (successfulPayment?.status !== "SUCCESSFUL") {
+        throw new AppError(
+          "Successful subscription payment record could not be confirmed",
+          409,
+        );
+      }
+
+      const subscription = await prisma.subscription.findUnique({
+        where: { businessId },
+      });
+
+      await sendSubscriptionPaymentConfirmationEmail(
+        successfulPayment.id,
+        actorUserId,
+        correlationId,
+      );
+
+      return {
+        intent: updatedIntent,
+        payment: successfulPayment,
+        subscription,
+        alreadyProcessed: true,
+      };
+    }
 
     return {
       intent: updatedIntent,
@@ -294,12 +306,23 @@ export async function verifySubscriptionPayment(
       });
 
       if (existingPayment?.status === "SUCCESSFUL") {
+        const latestIntent = await prisma.subscriptionPaymentIntent.findUnique({
+          where: { id: intent.id },
+        });
+
+        if (!latestIntent || latestIntent.status !== "SUCCESSFUL") {
+          throw new AppError(
+            "Successful subscription payment intent could not be confirmed",
+            409,
+          );
+        }
+
         const subscription = await prisma.subscription.findUnique({
           where: { businessId },
         });
 
         result = {
-          intent,
+          intent: latestIntent,
           payment: existingPayment,
           subscription,
           alreadyProcessed: true,

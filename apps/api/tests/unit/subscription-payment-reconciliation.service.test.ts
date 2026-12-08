@@ -125,6 +125,12 @@ describe("subscription payment reconciliation", () => {
       expect.objectContaining({
         action: "subscription.payment_intent.reconciled",
         businessId: "business-1",
+        metadata: expect.objectContaining({
+          previousOrigin: "OFFLINE",
+          origin: "ONLINE",
+          providerKey: "paystack",
+          paymentMethodKey: "CARD",
+        }),
       }),
     );
   });

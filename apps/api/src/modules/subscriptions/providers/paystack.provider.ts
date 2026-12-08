@@ -87,15 +87,7 @@ async function parseResponse(response: Response) {
   }
 
   if (!response.ok) {
-    const message =
-      typeof body === "object" &&
-      body !== null &&
-      "message" in body &&
-      typeof body.message === "string"
-        ? body.message
-        : `Payment provider request failed (${response.status})`;
-
-    throw new AppError(message, 502);
+    throw new AppError("Payment provider rejected the request", 502);
   }
 
   return body;

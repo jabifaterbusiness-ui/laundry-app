@@ -73,7 +73,7 @@ export async function getSubscriptionPrice(
 
   if (!price) {
     throw new AppError(
-      `No active ${plan} subscription price is configured for ${normalizedCountry}/${normalizedCurrency}`,
+      "No active subscription price is configured for the selected plan and currency",
       404,
     );
   }

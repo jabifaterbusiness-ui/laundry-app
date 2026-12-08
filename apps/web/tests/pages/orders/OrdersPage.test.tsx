@@ -13,7 +13,16 @@ import { SensitiveAuthorizationProvider } from "../../../src/components/auth/Sen
 import { OrdersPage } from "../../../src/pages/orders/OrdersPage.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 import { useOrderWorkspaceStore } from "../../../src/state/order-workspace-store.js";
+import { apiFetch } from "../../../src/lib/api-client.js";
 import { loadOrderWorkspaceState } from "../../../src/lib/order-workspace-persistence.js";
+
+vi.mock("../../../src/lib/api-client.js", async () => {
+  const actual = await vi.importActual<typeof import("../../../src/lib/api-client.js")>(
+    "../../../src/lib/api-client.js",
+  );
+  return { ...actual, apiFetch: vi.fn() };
+});
+
 
 const customerA: Customer = {
   id: "customer-a",
@@ -212,8 +221,10 @@ function SearchNavigationHarness() {
   );
 }
 
-function seedAuth() {
-  useAuthStore.setState({
+async function seedAuth() {
+  const offlineEncryptionKey = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"],
+  );  useAuthStore.setState({
     user: {
       id: "user-a",
       businessId: "business-a",
@@ -236,15 +247,38 @@ function seedAuth() {
     accessToken: "test-token",
     refreshToken: "refresh-token",
     activeBranchId: "branch-a",
+    offlineMode: false,
+    offlineExpiresAt: null,
+    offlineEncryptionKey,
   });
 }
 
-beforeEach(() => {
+async function loadTestWorkspaceState(branchId = "branch-a") {
+  const encryptionKey = useAuthStore.getState().offlineEncryptionKey;
+  return loadOrderWorkspaceState(
+    "business-a",
+    "user-a",
+    branchId,
+    encryptionKey,
+  );
+}
+
+beforeEach(async () => {
   vi.clearAllMocks();
-  localStorage.clear();
+  localStorage.removeItem(
+    "laundry-app:sos-workspaces:business-a:user-a:branch-a",
+  );
+  localStorage.removeItem(
+    "laundry-app:sos-workspaces:business-a:user-a:branch-a:recovery-marker",
+  );
   useOrderWorkspaceStore.getState().clearWorkspaces();
 
-  seedAuth();
+  await seedAuth();
+
+  vi.mocked(apiFetch).mockResolvedValue({
+    orderReadyTimeFormat: "24H",
+    defaultOrderReadyTime: null,
+  } as never);
 
   vi.mocked(listCustomers).mockResolvedValue({
     data: [customerA, customerB, customerC],
@@ -335,6 +369,18 @@ describe("OrdersPage order search", () => {
 });
 
 describe("OrdersPage colour selector", () => {
+  it("refreshes the order list when offline recovery is applied", async () => {
+    renderPage();
+    await screen.findByText("No orders found.");
+    expect(listOrders).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new CustomEvent("offline-sync:recovery-complete", {
+      detail: { status: "APPLIED" },
+    }));
+
+    await waitFor(() => expect(listOrders).toHaveBeenCalledTimes(2));
+  });
+
   async function openOrderColourSelector() {
     renderPage();
 
@@ -643,8 +689,8 @@ describe("OrdersPage quick customer switching", () => {
     await screen.findByText("No orders found.");
     await openNewOrderForCustomer(customerB);
 
-    await waitFor(() => {
-      const saved = loadOrderWorkspaceState("business-a", "user-a", "branch-a");
+    await waitFor(async () => {
+      const saved = await loadTestWorkspaceState("branch-a");
       expect(saved?.activeWorkspaceId).toBe(`customer:${customerB.id}`);
       expect(saved?.workspaces.map((workspace) => workspace.customer.id)).toContain(customerB.id);
     });
@@ -656,14 +702,14 @@ describe("OrdersPage quick customer switching", () => {
     await screen.findByText("No orders found.");
     await openNewOrderForCustomer(customerA);
 
-    await waitFor(() => {
-      expect(loadOrderWorkspaceState("business-a", "user-a", "branch-a")?.workspaces).toHaveLength(1);
+    await waitFor(async () => {
+      expect((await loadTestWorkspaceState("branch-a"))?.workspaces).toHaveLength(1);
     });
 
     useOrderWorkspaceStore.getState().clearWorkspaces();
 
-    await waitFor(() => {
-      expect(loadOrderWorkspaceState("business-a", "user-a", "branch-a")).toBeNull();
+    await waitFor(async () => {
+      expect(await loadTestWorkspaceState("branch-a")).toBeNull();
     });
   });
 
@@ -673,8 +719,8 @@ describe("OrdersPage quick customer switching", () => {
     await screen.findByText("No orders found.");
     await openNewOrderForCustomer(customerA);
 
-    await waitFor(() => {
-      expect(loadOrderWorkspaceState("business-a", "user-a", "branch-a")?.workspaces).toHaveLength(1);
+    await waitFor(async () => {
+      expect((await loadTestWorkspaceState("branch-a"))?.workspaces).toHaveLength(1);
     });
 
     useAuthStore.setState({ activeBranchId: "branch-b" });
@@ -683,7 +729,7 @@ describe("OrdersPage quick customer switching", () => {
       expect(useOrderWorkspaceStore.getState().workspaces).toHaveLength(0);
     });
     expect(useOrderWorkspaceStore.getState().activeWorkspaceId).toBeNull();
-    expect(loadOrderWorkspaceState("business-a", "user-a", "branch-b")).toBeNull();
+    expect(await loadTestWorkspaceState("branch-b")).toBeNull();
   });
 
   it("opens three customer workspaces", async () => {
@@ -833,11 +879,11 @@ describe("OrdersPage quick customer switching", () => {
 
     renderPage([`/orders?orderId=${orderA.id}`]);
 
-    expect(await screen.findByRole("region", { name: "Order Management" })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByTestId("current-location")).toHaveTextContent("/order-management");
     });
-    expect(screen.getByText("Jane Doe")).toBeInTheDocument();
+    await screen.findByText("Jane Doe");
+    await screen.findByText("#00001");
   });
 
   it("opens an existing order in the unified Order Management workspace from its folder", async () => {
@@ -1095,15 +1141,20 @@ describe("OrdersPage quick customer switching", () => {
       }),
     );
 
-    expect(
-      await screen.findByRole("alert"),
-    ).toHaveTextContent(
-      "Order saved offline and will be synchronized when the connection is restored.",
-    );
+    await waitFor(() => {
+      expect(createOrderWithOfflineQueue).toHaveBeenCalledTimes(1);
+    });
 
     expect(
-      screen.getByRole("heading", { name: /new order/i }),
+      await screen.findByText(
+        "Order saved offline and will be synchronized when the connection is restored.",
+      ),
+    ).toHaveAttribute("role", "status");
+
+    expect(
+      await screen.findByRole("heading", { name: "No order selected" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Jane Doe")).toBeInTheDocument();
   });
 
   it("keeps Order Management outside the Orders route after selecting an order", async () => {
@@ -1386,6 +1437,20 @@ describe("Orders and Order Management section separation", () => {
     vi.mocked(getOrder).mockResolvedValue(orderA);
     vi.mocked(getCustomer).mockResolvedValue(customerA);
     renderPage([`/order-management?orderId=${orderA.id}`]);
+
+    await waitFor(() => {
+      expect(getOrder).toHaveBeenCalledWith(
+        orderA.id,
+        { accessToken: "test-token" },
+        "branch-a",
+      );
+    });
+    await waitFor(() => {
+      expect(getCustomer).toHaveBeenCalledWith(
+        customerA.id,
+        { accessToken: "test-token" },
+      );
+    });
 
     expect(await screen.findByRole("region", { name: "Order Management" })).toBeInTheDocument();
     await screen.findByText("Jane Doe");

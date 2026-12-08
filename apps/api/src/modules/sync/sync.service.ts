@@ -17,6 +17,7 @@ import {
 } from "../customers/customers.service.js";
 import {
   createOrder,
+  getOrderForBusiness,
   transferOrder,
   updateOrderStatus,
 } from "../orders/orders.service.js";
@@ -70,7 +71,7 @@ export function getRequiredPermission(
 
     default:
       throw new AppError(
-        `Offline operation "${operationType}" is not supported`,
+        "Offline operation is not supported",
         422,
       );
   }
@@ -104,7 +105,7 @@ function assertAllowedOperationType(
 ): void {
   if (!ALLOWED_OPERATION_TYPES.has(operationType)) {
     throw new AppError(
-      `Offline operation "${operationType}" is not supported`,
+      "Offline operation is not supported",
       422,
     );
   }
@@ -179,10 +180,24 @@ async function resolveDuplicate(
     return null;
   }
 
+  // The idempotency key is unique per business, but an operation must
+  // never be disclosed or reused by a different actor or branch.
+  if (
+    existing.actorUserId !== input.context.actorUserId ||
+    existing.branchId !== input.context.branchId
+  ) {
+    throw new AppError(
+      "Client operation ID is already used in this business",
+      409,
+    );
+  }
+
   const payloadVersion = input.payloadVersion ?? 1;
 
   if (
     existing.operationType === input.operationType &&
+    existing.branchId === input.context.branchId &&
+    existing.actorUserId === input.context.actorUserId &&
     existing.payloadVersion === payloadVersion &&
     sameJson(existing.payload, input.payload)
   ) {
@@ -301,22 +316,39 @@ export async function enqueueSyncOperation(
   }
 }
 
+function getViewPermission(
+  operationType: OfflineSyncOperationType,
+): "orders.view" | "customers.view" {
+  return operationType.startsWith("ORDER_")
+    ? "orders.view"
+    : "customers.view";
+}
+
 export async function getSyncOperation(
   id: string,
-  context: {
-    businessId: string;
-    branchId: string;
-  },
+  context: SyncContext,
 ) {
   const operation = await prisma.offlineSyncOperation.findFirst({
     where: {
       id,
       businessId: context.businessId,
       branchId: context.branchId,
+      actorUserId: context.actorUserId,
     },
   });
 
-  if (!operation) {
+  if (!operation || operation.actorUserId !== context.actorUserId) {
+    throw new AppError("Sync operation not found", 404);
+  }
+
+  const allowed = await hasPermission(
+    context.actorUserId,
+    context.businessId,
+    context.actorRole,
+    getViewPermission(operation.operationType),
+  );
+
+  if (!allowed) {
     throw new AppError("Sync operation not found", 404);
   }
 
@@ -326,9 +358,35 @@ export async function getSyncOperation(
 export async function listSyncOperations(
   input: ListSyncOperationsInput,
 ) {
+  const [canViewOrders, canViewCustomers] = await Promise.all([
+    hasPermission(
+      input.context.actorUserId,
+      input.context.businessId,
+      input.context.actorRole,
+      "orders.view",
+    ),
+    hasPermission(
+      input.context.actorUserId,
+      input.context.businessId,
+      input.context.actorRole,
+      "customers.view",
+    ),
+  ]);
+
+  const visibleOperationTypes: OfflineSyncOperationType[] = [
+    ...(canViewOrders ? ["ORDER_CREATE", "ORDER_UPDATE"] as const : []),
+    ...(canViewCustomers ? ["CUSTOMER_CREATE", "CUSTOMER_UPDATE"] as const : []),
+  ];
+
+  if (visibleOperationTypes.length === 0) {
+    throw new AppError("Insufficient permissions to view offline sync operations", 403);
+  }
+
   const where = {
     businessId: input.context.businessId,
     branchId: input.context.branchId,
+    actorUserId: input.context.actorUserId,
+    operationType: { in: visibleOperationTypes },
     ...(input.status !== undefined && {
       status: input.status as OfflineSyncStatus,
     }),
@@ -337,16 +395,11 @@ export async function listSyncOperations(
   const [operations, total] = await Promise.all([
     prisma.offlineSyncOperation.findMany({
       where,
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: { createdAt: "desc" },
       skip: (input.page - 1) * input.pageSize,
       take: input.pageSize,
     }),
-
-    prisma.offlineSyncOperation.count({
-      where,
-    }),
+    prisma.offlineSyncOperation.count({ where }),
   ]);
 
   return {
@@ -371,6 +424,7 @@ export interface ReplaySyncOperationInput {
     actorRole: SyncContext["actorRole"];
   };
   id: string;
+  throwOnFailure?: boolean;
 }
 
 function isStaleProcessingOperation(lastAttemptAt: Date | null): boolean {
@@ -387,6 +441,7 @@ async function claimSyncOperation(
       id,
       businessId: context.businessId,
       branchId: context.branchId,
+      actorUserId: context.actorUserId,
     },
   });
 
@@ -411,7 +466,7 @@ async function claimSyncOperation(
     existing.status !== "FAILED"
   ) {
     throw new AppError(
-      `Sync operation cannot be replayed from status "${existing.status}"`,
+      "Sync operation cannot be replayed from its current status",
       409,
     );
   }
@@ -423,6 +478,7 @@ async function claimSyncOperation(
       id: existing.id,
       businessId: context.businessId,
       branchId: context.branchId,
+      actorUserId: context.actorUserId,
       ...(existing.status === "PENDING"
         ? { status: "PENDING" }
         : existing.status === "FAILED"
@@ -451,6 +507,25 @@ async function claimSyncOperation(
     }),
     claimed: true,
   };
+}
+
+function getClaimOwnershipWhere(
+  operation: Awaited<ReturnType<typeof prisma.offlineSyncOperation.findUniqueOrThrow>>,
+  context: ReplaySyncOperationInput["context"],
+) {
+  return {
+    id: operation.id,
+    businessId: context.businessId,
+    branchId: context.branchId,
+    actorUserId: context.actorUserId,
+    status: "PROCESSING" as const,
+    attemptCount: operation.attemptCount,
+    lastAttemptAt: operation.lastAttemptAt,
+  };
+}
+
+function throwClaimOwnershipLost(): never {
+  throw new AppError("Sync operation is already being processed", 409);
 }
 
 const DUPLICATE_CUSTOMER_CONFLICT_MESSAGE =
@@ -652,15 +727,34 @@ async function applySyncOperation(
       }
     }
 
-    const applied = await tx.offlineSyncOperation.update({
-      where: { id: operation.id },
+    const processedAt = new Date();
+    const appliedClaim = await tx.offlineSyncOperation.updateMany({
+      where: getClaimOwnershipWhere(operation, context),
       data: {
         status: "APPLIED",
-        processedAt: new Date(),
+        ...(result !== null &&
+          typeof result === "object" &&
+          "id" in result &&
+          typeof result.id === "string" && { resultId: result.id }),
+        processedAt,
         lastError: null,
         conflictReason: null,
       },
     });
+
+    if (appliedClaim.count !== 1) throwClaimOwnershipLost();
+
+    const applied = {
+      ...operation,
+      status: "APPLIED" as const,
+      ...(result !== null &&
+        typeof result === "object" &&
+        "id" in result &&
+        typeof result.id === "string" && { resultId: result.id }),
+      processedAt,
+      lastError: null,
+      conflictReason: null,
+    };
 
     return { operation: applied, result };
   }, { isolationLevel: "Serializable" });
@@ -674,8 +768,10 @@ export async function replaySyncOperation(
       id: input.id,
       businessId: input.context.businessId,
       branchId: input.context.branchId,
+      actorUserId: input.context.actorUserId,
     },
     select: {
+      actorUserId: true,
       operationType: true,
       payload: true,
       status: true,
@@ -686,11 +782,8 @@ export async function replaySyncOperation(
     throw new AppError("Sync operation not found", 404);
   }
 
-  if (operationType.status === "APPLIED") {
-    return {
-      status: "APPLIED" as const,
-      operation: await getSyncOperation(input.id, input.context),
-    };
+  if (operationType.actorUserId !== input.context.actorUserId) {
+    throw new AppError("Sync operation not found", 404);
   }
 
   const payload = validatePayload(
@@ -730,13 +823,96 @@ export async function replaySyncOperation(
     );
     if (!overrideAllowed) throw new AppError("Insufficient permissions to authorize an unpaid pickup.", 403);
   }
+  if (operationType.status === "APPLIED") {
+    const appliedOperation = await prisma.offlineSyncOperation.findFirst({
+      where: {
+        id: input.id,
+        businessId: input.context.businessId,
+        branchId: input.context.branchId,
+        actorUserId: input.context.actorUserId,
+      },
+    });
+    if (!appliedOperation) throw new AppError("Sync operation not found", 404);
+    return {
+      status: "APPLIED" as const,
+      operation: appliedOperation,
+      ...(appliedOperation.operationType === "ORDER_CREATE" &&
+        appliedOperation.resultId && {
+          result: await getOrderForBusiness(
+            appliedOperation.resultId,
+            input.context.businessId,
+            input.context.branchId,
+            input.context.actorUserId,
+          ),
+        }),
+      alreadyApplied: true,
+    };
+  }
+
+  if (operationType.status === "CONFLICT" || operationType.status === "REJECTED") {
+    const terminalOperation = await prisma.offlineSyncOperation.findFirst({
+      where: {
+        id: input.id,
+        businessId: input.context.businessId,
+        branchId: input.context.branchId,
+        actorUserId: input.context.actorUserId,
+      },
+    });
+    if (!terminalOperation) throw new AppError("Sync operation not found", 404);
+
+    if (input.throwOnFailure) {
+      if (operationType.status === "CONFLICT") {
+        throw new AppError(
+          terminalOperation.conflictReason ?? "Sync operation conflicts with an existing operation",
+          409,
+        );
+      }
+      throw new AppError(terminalOperation.lastError ?? "Sync operation was rejected", 404);
+    }
+
+    return { status: operationType.status, operation: terminalOperation };
+  }
 
   const claim = await claimSyncOperation(input.id, input.context);
 
   if (!claim.claimed) {
+    const appliedOperation = await prisma.offlineSyncOperation.findFirst({
+      where: {
+        id: input.id,
+        businessId: input.context.businessId,
+        branchId: input.context.branchId,
+        actorUserId: input.context.actorUserId,
+      },
+    });
+
+    if (!appliedOperation) {
+      throw new AppError("Sync operation not found", 404);
+    }
+
+    const viewAllowed = await hasPermission(
+      input.context.actorUserId,
+      input.context.businessId,
+      input.context.actorRole,
+      getViewPermission(operationType.operationType),
+    );
+
+    if (!viewAllowed) {
+      throw new AppError("Sync operation not found", 404);
+    }
+
     return {
       status: "APPLIED" as const,
-      operation: claim.operation,
+      operation: appliedOperation,
+      ...(appliedOperation.operationType === "ORDER_CREATE" &&
+        appliedOperation.resultId && {
+          result: await getOrderForBusiness(
+            appliedOperation.resultId,
+            input.context.businessId,
+            input.context.branchId,
+            input.context.actorUserId,
+          ),
+        }),
+      alreadyApplied: true,
     };
   }
 
@@ -788,8 +964,8 @@ export async function replaySyncOperation(
     };
   } catch (error) {
     if (isDuplicateConflict(error)) {
-      const conflict = await prisma.offlineSyncOperation.update({
-        where: { id: claim.operation.id },
+      const conflictClaim = await prisma.offlineSyncOperation.updateMany({
+        where: getClaimOwnershipWhere(claim.operation, input.context),
         data: {
           status: "CONFLICT",
           conflictReason:
@@ -797,6 +973,16 @@ export async function replaySyncOperation(
           lastError: null,
         },
       });
+
+      if (conflictClaim.count !== 1) throwClaimOwnershipLost();
+
+      const conflict = {
+        ...claim.operation,
+        status: "CONFLICT" as const,
+        conflictReason:
+          error instanceof AppError ? error.message : "Sync conflict",
+        lastError: null,
+      };
 
       await recordAuditEvent({
         action: "sync.operation_conflict",
@@ -813,6 +999,8 @@ export async function replaySyncOperation(
         },
       });
 
+      if (input.throwOnFailure) throw error;
+
       return {
         status: "CONFLICT" as const,
         operation: conflict,
@@ -820,13 +1008,21 @@ export async function replaySyncOperation(
     }
 
     if (error instanceof AppError && error.statusCode === 404) {
-      const rejected = await prisma.offlineSyncOperation.update({
-        where: { id: claim.operation.id },
+      const rejectedClaim = await prisma.offlineSyncOperation.updateMany({
+        where: getClaimOwnershipWhere(claim.operation, input.context),
         data: {
           status: "REJECTED",
           lastError: error.message,
         },
       });
+
+      if (rejectedClaim.count !== 1) throwClaimOwnershipLost();
+
+      const rejected = {
+        ...claim.operation,
+        status: "REJECTED" as const,
+        lastError: error.message,
+      };
 
       await recordAuditEvent({
         action: "sync.operation_rejected",
@@ -843,20 +1039,31 @@ export async function replaySyncOperation(
         },
       });
 
+      if (input.throwOnFailure) throw error;
+
       return {
         status: "REJECTED" as const,
         operation: rejected,
       };
     }
 
-    const failed = await prisma.offlineSyncOperation.update({
-      where: { id: claim.operation.id },
+    const failedClaim = await prisma.offlineSyncOperation.updateMany({
+      where: getClaimOwnershipWhere(claim.operation, input.context),
       data: {
         status: "FAILED",
         lastError:
           error instanceof Error ? error.message : "Offline sync replay failed",
       },
     });
+
+    if (failedClaim.count !== 1) throwClaimOwnershipLost();
+
+    const failed = {
+      ...claim.operation,
+      status: "FAILED" as const,
+      lastError:
+        error instanceof Error ? error.message : "Offline sync replay failed",
+    };
 
     await recordAuditEvent({
       action: "sync.operation_failed",
@@ -872,6 +1079,8 @@ export async function replaySyncOperation(
         reason: failed.lastError,
       },
     });
+
+    if (input.throwOnFailure) throw error;
 
     return {
       status: "FAILED" as const,

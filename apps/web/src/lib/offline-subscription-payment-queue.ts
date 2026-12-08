@@ -37,6 +37,7 @@ export interface OfflineSubscriptionPaymentQueueEntry {
   intentId: string | null;
   paymentReference: string | null;
   providerCheckoutUrl: string | null;
+  providerInitializationAttempted?: boolean;
   attemptCount: number;
   lastAttemptAt: number | null;
   lastError: string | null;
@@ -165,6 +166,7 @@ export async function enqueueOfflineSubscriptionPayment(input: {
     intentId: null,
     paymentReference: null,
     providerCheckoutUrl: null,
+    providerInitializationAttempted: false,
     attemptCount: 0,
     lastAttemptAt: null,
     lastError: null,
@@ -250,6 +252,7 @@ export async function updateOfflineSubscriptionPayment(
       | "intentId"
       | "paymentReference"
       | "providerCheckoutUrl"
+      | "providerInitializationAttempted"
       | "attemptCount"
       | "lastAttemptAt"
       | "lastError"

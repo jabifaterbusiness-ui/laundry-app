@@ -29,6 +29,7 @@ describe("offline-subscription-payment-queue", () => {
 
     expect(entry.id).toBeTypeOf("number");
     expect(entry.status).toBe("PENDING");
+    expect(entry.providerInitializationAttempted).toBe(false);
 
     const pending = await listOfflineSubscriptionPayments(
       BUSINESS_ID,
@@ -82,6 +83,7 @@ describe("offline-subscription-payment-queue", () => {
 
     await updateOfflineSubscriptionPayment(entry.id!, {
       status: "READY",
+      providerInitializationAttempted: true,
       intentId: "intent-1",
       paymentReference: "LA-PAY-TEST-789",
       providerCheckoutUrl: "https://example.com/pay",
@@ -95,6 +97,7 @@ describe("offline-subscription-payment-queue", () => {
     expect(ready[0]).toMatchObject({
       plan: "YEARLY",
       status: "READY",
+      providerInitializationAttempted: true,
       intentId: "intent-1",
       paymentReference: "LA-PAY-TEST-789",
       providerCheckoutUrl: "https://example.com/pay",

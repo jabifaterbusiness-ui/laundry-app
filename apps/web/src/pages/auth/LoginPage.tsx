@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { AuthenticatedUser, TokenPair } from "@laundry-app/shared";
-import { apiFetch, ApiError } from "../../lib/api-client.js";
+import { apiFetch } from "../../lib/api-client.js";
+import {
+  createOfflineAuthorization,
+  unlockOfflineAuthorization,
+} from "../../lib/offline-authorization.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
 export function LoginPage() {
@@ -9,9 +13,20 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const setSession = useAuthStore((s) => s.setSession);
+  const setOfflineSession = useAuthStore((s) => s.setOfflineSession);
   const navigate = useNavigate();
+
+  function clearPassword() {
+    setPassword("");
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }
+
+  useLayoutEffect(() => () => {
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,27 +34,72 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
 
-    try {
-      const result = await apiFetch<TokenPair & { user: AuthenticatedUser }>(
-        "/auth/login",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            identifier: identifier.trim().toLowerCase(),
-            password,
-          }),
-        },
-      );
+    let submittedPassword = password;
+    const request = apiFetch<TokenPair & { user: AuthenticatedUser }>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          identifier: identifier.trim().toLowerCase(),
+          password: submittedPassword,
+        }),
+      },
+    );
+    clearPassword();
 
-      setSession(result);
+    try {
+      const result = await request;
+      let offlineMaterial: { encryptionKey: CryptoKey; expiresAt: number } | undefined;
+      const onlyBranch = result.user.branches.length === 1 ? result.user.branches[0] : undefined;
+      if (onlyBranch && result.user.businessId) {
+        try {
+          offlineMaterial = await createOfflineAuthorization(
+            result.user,
+            onlyBranch.id,
+            result.accessToken,
+            submittedPassword,
+          );
+        } catch (offlineError) {
+          // The exception text may contain request values. Keep only the safe
+          // classification useful for local diagnostics.
+          console.warn(
+            "Offline authorization could not be prepared",
+            offlineError instanceof Error ? offlineError.name : "UnknownError",
+          );
+          setError("Signed in successfully. Offline access could not be prepared on this browser.");
+        }
+      }
+      setSession({ ...result, offlineEncryptionKey: offlineMaterial?.encryptionKey ?? null, offlineExpiresAt: offlineMaterial?.expiresAt ?? null });
       navigate("/", { replace: true });
-    } catch (err) {
+    } catch {
+      setError("Unable to sign in. Please try again.");
+    } finally {
+      submittedPassword = "";
+      clearPassword();
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleOfflineUnlock() {
+    setError(null);
+    setIsSubmitting(true);
+    let submittedPassword = password;
+    const submittedIdentifier = identifier;
+    clearPassword();
+    try {
+      const session = await unlockOfflineAuthorization(submittedIdentifier, submittedPassword);
+      setOfflineSession(session);
+      navigate("/orders", { replace: true });
+    } catch (unlockError) {
+      const reason = unlockError instanceof Error
+        ? unlockError.message
+        : "Offline workspace could not be unlocked.";
       setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to sign in. Please try again.",
+        `${reason} This check does not delete saved drafts or queued work. Reconnect and sign in online to renew access; the app checks your current account, business, branch, and permissions before syncing.`,
       );
     } finally {
+      submittedPassword = "";
+      clearPassword();
       setIsSubmitting(false);
     }
   }
@@ -96,13 +156,18 @@ export function LoginPage() {
             <div className="auth-label-row">
               <label htmlFor="login-password">Password</label>
 
-              <Link to="/forgot-password" className="auth-forgot">
+              <Link
+                to="/forgot-password"
+                className="auth-forgot"
+                onClick={clearPassword}
+              >
                 Forgot password?
               </Link>
             </div>
 
             <input
               id="login-password"
+              ref={passwordInputRef}
               name="password"
               type="password"
               value={password}
@@ -110,6 +175,7 @@ export function LoginPage() {
               placeholder="Enter your password"
               autoComplete="current-password"
               required
+              onInvalid={clearPassword}
             />
           </div>
 
@@ -120,13 +186,28 @@ export function LoginPage() {
           >
             {isSubmitting ? "Signing in..." : "Sign in"}
           </button>
+          <button
+            type="button"
+            className="auth-submit"
+            disabled={isSubmitting}
+            onClick={() => void handleOfflineUnlock()}
+          >
+            Unlock saved workspace offline
+          </button>
+          <p className="auth-help-text">
+            Offline access is allowed only while this page can verify the authorization. After a reload, restart, or uncertain expiry, reconnect and sign in online. This protects your business data. An expired or unverifiable grant does not delete saved drafts or queued work; after sign-in, current account, business, branch, and permissions are checked before any sync.
+          </p>
         </form>
 
         <div className="auth-divider">
           <span>New to Laundry Angel?</span>
         </div>
 
-        <Link to="/register-business" className="auth-signup">
+        <Link
+          to="/register-business"
+          className="auth-signup"
+          onClick={clearPassword}
+        >
           Create your Laundry Angel account
         </Link>
 

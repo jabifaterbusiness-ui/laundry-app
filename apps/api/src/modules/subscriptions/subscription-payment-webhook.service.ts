@@ -15,7 +15,6 @@ type PaystackWebhookPayload = {
 
 function getString(
   value: unknown,
-  field: string,
   required = true,
 ): string | null {
   if (typeof value === "string" && value.length > 0) {
@@ -23,7 +22,7 @@ function getString(
   }
 
   if (required) {
-    throw new AppError(`Paystack webhook is missing ${field}`, 400);
+    throw new AppError("Paystack webhook is missing a required field", 400);
   }
 
   return null;
@@ -164,7 +163,6 @@ export async function processPaystackWebhook(
 
   const paymentReference = getString(
     data.reference,
-    "payment reference",
     false,
   );
 

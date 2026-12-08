@@ -2,6 +2,10 @@ FROM node:20-alpine AS build
 
 WORKDIR /app
 
+# The offline authorization verifier is public material, embedded at web build time.
+ARG VITE_OFFLINE_GRANT_PUBLIC_KEY
+ENV VITE_OFFLINE_GRANT_PUBLIC_KEY=${VITE_OFFLINE_GRANT_PUBLIC_KEY}
+
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/package.json
 COPY apps/web/package.json apps/web/package.json

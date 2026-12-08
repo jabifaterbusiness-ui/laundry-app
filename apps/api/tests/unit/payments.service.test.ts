@@ -218,7 +218,7 @@ describe("payments.service", () => {
         }),
       ).rejects.toMatchObject({
         message:
-          "Payment amount cannot exceed the outstanding balance of 3000",
+          "Payment amount cannot exceed the outstanding balance",
         statusCode: 422,
       });
 
@@ -465,7 +465,7 @@ describe("payments.service", () => {
         }),
       ).rejects.toMatchObject({
         message:
-          "Refund amount cannot exceed the remaining refundable amount of 3000",
+          "Refund amount cannot exceed the remaining refundable amount",
         statusCode: 422,
       });
 

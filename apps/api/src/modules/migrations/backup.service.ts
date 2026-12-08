@@ -298,7 +298,7 @@ async function assertExistingBelongsToBusiness(
   const existing = await delegate(tx, model).findUnique({ where: { id } });
   if (existing && existing.businessId !== businessId) {
     throw new AppError(
-      `Backup restore refused: ${model} ${id} belongs to another business`,
+      "Backup restore refused because a record belongs to another business",
       409,
     );
   }
@@ -313,7 +313,7 @@ async function upsertBusinessRecord(
 ): Promise<"created" | "updated"> {
   const id = record.id;
   if (typeof id !== "string" || !id) {
-    throw new AppError(`Backup contains an invalid ${model} ID`, 422);
+    throw new AppError("Backup contains an invalid record ID", 422);
   }
 
   const existing = await assertExistingBelongsToBusiness(
@@ -346,7 +346,7 @@ async function upsertByNameWhenAllowed(
 ): Promise<{ status: "created" | "updated" | "mapped"; id: string }> {
   const id = record.id;
   if (typeof id !== "string" || !id) {
-    throw new AppError(`Backup contains an invalid ${model} ID`, 422);
+    throw new AppError("Backup contains an invalid record ID", 422);
   }
 
   const existingById = await assertExistingBelongsToBusiness(
@@ -366,7 +366,7 @@ async function upsertByNameWhenAllowed(
 
   const name = record.name;
   if (typeof name !== "string" || !name) {
-    throw new AppError(`Backup contains an invalid ${model} name`, 422);
+    throw new AppError("Backup contains an invalid record name", 422);
   }
 
   const existingByName = await delegate(tx, model).findFirst({
@@ -394,7 +394,7 @@ async function restoreChild(
 ): Promise<"created" | "updated"> {
   const id = record.id;
   if (typeof id !== "string" || !id) {
-    throw new AppError(`Backup contains an invalid ${model} ID`, 422);
+    throw new AppError("Backup contains an invalid record ID", 422);
   }
 
   const data: JsonRecord = { ...record, ...extraData };
@@ -403,14 +403,14 @@ async function restoreChild(
     const original = data[field];
     if (typeof original !== "string") {
       throw new AppError(
-        `Backup ${model} ${id} is missing required ${field}`,
+        "Backup record is missing a required field",
         422,
       );
     }
     const mapped = map.get(original);
     if (!mapped) {
       throw new AppError(
-        `Backup ${model} ${id} references missing ${field} ${original}`,
+        "Backup record references a missing dependency",
         409,
       );
     }
@@ -934,7 +934,7 @@ export async function restoreBusinessBackup(
           });
           if (conflicting) {
             throw new AppError(
-              `Unsafe restore conflict: order number ${String(order.orderNumber)} already belongs to another order`,
+              "Backup contains an order number conflict",
               409,
             );
           }
@@ -946,7 +946,7 @@ export async function restoreBusinessBackup(
 
         if (!data.branchId || !data.customerId) {
           throw new AppError(
-            `Order ${backupId} references a missing branch or customer`,
+            "Backup order references a missing branch or customer",
             409,
           );
         }
@@ -981,7 +981,7 @@ export async function restoreBusinessBackup(
 
         if (!data.orderId || !data.serviceId) {
           throw new AppError(
-            `Order item ${backupId} references a missing order or service`,
+            "Backup order item references a missing order or service",
             409,
           );
         }
@@ -1018,7 +1018,7 @@ export async function restoreBusinessBackup(
 
         if (!data.branchId || !data.orderId || !data.orderItemId) {
           throw new AppError(
-            `Garment ${String(garment.id)} references missing dependencies`,
+              "Backup garment references missing dependencies",
             409,
           );
         }
@@ -1071,7 +1071,7 @@ export async function restoreBusinessBackup(
           });
           if (conflicting) {
             throw new AppError(
-              `Unsafe restore conflict: invoice number ${String(invoice.invoiceNumber)} already belongs to another invoice`,
+              "Backup contains an invoice number conflict",
               409,
             );
           }
@@ -1083,7 +1083,7 @@ export async function restoreBusinessBackup(
 
         if (!data.branchId || !data.orderId) {
           throw new AppError(
-            `Invoice ${backupId} references missing branch or order`,
+            "Backup invoice references a missing branch or order",
             409,
           );
         }
@@ -1144,7 +1144,7 @@ export async function restoreBusinessBackup(
 
         if (!data.branchId || !data.invoiceId) {
           throw new AppError(
-            `Payment ${backupId} references missing branch or invoice`,
+            "Backup payment references a missing branch or invoice",
             409,
           );
         }
@@ -1153,7 +1153,7 @@ export async function restoreBusinessBackup(
           const original = paymentMap.get(String(payment.refundOfPaymentId));
           if (!original) {
             throw new AppError(
-              `Refund payment ${backupId} references a missing original payment`,
+              "Backup refund references a missing original payment",
               409,
             );
           }
@@ -1200,7 +1200,7 @@ export async function restoreBusinessBackup(
 
         if (!data.branchId || !data.inventoryItemId) {
           throw new AppError(
-            `Inventory stock ${String(stock.id)} references missing dependencies`,
+              "Backup inventory stock references missing dependencies",
             409,
           );
         }
@@ -1244,7 +1244,7 @@ export async function restoreBusinessBackup(
 
         if (!data.branchId || !data.inventoryItemId || !data.createdById) {
           throw new AppError(
-            `Inventory movement ${String(movement.id)} references missing dependencies or user`,
+              "Backup inventory movement references missing dependencies or user",
             409,
           );
         }
@@ -1337,7 +1337,7 @@ export async function restoreBusinessBackup(
             ("createdById" in data && !data.createdById)
           ) {
             throw new AppError(
-              `Backup ${model} ${String(record.id)} references a missing required user or branch`,
+              "Backup record references a missing required user or branch",
               409,
             );
           }
@@ -1383,7 +1383,7 @@ export async function restoreBusinessBackup(
         const permissionId = permissionMap.get(String(item.permissionCode));
         if (!permissionId) {
           throw new AppError(
-            `Backup references missing permission code ${String(item.permissionCode)}`,
+            "Backup references a permission that is not available",
             409,
           );
         }
@@ -1433,7 +1433,7 @@ export async function restoreBusinessBackup(
         if (!mappedUser) continue;
         if (!permissionId) {
           throw new AppError(
-            `Backup references missing permission code ${String(item.permissionCode)}`,
+            "Backup references a permission that is not available",
             409,
           );
         }
@@ -1557,7 +1557,7 @@ export async function restoreBusinessBackup(
 
         if (!mappedRecipientId) {
           throw new AppError(
-            `Backup financialStatementDelivery ${delivery.id} references missing recipient ${delivery.recipientId}`,
+              "Backup delivery references a missing recipient",
             409,
           );
         }

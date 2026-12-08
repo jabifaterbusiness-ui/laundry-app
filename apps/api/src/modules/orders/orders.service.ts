@@ -1,4 +1,4 @@
-import { Prisma, type OrderStatus, type Role } from "@prisma/client";
+import type { OrderStatus, Prisma, Role } from "@prisma/client";
 import { hasPermission } from "../permissions/permissions.service.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
@@ -213,14 +213,14 @@ async function createOrderWithTx(
 
       if (!service.isActive) {
         throw new AppError(
-          `Service "${service.name}" is inactive and cannot be added to an order`,
+          "A selected service is inactive and cannot be added to an order",
           422,
         );
       }
 
       if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
         throw new AppError(
-          `Quantity for "${service.name}" must be a positive whole number`,
+          "Service quantity must be a positive whole number",
           422,
         );
       }
@@ -347,20 +347,21 @@ export async function createUniqueOrderNumber(
 ): Promise<string> {
   // Serialize allocation per business across every API process. The
   // transaction-scoped advisory lock also covers first-time sequence creation.
-  await tx.$queryRaw(
-    Prisma.sql`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0))) AS "business_lock"`,
-  );
+  await tx.$queryRaw<Array<{ locked: number }>>`
+    SELECT 1::integer AS locked
+    FROM (
+      SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0))
+    ) AS advisory_lock
+  `;
 
   // Existing orders are authoritative if a sequence row is missing or stale.
   // Only the established five-digit numeric format participates in allocation.
-  const highestOrder = await tx.$queryRaw<Array<{ maxOrderNumber: number }>>(
-    Prisma.sql`
-      SELECT COALESCE(MAX("orderNumber"::integer), 0)::integer AS "maxOrderNumber"
-      FROM "orders"
-      WHERE "businessId" = ${businessId}
-        AND "orderNumber" ~ '^[0-9]{1,5}$'
-    `,
-  );
+  const highestOrder = await tx.$queryRaw<Array<{ maxOrderNumber: number }>>`
+    SELECT COALESCE(MAX("orderNumber"::integer), 0)::integer AS "maxOrderNumber"
+    FROM "orders"
+    WHERE "businessId" = ${businessId}
+      AND "orderNumber" ~ '^[0-9]{1,5}$'
+  `;
   const highestExistingNumber = highestOrder[0]?.maxOrderNumber ?? 0;
 
   const currentSequence = await tx.orderNumberSequence.findUnique({

@@ -1,8 +1,10 @@
 import type { Request, Response } from "express";
 import type { Role } from "@prisma/client";
+import { z } from "zod";
 import { AppError } from "../../middleware/error-handler.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { prisma } from "../../lib/prisma.js";
+import { enqueueSyncOperation, replaySyncOperation } from "../sync/sync.service.js";
 import {
   createOrderSchema,
   editOrderSchema,
@@ -50,6 +52,64 @@ export async function create(req: Request, res: Response) {
   const idempotencyKey = req.header("Idempotency-Key")?.trim();
   if (idempotencyKey && idempotencyKey.length > 200) {
     throw new AppError("Idempotency-Key must be 200 characters or fewer", 422);
+  }
+
+  if (idempotencyKey !== undefined) {
+    const clientOperationId = z.string().trim().min(1).max(200).parse(idempotencyKey);
+    const context = {
+      businessId,
+      branchId,
+      actorUserId: req.user!.id,
+      actorRole: req.user!.securityRole,
+    };
+    const operation = await enqueueSyncOperation({
+      context,
+      clientOperationId,
+      operationType: "ORDER_CREATE",
+      payload: req.body,
+      correlationId: req.correlationId ?? null,
+    });
+    const replay = await replaySyncOperation({ context, id: operation.id, throwOnFailure: true });
+
+    if (replay.status !== "APPLIED") {
+      res.status(200).json({
+        operationStatus: replay.status,
+        operationId: operation.id,
+      });
+      return;
+    }
+
+    if (!replay.result) {
+      res.status(200).json({
+        operationStatus: "APPLIED",
+        operationId: operation.id,
+        alreadyApplied: true,
+      });
+      return;
+    }
+
+    const order = replay.result as Awaited<ReturnType<typeof createOrder>>;
+    if (!("alreadyApplied" in replay && replay.alreadyApplied)) await recordAuditEvent({
+      action: "order.created",
+      entityType: "Order",
+      entityId: order.id,
+      businessId,
+      branchId,
+      actorUserId: req.user!.id,
+      correlationId: req.correlationId ?? null,
+      metadata: {
+        orderNumber: order.orderNumber,
+        customerId: order.customerId,
+        orderTotal: order.orderTotal,
+        itemCount: order.items.length,
+      },
+    });
+
+    res.status("alreadyApplied" in replay && replay.alreadyApplied ? 200 : 201).json({
+      ...order,
+      syncOperationId: operation.id,
+    });
+    return;
   }
 
   const order = await createOrder({

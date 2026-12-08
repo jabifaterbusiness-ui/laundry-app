@@ -1,9 +1,15 @@
-import { PayrollApprovalStatus, PayrollPeriodStatus } from "@prisma/client";
+import { PayrollApprovalStatus, PayrollPeriodStatus, Role } from "@prisma/client";
 
 import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { getBranchResourceScope } from "../branches/branch-resource-scope.service.js";
+
+const EMPLOYEE_ROLES: Role[] = [
+  Role.BUSINESS_OWNER,
+  Role.BRANCH_MANAGER,
+  Role.STAFF,
+];
 
 type CreatePayrollPeriodArgs = {
   businessId: string;
@@ -415,14 +421,14 @@ export async function finalizePayroll({
         record.netPay < 0
       ) {
         throw new AppError(
-          `Invalid payroll totals for employee ${record.employeeId}`,
+          "Invalid payroll totals for an employee",
           400,
         );
       }
 
       if (record.totalDeductions > record.grossPay) {
         throw new AppError(
-          `Payroll deductions exceed gross pay for employee ${record.employeeId}`,
+          "Payroll deductions exceed gross pay for an employee",
           400,
         );
       }
@@ -431,7 +437,7 @@ export async function finalizePayroll({
 
       if (record.netPay !== expectedNetPay) {
         throw new AppError(
-          `Payroll net pay is inconsistent for employee ${record.employeeId}`,
+          "Payroll net pay is inconsistent for an employee",
           400,
         );
       }
@@ -671,6 +677,9 @@ export async function generatePayroll({
         businessId,
         isActive: true,
         deletedAt: null,
+        role: {
+          in: EMPLOYEE_ROLES,
+        },
         branches: {
           some: {
             branchId,

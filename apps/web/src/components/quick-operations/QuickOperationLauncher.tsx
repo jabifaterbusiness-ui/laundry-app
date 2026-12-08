@@ -138,6 +138,7 @@ export function QuickOperationLauncher({
   onClose,
 }: Props) {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const offlineEncryptionKey = useAuthStore((state) => state.offlineEncryptionKey);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const user = useAuthStore((state) => state.user);
   const { requestSensitiveAuthorization } = useSensitiveAuthorization();
@@ -618,6 +619,7 @@ export function QuickOperationLauncher({
           activeBranchId,
           workspaces,
           activeWorkspaceId,
+          offlineEncryptionKey,
         );
 
         const pendingOfflineOperations =

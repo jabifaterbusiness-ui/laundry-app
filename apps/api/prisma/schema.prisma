@@ -2334,6 +2334,10 @@ model OfflineSyncOperation {
   // Domain-command payload. Never treated as an arbitrary HTTP request.
   payload Json
 
+  // Minimal reference needed to recover an already committed order response
+  // after the original HTTP response is lost. The order remains authoritative.
+  resultId String?
+
   attemptCount Int @default(0)
 
   lastAttemptAt DateTime?
@@ -2562,7 +2566,11 @@ model SubscriptionPaymentIntent {
 
   providerCheckoutReference String?
   providerCheckoutUrl       String?
-  expiresAt                 DateTime?
+
+  // Permanent claim prevents duplicate provider initialization after an
+  // ambiguous provider response or concurrent API requests.
+  initializationClaimedAt DateTime?
+  expiresAt                DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

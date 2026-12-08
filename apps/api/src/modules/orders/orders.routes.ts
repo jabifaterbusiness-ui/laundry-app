@@ -7,6 +7,7 @@ import { requireBranchContext } from "../../middleware/branch-context.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
 import { requirePermission } from "../../middleware/permissions.js";
 import { requireSensitiveAuthorization } from "../auth/auth.middleware.js";
+import { requireActiveTenantUser } from "../../middleware/require-active-tenant-user.js";
 import {
   create,
   editInvoice,
@@ -32,6 +33,7 @@ export const ordersRouter = Router();
 ordersRouter.use(
   requireAuth,
   requireBusinessContext,
+  asyncHandler(requireActiveTenantUser),
   asyncHandler(requireBranchContext),
 );
 

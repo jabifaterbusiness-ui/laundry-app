@@ -662,7 +662,7 @@ export async function executeQuickOperation(
 
     default:
       throw new AppError(
-        `Quick operation ${definition.code} is not implemented yet`,
+        "This quick operation is not implemented yet",
         501,
       );
   }

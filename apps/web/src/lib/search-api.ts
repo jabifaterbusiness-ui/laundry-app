@@ -1,6 +1,15 @@
 import { apiFetch } from "./api-client.js";
 
-export type GlobalSearchResultType = "CUSTOMER" | "ORDER" | "INVOICE";
+export type GlobalSearchResultType =
+  | "CUSTOMER"
+  | "ORDER"
+  | "INVOICE"
+  | "PAYMENT"
+  | "REFUND"
+  | "BRANCH"
+  | "SERVICE"
+  | "INVENTORY"
+  | "INVENTORY_MOVEMENT";
 
 export interface GlobalSearchResult {
   type: GlobalSearchResultType;

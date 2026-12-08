@@ -59,6 +59,7 @@ const invoiceFixture = {
       id: "item-1",
       invoiceId: INVOICE_ID,
       itemName: "Shirt",
+      colors: [],
       piecesPerUnit: 1,
       quantity: 2,
       totalPieces: 2,
@@ -70,6 +71,7 @@ const invoiceFixture = {
       id: "item-2",
       invoiceId: INVOICE_ID,
       itemName: "Complete Agbada",
+      colors: [],
       piecesPerUnit: 3,
       quantity: 1,
       totalPieces: 3,
@@ -98,8 +100,8 @@ describe("getCustomerReceipt", () => {
     );
 
     expect(result).toEqual({
-      receiptType: "CUSTOMER",
       businessId: "biz-A",
+      receiptType: "CUSTOMER",
       invoiceNumber: "00042",
       orderNumber: "00017",
       readyDate: "2026-09-02T12:00:00.000Z",
@@ -120,18 +122,18 @@ describe("getCustomerReceipt", () => {
       items: [
         {
           id: "item-1",
+          colors: [],
           quantity: 2,
           itemName: "Shirt",
-          colors: undefined,
           totalPieces: 2,
           unitPrice: 4500,
           totalPrice: 9000,
         },
         {
           id: "item-2",
+          colors: [],
           quantity: 1,
           itemName: "Complete Agbada",
-          colors: undefined,
           totalPieces: 3,
           unitPrice: 4500,
           totalPrice: 4500,
@@ -341,6 +343,7 @@ describe("getCompanyReceipt", () => {
       items: [
         {
           id: "item-1",
+          colors: [],
           quantity: 2,
           itemName: "Shirt",
           totalPieces: 2,
@@ -349,6 +352,7 @@ describe("getCompanyReceipt", () => {
         },
         {
           id: "item-2",
+          colors: [],
           quantity: 1,
           itemName: "Complete Agbada",
           totalPieces: 3,
@@ -429,6 +433,7 @@ describe("receipt financial snapshots", () => {
     expect(result?.items).toEqual([
       {
         id: "item-1",
+          colors: [],
         quantity: 2,
         itemName: "Shirt",
         totalPieces: 2,
@@ -437,6 +442,7 @@ describe("receipt financial snapshots", () => {
       },
       {
         id: "item-2",
+          colors: [],
         quantity: 1,
         itemName: "Complete Agbada",
         totalPieces: 3,

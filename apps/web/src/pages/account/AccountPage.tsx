@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { AuthenticatedUser } from "@laundry-app/shared";
 import { useAuthStore } from "../../state/auth-store.js";
 import { apiFetch } from "../../lib/api-client.js";
@@ -13,6 +13,28 @@ export function AccountPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
+  const currentPasswordInputRef = useRef<HTMLInputElement>(null);
+  const newPasswordInputRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
+
+  function clearPasswordInputs() {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    if (currentPasswordInputRef.current) currentPasswordInputRef.current.value = "";
+    if (newPasswordInputRef.current) newPasswordInputRef.current.value = "";
+    if (confirmPasswordInputRef.current) confirmPasswordInputRef.current.value = "";
+  }
+
+  useLayoutEffect(() => {
+    clearPasswordInputs();
+  }, [user?.id]);
+
+  useLayoutEffect(() => () => {
+    if (currentPasswordInputRef.current) currentPasswordInputRef.current.value = "";
+    if (newPasswordInputRef.current) newPasswordInputRef.current.value = "";
+    if (confirmPasswordInputRef.current) confirmPasswordInputRef.current.value = "";
+  }, []);
 
   if (!user) return null;
 
@@ -32,23 +54,31 @@ export function AccountPage() {
   }
 
   async function changePassword() {
-    if (!accessToken) return;
-    if (newPassword !== confirmPassword) {
-      setMessage("New passwords do not match.");
+    if (!accessToken) {
+      clearPasswordInputs();
+      setMessage("Please sign in again to change your password.");
       return;
     }
+    if (newPassword !== confirmPassword) {
+      setMessage("New passwords do not match.");
+      clearPasswordInputs();
+      return;
+    }
+
+    const request = apiFetch<{ message: string }>("/auth/change-password", {
+      method: "POST",
+      accessToken,
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    clearPasswordInputs();
+
     try {
-      await apiFetch<{ message: string }>("/auth/change-password", {
-        method: "POST",
-        accessToken,
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      await request;
       setMessage("Password changed successfully. Other active sessions have been signed out.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to change password.");
+    } catch {
+      setMessage("Unable to change password. Please try again.");
+    } finally {
+      clearPasswordInputs();
     }
   }
 
@@ -76,9 +106,9 @@ export function AccountPage() {
         <div>
           <h2>Change password</h2>
           <div style={{ display: "grid", gap: 12 }}>
-            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Current password" autoComplete="current-password" />
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password" minLength={8} autoComplete="new-password" />
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm new password" minLength={8} autoComplete="new-password" />
+            <input ref={currentPasswordInputRef} name="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Current password" autoComplete="current-password" onInvalid={clearPasswordInputs} />
+            <input ref={newPasswordInputRef} name="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password" minLength={8} autoComplete="new-password" onInvalid={clearPasswordInputs} />
+            <input ref={confirmPasswordInputRef} name="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm new password" minLength={8} autoComplete="new-password" onInvalid={clearPasswordInputs} />
             <button type="button" onClick={() => void changePassword()}>Change password</button>
           </div>
         </div>

@@ -10,7 +10,12 @@ import type { NextFunction, Request, Response } from "express";
  */
 export function requestContext(req: Request, res: Response, next: NextFunction) {
   const inbound = req.headers["x-request-id"];
-  const correlationId = typeof inbound === "string" && inbound.length > 0 ? inbound : crypto.randomUUID();
+  // Only accept UUIDs as caller-supplied IDs. Arbitrary header text could itself
+  // contain credentials and would then be copied into logs and audit records.
+  const correlationId = typeof inbound === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(inbound)
+    ? inbound
+    : crypto.randomUUID();
 
   req.correlationId = correlationId;
   res.setHeader("X-Request-Id", correlationId);

@@ -84,9 +84,17 @@ export async function resendDigitalReceipt(
   if (input.channel === "EMAIL") {
     // Business logo storage is private and session-authenticated URLs cannot
     // be loaded by external email clients. Embed a small PNG using a CID.
-    const storedLogo = receipt.logoUrl
-      ? await readBusinessLogo(receipt.businessId)
-      : null;
+    let storedLogo: Buffer | null = null;
+    if (receipt.logoUrl) {
+      try {
+        storedLogo = await readBusinessLogo(receipt.businessId);
+      } catch {
+        logger.warn(
+          { businessId: receipt.businessId },
+          "Business logo could not be read for receipt email; sending receipt without it.",
+        );
+      }
+    }
     let emailLogo: Buffer | null = null;
     if (storedLogo) {
       try {
@@ -200,9 +208,7 @@ export async function resendDigitalReceipt(
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError(
-      error instanceof Error
-        ? error.message
-        : "WhatsApp receipt delivery failed",
+      "WhatsApp receipt delivery failed",
       503,
     );
   }

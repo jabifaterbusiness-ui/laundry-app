@@ -4,12 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 import { LoginPage } from "./LoginPage.js";
 
 const apiFetchMock = vi.hoisted(() => vi.fn());
+const unlockOfflineAuthorizationMock = vi.hoisted(() => vi.fn());
 const setSessionMock = vi.hoisted(() => vi.fn());
 const navigateMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../lib/api-client.js", () => ({
   apiFetch: apiFetchMock,
   ApiError: class ApiError extends Error {},
+}));
+
+vi.mock("../../lib/offline-authorization.js", () => ({
+  createOfflineAuthorization: vi.fn(),
+  unlockOfflineAuthorization: unlockOfflineAuthorizationMock,
 }));
 
 vi.mock("../../state/auth-store.js", () => ({
@@ -29,6 +35,40 @@ vi.mock("react-router-dom", async () => {
 });
 
 describe("LoginPage", () => {
+  it("explains conditional offline access and online revalidation", () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/only while this page can verify the authorization/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not delete saved drafts or queued work/i)).toBeInTheDocument();
+    expect(screen.getByText(/current account, business, branch, and permissions are checked before any sync/i)).toBeInTheDocument();
+  });
+
+  it("explains that an unverifiable grant requires sign-in without deleting saved work", async () => {
+    unlockOfflineAuthorizationMock.mockRejectedValueOnce(
+      new Error("Offline authorization expiry cannot be verified safely after a page or browser restart."),
+    );
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Email or username"), {
+      target: { value: "owner@example.com" },
+    });
+    const password = screen.getByLabelText("Password");
+    fireEvent.change(password, { target: { value: "synthetic-password" } });
+    fireEvent.click(screen.getByRole("button", { name: /unlock saved workspace offline/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/connect and sign in online/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/does not delete saved drafts or queued work/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/current account, business, branch, and permissions/i);
+    expect(password).toHaveValue("");
+  });
+
   it("submits an email or username identifier instead of the legacy email field", async () => {
     apiFetchMock.mockResolvedValueOnce({
       accessToken: "access-token",
@@ -79,5 +119,59 @@ describe("LoginPage", () => {
         refreshToken: "refresh-token",
       }),
     );
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+  });
+
+  it("clears the password after a failed login", async () => {
+    apiFetchMock.mockRejectedValueOnce(new Error("Invalid credentials"));
+
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Email or username"), {
+      target: { value: "owner@example.com" },
+    });
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "wrong-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to sign in. Please try again.",
+    );
+    expect(passwordInput).toHaveValue("");
+    expect(apiFetchMock.mock.calls.at(-1)?.[1]?.body).toContain("wrong-password");
+  });
+
+  it("clears the password when the user leaves for password recovery", () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "temporary-secret" } });
+    fireEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
+
+    expect(passwordInput).toHaveValue("");
+  });
+
+  it("clears the password when the user switches to business registration", () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    const passwordInput = screen.getByLabelText("Password");
+    fireEvent.change(passwordInput, { target: { value: "temporary-secret" } });
+    fireEvent.click(
+      screen.getByRole("link", { name: "Create your Laundry Angel account" }),
+    );
+
+    expect(passwordInput).toHaveValue("");
   });
 });

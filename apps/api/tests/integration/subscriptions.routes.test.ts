@@ -80,10 +80,13 @@ describe("subscriptions routes", () => {
       plan: "MONTHLY",
       status: "ACTIVE",
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
-      endsAt: new Date("2026-12-01T00:00:00.000Z"),
+      endsAt: new Date("2027-10-01T00:00:00.000Z"),
     };
 
     findUnique.mockResolvedValue(subscription as never);
+    businessFindUnique.mockResolvedValue({
+      timezone: "Africa/Lagos",
+    } as never);
 
     const response = await request(app)
       .get("/api/v1/subscriptions")

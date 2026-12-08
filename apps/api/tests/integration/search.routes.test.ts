@@ -41,6 +41,11 @@ vi.mock("../../src/lib/prisma.js", () => ({
     invoice: {
       findMany: vi.fn(),
     },
+    payment: { findMany: vi.fn() },
+    branch: { findMany: vi.fn() },
+    service: { findMany: vi.fn() },
+    inventoryItem: { findMany: vi.fn() },
+    inventoryMovement: { findMany: vi.fn() },
     userBranch: {
       findUnique: vi.fn(),
     },
@@ -62,6 +67,11 @@ import { createApp } from "../../src/app.js";
 const customerFindMany = vi.mocked(prisma.customer.findMany);
 const orderFindMany = vi.mocked(prisma.order.findMany);
 const invoiceFindMany = vi.mocked(prisma.invoice.findMany);
+const paymentFindMany = vi.mocked(prisma.payment.findMany);
+const branchFindMany = vi.mocked(prisma.branch.findMany);
+const serviceFindMany = vi.mocked(prisma.service.findMany);
+const inventoryItemFindMany = vi.mocked(prisma.inventoryItem.findMany);
+const inventoryMovementFindMany = vi.mocked(prisma.inventoryMovement.findMany);
 const userBranchFindUnique = vi.mocked(prisma.userBranch.findUnique);
 const findPermission = vi.mocked(prisma.permission.findUnique);
 const findRoleOverride = vi.mocked(
@@ -73,7 +83,6 @@ const findUserOverride = vi.mocked(
 
 const BUSINESS_A = "biz-A";
 const BRANCH_A = "33333333-3333-3333-3333-333333333333";
-const BRANCH_B = "44444444-4444-4444-4444-444444444444";
 const USER_A = "user-staff-a";
 
 function tokenFor(
@@ -142,6 +151,11 @@ beforeEach(() => {
   customerFindMany.mockResolvedValue([]);
   orderFindMany.mockResolvedValue([]);
   invoiceFindMany.mockResolvedValue([]);
+  paymentFindMany.mockResolvedValue([]);
+  branchFindMany.mockResolvedValue([]);
+  serviceFindMany.mockResolvedValue([]);
+  inventoryItemFindMany.mockResolvedValue([]);
+  inventoryMovementFindMany.mockResolvedValue([]);
 });
 
 describe("GET /api/v1/search", () => {
@@ -174,12 +188,7 @@ describe("GET /api/v1/search", () => {
   });
 
   it("returns searchable results for an authorized staff user", async () => {
-    findUserOverride.mockImplementation(((args: any) => {
-      const code = args.where?.businessId_userId_permissionId
-        ? undefined
-        : undefined;
-      return Promise.resolve({ allowed: true });
-    }) as never);
+    findUserOverride.mockResolvedValue({ allowed: true } as never);
 
     customerFindMany.mockResolvedValue([
       {
@@ -318,6 +327,7 @@ describe("GET /api/v1/search", () => {
     ).toEqual(["CUSTOMER", "ORDER"]);
 
     expect(invoiceFindMany).not.toHaveBeenCalled();
+    expect(paymentFindMany).toHaveBeenCalled();
   });
 
   it("rejects a branch the authenticated user cannot access", async () => {
@@ -333,5 +343,92 @@ describe("GET /api/v1/search", () => {
     expect(customerFindMany).not.toHaveBeenCalled();
     expect(orderFindMany).not.toHaveBeenCalled();
     expect(invoiceFindMany).not.toHaveBeenCalled();
+    expect(paymentFindMany).not.toHaveBeenCalled();
+    expect(branchFindMany).not.toHaveBeenCalled();
+    expect(serviceFindMany).not.toHaveBeenCalled();
+    expect(inventoryItemFindMany).not.toHaveBeenCalled();
+    expect(inventoryMovementFindMany).not.toHaveBeenCalled();
+  });
+
+  it("returns permission-scoped records while retaining tenant and branch filters", async () => {
+    findUserOverride.mockResolvedValue({ allowed: true } as never);
+    paymentFindMany.mockResolvedValue([
+      { id: "payment-1", reference: "TRX-8821", type: "PAYMENT", status: "POSTED", invoice: { invoiceNumber: "00001" } },
+    ] as never);
+    branchFindMany.mockResolvedValue([{ id: BRANCH_A, name: "Main Branch", isActive: true }] as never);
+
+    const response = await request(app)
+      .get("/api/v1/search")
+      .set("Authorization", `Bearer ${STAFF_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .query({ q: "TRX 8821", limit: 20 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toContainEqual(expect.objectContaining({ type: "PAYMENT", id: "payment-1" }));
+    expect(paymentFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ businessId: BUSINESS_A, branchId: BRANCH_A }),
+    }));
+    expect(branchFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ businessId: BUSINESS_A, userBranches: { some: { userId: USER_A } } }),
+    }));
+  });
+
+  it("returns an older exact order reference ahead of recent descriptive matches through the route", async () => {
+    findUserOverride.mockResolvedValue({ allowed: true } as never);
+    const allRecentCandidates = Array.from({ length: 11 }, (_, index) => ({
+      id: `recent-order-${index}`,
+      orderNumber: `RECENT-${index}`,
+      status: "RECEIVED",
+      customer: { name: "Archive Desk 00042" },
+    }));
+    orderFindMany
+      .mockResolvedValueOnce(allRecentCandidates.slice(0, 10) as never)
+      .mockResolvedValueOnce([{
+        id: "older-exact-order",
+        orderNumber: "00042",
+        status: "RECEIVED",
+        customer: { name: "Older Customer" },
+      }] as never);
+
+    const response = await request(app)
+      .get("/api/v1/search")
+      .set("Authorization", `Bearer ${STAFF_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .query({ q: "00042", limit: 10 });
+
+    expect(response.status).toBe(200);
+    expect(allRecentCandidates).toHaveLength(11);
+    expect(response.body.data).toHaveLength(10);
+    expect(response.body.data[0]).toMatchObject({ type: "ORDER", id: "older-exact-order" });
+    expect(response.body.data.filter((item: { id: string }) => item.id === "older-exact-order")).toHaveLength(1);
+    const exactQuery = orderFindMany.mock.calls.find(([args]) => {
+      const where = args?.where as unknown as { OR?: Array<Record<string, { equals?: string }>> };
+      return where.OR?.some((clause) => Boolean(clause.orderNumber?.equals));
+    });
+    expect(exactQuery?.[0]).toEqual(expect.objectContaining({
+      where: expect.objectContaining({ businessId: BUSINESS_A, branchId: BRANCH_A }),
+      take: 10,
+    }));
+  });
+
+  it("does not query any search category when the user has no view permissions", async () => {
+    findUserOverride.mockResolvedValue(null);
+
+    const response = await request(app)
+      .get("/api/v1/search")
+      .set("Authorization", `Bearer ${STAFF_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .query({ q: "secret reference" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([]);
+    expect(customerFindMany).not.toHaveBeenCalled();
+    expect(orderFindMany).not.toHaveBeenCalled();
+    expect(invoiceFindMany).not.toHaveBeenCalled();
+    expect(paymentFindMany).not.toHaveBeenCalled();
+    expect(branchFindMany).not.toHaveBeenCalled();
+    expect(serviceFindMany).not.toHaveBeenCalled();
+    expect(inventoryItemFindMany).not.toHaveBeenCalled();
+    expect(inventoryMovementFindMany).not.toHaveBeenCalled();
   });
 });

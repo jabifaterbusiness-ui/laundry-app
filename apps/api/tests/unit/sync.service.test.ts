@@ -37,6 +37,7 @@ vi.mock("../../src/modules/customers/customers.service.js", () => ({
 
 vi.mock("../../src/modules/orders/orders.service.js", () => ({
   createOrder: vi.fn(),
+  getOrderForBusiness: vi.fn(),
   transferOrder: vi.fn(),
   updateOrderStatus: vi.fn(),
 }));
@@ -66,6 +67,7 @@ import {
 
 import {
   createOrder,
+  getOrderForBusiness,
   transferOrder,
   updateOrderStatus,
 } from "../../src/modules/orders/orders.service.js";
@@ -74,6 +76,7 @@ const createCustomerMock = vi.mocked(createCustomer);
 const findPossibleDuplicatesMock = vi.mocked(findPossibleDuplicates);
 const updateCustomerMock = vi.mocked(updateCustomer);
 const createOrderMock = vi.mocked(createOrder);
+const getOrderForBusinessMock = vi.mocked(getOrderForBusiness);
 const transferOrderMock = vi.mocked(transferOrder);
 const updateOrderStatusMock = vi.mocked(updateOrderStatus);
 
@@ -258,6 +261,62 @@ describe("enqueueSyncOperation", () => {
     });
   });
 
+  it("rejects reuse of an idempotency key by a different actor", async () => {
+    const existing = {
+      id: "sync-existing",
+      businessId: BUSINESS_A,
+      branchId: BRANCH_A,
+      actorUserId: USER_A,
+      clientOperationId: "client-duplicate",
+      operationType: "ORDER_CREATE",
+      status: "PENDING",
+      payloadVersion: 1,
+      payload: validPayloads.ORDER_CREATE,
+    };
+
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(existing);
+    prismaMock.user.findFirst.mockResolvedValue({ id: "user-B" });
+
+    await expect(
+      enqueueSyncOperation({
+        context: { ...baseContext, actorUserId: "user-B" },
+        clientOperationId: "client-duplicate",
+        operationType: "ORDER_CREATE",
+        payload: validPayloads.ORDER_CREATE,
+      }),
+    ).rejects.toThrow("Client operation ID is already used in this business");
+
+    expect(prismaMock.offlineSyncOperation.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects reuse of an idempotency key from a different branch", async () => {
+    const existing = {
+      id: "sync-existing",
+      businessId: BUSINESS_A,
+      branchId: BRANCH_A,
+      actorUserId: USER_A,
+      clientOperationId: "client-duplicate",
+      operationType: "ORDER_CREATE",
+      status: "PENDING",
+      payloadVersion: 1,
+      payload: validPayloads.ORDER_CREATE,
+    };
+
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(existing);
+    prismaMock.branch.findFirst.mockResolvedValue({ id: "branch-B" });
+
+    await expect(
+      enqueueSyncOperation({
+        context: { ...baseContext, branchId: "branch-B" },
+        clientOperationId: "client-duplicate",
+        operationType: "ORDER_CREATE",
+        payload: validPayloads.ORDER_CREATE,
+      }),
+    ).rejects.toThrow("Client operation ID is already used in this business");
+
+    expect(prismaMock.offlineSyncOperation.create).not.toHaveBeenCalled();
+  });
+
   it("does not treat a duplicate from another business as the caller's operation", async () => {
     prismaMock.offlineSyncOperation.create.mockRejectedValue(
       Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
@@ -287,16 +346,14 @@ describe("getSyncOperation", () => {
       actorUserId: USER_A,
       clientOperationId: "client-001",
       operationType: "ORDER_CREATE",
+      payload: validPayloads.ORDER_CREATE,
       status: "PENDING",
     };
 
     prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(operation);
 
     await expect(
-      getSyncOperation("sync-1", {
-        businessId: BUSINESS_A,
-        branchId: BRANCH_A,
-      }),
+      getSyncOperation("sync-1", baseContext),
     ).resolves.toEqual(operation);
 
     expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenCalledWith({
@@ -304,6 +361,7 @@ describe("getSyncOperation", () => {
         id: "sync-1",
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
       },
     });
   });
@@ -313,8 +371,8 @@ describe("getSyncOperation", () => {
 
     await expect(
       getSyncOperation("sync-1", {
+        ...baseContext,
         businessId: BUSINESS_B,
-        branchId: BRANCH_A,
       }),
     ).rejects.toThrow("Sync operation not found");
   });
@@ -324,10 +382,35 @@ describe("getSyncOperation", () => {
 
     await expect(
       getSyncOperation("sync-1", {
-        businessId: BUSINESS_A,
+        ...baseContext,
         branchId: BRANCH_B,
+        actorUserId: USER_A,
+        actorRole: baseContext.actorRole,
       }),
     ).rejects.toThrow("Sync operation not found");
+  });
+
+  it("does not expose another user's operation in the same business and branch", async () => {
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(null);
+
+    await expect(
+      getSyncOperation("sync-1", {
+        ...baseContext,
+        actorUserId: "user-B",
+      }),
+    ).rejects.toMatchObject({
+      message: "Sync operation not found",
+      statusCode: 404,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "sync-1",
+        businessId: BUSINESS_A,
+        branchId: BRANCH_A,
+        actorUserId: "user-B",
+      },
+    });
   });
 });
 
@@ -338,6 +421,9 @@ describe("listSyncOperations", () => {
         id: "sync-1",
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
+        operationType: "CUSTOMER_CREATE",
+        payload: { name: "Customer", phone: "08000000000" },
         status: "PENDING",
       },
     ];
@@ -364,6 +450,15 @@ describe("listSyncOperations", () => {
     const expectedWhere = {
       businessId: BUSINESS_A,
       branchId: BRANCH_A,
+      actorUserId: USER_A,
+      operationType: {
+        in: [
+          "ORDER_CREATE",
+          "ORDER_UPDATE",
+          "CUSTOMER_CREATE",
+          "CUSTOMER_UPDATE",
+        ],
+      },
     };
 
     expect(prismaMock.offlineSyncOperation.findMany).toHaveBeenCalledWith({
@@ -375,9 +470,7 @@ describe("listSyncOperations", () => {
       take: 25,
     });
 
-    expect(prismaMock.offlineSyncOperation.count).toHaveBeenCalledWith({
-      where: expectedWhere,
-    });
+    expect(prismaMock.offlineSyncOperation.count).toHaveBeenCalledWith({ where: expectedWhere });
   });
 
   it("supports status filtering and pagination", async () => {
@@ -402,6 +495,15 @@ describe("listSyncOperations", () => {
       where: {
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
+        operationType: {
+          in: [
+            "ORDER_CREATE",
+            "ORDER_UPDATE",
+            "CUSTOMER_CREATE",
+            "CUSTOMER_UPDATE",
+          ],
+        },
         status: "FAILED",
       },
       orderBy: {
@@ -410,6 +512,73 @@ describe("listSyncOperations", () => {
       skip: 10,
       take: 10,
     });
+  });
+
+  it("limits an order-only viewer to order operations", async () => {
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    prismaMock.offlineSyncOperation.findMany.mockResolvedValue([]);
+    prismaMock.offlineSyncOperation.count.mockResolvedValue(0);
+
+    await listSyncOperations({
+      context: baseContext,
+      page: 1,
+      pageSize: 25,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          actorUserId: USER_A,
+          operationType: { in: ["ORDER_CREATE", "ORDER_UPDATE"] },
+        }),
+      }),
+    );
+  });
+
+  it("limits a customer-only viewer to customer operations", async () => {
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    prismaMock.offlineSyncOperation.findMany.mockResolvedValue([]);
+    prismaMock.offlineSyncOperation.count.mockResolvedValue(0);
+
+    await listSyncOperations({
+      context: baseContext,
+      page: 1,
+      pageSize: 25,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          actorUserId: USER_A,
+          operationType: { in: ["CUSTOMER_CREATE", "CUSTOMER_UPDATE"] },
+        }),
+      }),
+    );
+  });
+
+  it("denies listing when the user has neither order nor customer view permission", async () => {
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+
+    await expect(
+      listSyncOperations({
+        context: baseContext,
+        page: 1,
+        pageSize: 25,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.offlineSyncOperation.count).not.toHaveBeenCalled();
   });
 });
 
@@ -654,17 +823,31 @@ describe("replaySyncOperation", () => {
     updatedAt: new Date(),
   };
 
+  const CLAIMED_AT = new Date("2026-12-08T00:00:00.000Z");
+
+  function claimedSyncOperation<T extends { attemptCount: number }>(operation: T) {
+    return {
+      ...operation,
+      status: "PROCESSING" as const,
+      attemptCount: operation.attemptCount + 1,
+      lastAttemptAt: CLAIMED_AT,
+      lastError: null,
+      conflictReason: null,
+    };
+  }
+
   it("replays a customer create, marks it applied, and preserves the operation", async () => {
     const appliedOperation = {
       ...customerCreateOperation,
       status: "APPLIED" as const,
       attemptCount: 1,
-      processedAt: new Date(),
-      lastAttemptAt: new Date(),
+      processedAt: expect.any(Date),
+      lastAttemptAt: CLAIMED_AT,
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: "CUSTOMER_CREATE",
         payload: customerCreateOperation.payload,
         status: "PENDING",
@@ -676,17 +859,13 @@ describe("replaySyncOperation", () => {
     });
 
     prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(
-      customerCreateOperation,
+      claimedSyncOperation(customerCreateOperation),
     );
 
     findPossibleDuplicatesMock.mockResolvedValue([]);
     createCustomerMock.mockResolvedValue({
       id: "customer-replay-1",
     } as Awaited<ReturnType<typeof createCustomer>>);
-
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(
-      appliedOperation,
-    );
 
     const result = await replaySyncOperation({
       id: customerCreateOperation.id,
@@ -719,17 +898,22 @@ describe("replaySyncOperation", () => {
       prismaMock,
     );
 
-    expect(prismaMock.offlineSyncOperation.update).toHaveBeenCalledWith({
-      where: {
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
         id: customerCreateOperation.id,
-      },
-      data: {
+        businessId: BUSINESS_A,
+        branchId: BRANCH_A,
+        actorUserId: USER_A,
+        status: "PROCESSING",
+        attemptCount: 1,
+        lastAttemptAt: CLAIMED_AT,
+      }),
+      data: expect.objectContaining({
         status: "APPLIED",
+        resultId: "customer-replay-1",
         processedAt: expect.any(Date),
-        lastError: null,
-        conflictReason: null,
-      },
-    });
+      }),
+    }));
 
     expect(result).toMatchObject({
       status: "APPLIED",
@@ -760,6 +944,43 @@ describe("replaySyncOperation", () => {
     expect(createCustomer).not.toHaveBeenCalled();
   });
 
+
+  it("does not replay another user's operation, including an already-applied operation", async () => {
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue(null);
+
+    await expect(
+      replaySyncOperation({
+        id: customerCreateOperation.id,
+        context: {
+          ...baseContext,
+          actorUserId: "user-B",
+        },
+      }),
+    ).rejects.toMatchObject({
+      message: "Sync operation not found",
+      statusCode: 404,
+    });
+
+    expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: customerCreateOperation.id,
+        businessId: BUSINESS_A,
+        branchId: BRANCH_A,
+        actorUserId: "user-B",
+      },
+      select: {
+        actorUserId: true,
+        operationType: true,
+        payload: true,
+        status: true,
+      },
+    });
+
+    expect(hasPermission).not.toHaveBeenCalled();
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
   it("re-checks the current permission before replaying", async () => {
     const { hasPermission: permissionMock } =
       await import("../../src/modules/permissions/permissions.service.js");
@@ -767,6 +988,7 @@ describe("replaySyncOperation", () => {
     vi.mocked(permissionMock).mockResolvedValueOnce(false);
 
     prismaMock.offlineSyncOperation.findFirst.mockResolvedValue({
+      actorUserId: USER_A,
       operationType: "CUSTOMER_CREATE",
       payload: customerCreateOperation.payload,
       status: "PENDING",
@@ -787,6 +1009,68 @@ describe("replaySyncOperation", () => {
     expect(createCustomer).not.toHaveBeenCalled();
   });
 
+  it("checks view permission when another replay applies the operation before claim", async () => {
+    const appliedOperation = {
+      ...customerCreateOperation,
+      status: "APPLIED" as const,
+      attemptCount: 1,
+    };
+
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+        actorUserId: USER_A,
+        operationType: "CUSTOMER_CREATE",
+        payload: customerCreateOperation.payload,
+        status: "PENDING",
+      })
+      .mockResolvedValueOnce(appliedOperation)
+      .mockResolvedValueOnce(appliedOperation);
+
+    vi.mocked(hasPermission)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    await expect(
+      replaySyncOperation({
+        id: customerCreateOperation.id,
+        context: baseContext,
+      }),
+    ).rejects.toMatchObject({
+      message: "Sync operation not found",
+      statusCode: 404,
+    });
+
+    expect(hasPermission).toHaveBeenNthCalledWith(
+      1,
+      USER_A,
+      BUSINESS_A,
+      "BUSINESS_OWNER",
+      "customers.create",
+    );
+    expect(hasPermission).toHaveBeenNthCalledWith(
+      2,
+      USER_A,
+      BUSINESS_A,
+      "BUSINESS_OWNER",
+      "customers.view",
+    );
+
+    expect(prismaMock.offlineSyncOperation.findFirst).toHaveBeenNthCalledWith(
+      3,
+      {
+        where: {
+          id: customerCreateOperation.id,
+          businessId: BUSINESS_A,
+          branchId: BRANCH_A,
+          actorUserId: USER_A,
+        },
+      },
+    );
+
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
   it("returns the existing applied operation without replaying it again", async () => {
     const appliedOperation = {
       ...customerCreateOperation,
@@ -795,12 +1079,14 @@ describe("replaySyncOperation", () => {
     };
 
     prismaMock.offlineSyncOperation.findFirst.mockResolvedValue({
+      actorUserId: USER_A,
       operationType: "CUSTOMER_CREATE",
       payload: customerCreateOperation.payload,
       status: "APPLIED",
     });
 
     prismaMock.offlineSyncOperation.findFirst.mockResolvedValueOnce({
+      actorUserId: USER_A,
       operationType: "CUSTOMER_CREATE",
       payload: customerCreateOperation.payload,
       status: "APPLIED",
@@ -818,8 +1104,23 @@ describe("replaySyncOperation", () => {
     expect(result).toEqual({
       status: "APPLIED",
       operation: appliedOperation,
+      alreadyApplied: true,
     });
 
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
+    expect(createCustomer).not.toHaveBeenCalled();
+  });
+
+  it("denies an applied replay after current permission is revoked without changing the result", async () => {
+    vi.mocked(hasPermission).mockResolvedValue(false);
+    const existing = { ...customerCreateOperation, status: "APPLIED", resultId: "customer-existing" };
+    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue({
+      actorUserId: USER_A, operationType: "CUSTOMER_CREATE",
+      payload: customerCreateOperation.payload, status: "APPLIED",
+    });
+    await expect(replaySyncOperation({ id: existing.id, context: baseContext }))
+      .rejects.toMatchObject({ statusCode: 403 });
+    expect(prismaMock.offlineSyncOperation.update).not.toHaveBeenCalled();
     expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
     expect(createCustomer).not.toHaveBeenCalled();
   });
@@ -831,10 +1132,12 @@ describe("replaySyncOperation", () => {
       attemptCount: 1,
       conflictReason: "A customer with this phone number already exists",
       lastError: null,
+      lastAttemptAt: CLAIMED_AT,
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: "CUSTOMER_CREATE",
         payload: customerCreateOperation.payload,
         status: "PENDING",
@@ -846,7 +1149,7 @@ describe("replaySyncOperation", () => {
     });
 
     prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(
-      customerCreateOperation,
+      claimedSyncOperation(customerCreateOperation),
     );
 
     findPossibleDuplicatesMock.mockResolvedValue([
@@ -856,10 +1159,6 @@ describe("replaySyncOperation", () => {
         phone: "08012345678",
       },
     ]);
-
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(
-      conflictOperation,
-    );
 
     const result = await replaySyncOperation({
       id: customerCreateOperation.id,
@@ -871,16 +1170,18 @@ describe("replaySyncOperation", () => {
       operation: conflictOperation,
     });
 
-    expect(prismaMock.offlineSyncOperation.update).toHaveBeenCalledWith({
-      where: {
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
         id: customerCreateOperation.id,
-      },
-      data: {
+        status: "PROCESSING",
+        attemptCount: 1,
+        lastAttemptAt: CLAIMED_AT,
+      }),
+      data: expect.objectContaining({
         status: "CONFLICT",
         conflictReason: "A customer with this phone number already exists",
-        lastError: null,
-      },
-    });
+      }),
+    }));
 
     expect(createCustomer).not.toHaveBeenCalled();
   });
@@ -903,10 +1204,13 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "APPLIED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
+      processedAt: expect.any(Date),
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
@@ -914,9 +1218,8 @@ describe("replaySyncOperation", () => {
       .mockResolvedValueOnce(operation);
 
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
     updateCustomerMock.mockResolvedValue({} as Awaited<ReturnType<typeof updateCustomer>>);
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(applied);
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -978,10 +1281,13 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "APPLIED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
+      processedAt: expect.any(Date),
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
@@ -989,9 +1295,8 @@ describe("replaySyncOperation", () => {
       .mockResolvedValueOnce(operation);
 
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
-    createOrderMock.mockResolvedValue({} as Awaited<ReturnType<typeof createOrder>>);
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(applied);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
+    createOrderMock.mockResolvedValue({ id: "order-replay-1" } as Awaited<ReturnType<typeof createOrder>>);
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -1033,11 +1338,149 @@ describe("replaySyncOperation", () => {
       },
       prismaMock,
     );
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: operation.id,
+        status: "PROCESSING",
+        attemptCount: 1,
+        lastAttemptAt: CLAIMED_AT,
+      }),
+      data: expect.objectContaining({
+        status: "APPLIED",
+        resultId: "order-replay-1",
+      }),
+    }));
 
     expect(result).toMatchObject({
       status: "APPLIED",
       operation: applied,
     });
+  });
+
+  it("marks a failed order creation as FAILED and never APPLIED", async () => {
+    const operation = {
+      ...customerCreateOperation,
+      id: "sync-order-create-failed",
+      clientOperationId: "client-order-create-failed",
+      operationType: "ORDER_CREATE" as const,
+      payload: validPayloads.ORDER_CREATE,
+    };
+    const failureMessage = "Order creation failed";
+
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+        actorUserId: USER_A,
+        operationType: operation.operationType,
+        payload: operation.payload,
+        status: "PENDING",
+      })
+      .mockResolvedValueOnce(operation);
+
+    prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(
+      claimedSyncOperation(operation),
+    );
+    createOrderMock.mockRejectedValue(new Error(failureMessage));
+
+    await expect(replaySyncOperation({
+      id: operation.id,
+      context: baseContext,
+      throwOnFailure: true,
+    })).rejects.toThrow(failureMessage);
+
+    const updates = prismaMock.offlineSyncOperation.updateMany.mock.calls;
+    expect(updates).toHaveLength(2);
+
+    expect(updates[0]![0]).toEqual(expect.objectContaining({
+      data: expect.objectContaining({ status: "PROCESSING" }),
+    }));
+
+    expect(updates[1]![0]).toEqual(expect.objectContaining({
+      where: expect.objectContaining({
+        id: operation.id,
+        status: "PROCESSING",
+        attemptCount: 1,
+        lastAttemptAt: CLAIMED_AT,
+      }),
+      data: expect.objectContaining({
+        status: "FAILED",
+        lastError: failureMessage,
+      }),
+    }));
+
+    expect(updates.some(([args]) => args.data?.status === "APPLIED")).toBe(false);
+    expect(createOrderMock).toHaveBeenCalledOnce();
+  });
+
+  it("does not create a second order when an idempotent operation is already applied", async () => {
+    const appliedOperation = {
+      ...customerCreateOperation,
+      id: "sync-order-already-applied",
+      clientOperationId: "client-order-already-applied",
+      operationType: "ORDER_CREATE" as const,
+      status: "APPLIED" as const,
+      payload: validPayloads.ORDER_CREATE,
+      resultId: "order-existing-1",
+    };
+    const existingOrder = { id: "order-existing-1", orderNumber: "00042", orderTotal: 1200 };
+    getOrderForBusinessMock.mockResolvedValue(existingOrder as never);
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+        actorUserId: USER_A,
+        operationType: appliedOperation.operationType,
+        payload: appliedOperation.payload,
+        status: "APPLIED",
+      })
+      .mockResolvedValueOnce(appliedOperation);
+
+    const result = await replaySyncOperation({
+      id: appliedOperation.id,
+      context: baseContext,
+    });
+
+    expect(result).toMatchObject({
+      status: "APPLIED",
+      operation: appliedOperation,
+      result: existingOrder,
+      alreadyApplied: true,
+    });
+    expect(createOrderMock).not.toHaveBeenCalled();
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not guess or recreate a legacy applied order when resultId is null", async () => {
+    const legacyAppliedOperation = {
+      ...customerCreateOperation,
+      id: "sync-order-legacy-applied",
+      clientOperationId: "client-order-legacy-applied",
+      operationType: "ORDER_CREATE" as const,
+      status: "APPLIED" as const,
+      payload: validPayloads.ORDER_CREATE,
+      resultId: null,
+    };
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+        actorUserId: USER_A,
+        operationType: legacyAppliedOperation.operationType,
+        payload: legacyAppliedOperation.payload,
+        status: "APPLIED",
+      })
+      .mockResolvedValueOnce(legacyAppliedOperation);
+
+    const result = await replaySyncOperation({
+      id: legacyAppliedOperation.id,
+      context: baseContext,
+    });
+
+    expect(result).toMatchObject({
+      status: "APPLIED",
+      operation: legacyAppliedOperation,
+      alreadyApplied: true,
+    });
+    expect(result).not.toHaveProperty("result");
+    expect(getOrderForBusinessMock).not.toHaveBeenCalled();
+    expect(createOrderMock).not.toHaveBeenCalled();
+    expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
   });
 
   it("replays an order customer transfer through the order service", async () => {
@@ -1057,10 +1500,13 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "APPLIED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
+      processedAt: expect.any(Date),
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
@@ -1068,9 +1514,8 @@ describe("replaySyncOperation", () => {
       .mockResolvedValueOnce(operation);
 
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
     transferOrderMock.mockResolvedValue({} as Awaited<ReturnType<typeof transferOrder>>);
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(applied);
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -1117,10 +1562,13 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "APPLIED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
+      processedAt: expect.any(Date),
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
@@ -1128,9 +1576,8 @@ describe("replaySyncOperation", () => {
       .mockResolvedValueOnce(operation);
 
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
     updateOrderStatusMock.mockResolvedValue({} as Awaited<ReturnType<typeof updateOrderStatus>>);
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(applied);
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -1180,22 +1627,23 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "FAILED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
       lastError: "This customer has not completed payment, so these items cannot be picked up.",
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
       })
       .mockResolvedValueOnce(operation);
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
     updateOrderStatusMock.mockRejectedValue(
       new AppError("This customer has not completed payment, so these items cannot be picked up.", 422),
     );
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(failed);
 
     const result = await replaySyncOperation({ id: operation.id, context: baseContext });
 
@@ -1228,11 +1676,13 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "REJECTED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
       lastError: "Customer not found",
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
@@ -1240,13 +1690,11 @@ describe("replaySyncOperation", () => {
       .mockResolvedValueOnce(operation);
 
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
 
     updateCustomerMock.mockRejectedValue(
       new AppError("Customer not found", 404),
     );
-
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(rejected);
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -1259,21 +1707,21 @@ describe("replaySyncOperation", () => {
     });
   });
 
-  it("rejects replay of an already conflicted operation", async () => {
-    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue({
+  it("returns an already conflicted operation without replaying it", async () => {
+    const conflicted = { ...customerCreateOperation, status: "CONFLICT" as const };
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+      actorUserId: USER_A,
       operationType: "CUSTOMER_CREATE",
       payload: customerCreateOperation.payload,
       status: "CONFLICT",
-    });
+      })
+      .mockResolvedValueOnce(conflicted);
 
-    await expect(
-      replaySyncOperation({
+    await expect(replaySyncOperation({
         id: customerCreateOperation.id,
         context: baseContext,
-      }),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-    });
+      })).resolves.toMatchObject({ status: "CONFLICT", operation: conflicted });
 
     expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
     expect(createCustomer).not.toHaveBeenCalled();
@@ -1305,6 +1753,71 @@ describe("replaySyncOperation", () => {
     expect(createCustomer).not.toHaveBeenCalled();
   });
 
+  it("does not let a replay worker that lost ownership write a terminal status", async () => {
+    const operation = {
+      ...customerCreateOperation,
+      id: "sync-replay-lost-ownership",
+      clientOperationId: "client-replay-lost-ownership",
+    };
+
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+        actorUserId: USER_A,
+        operationType: operation.operationType,
+        payload: operation.payload,
+        status: "PENDING",
+      })
+      .mockResolvedValueOnce(operation);
+
+    prismaMock.offlineSyncOperation.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 0 });
+
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(
+      claimedSyncOperation(operation),
+    );
+    findPossibleDuplicatesMock.mockResolvedValue([]);
+    createCustomerMock.mockResolvedValue({
+      id: "customer-replay-lost-ownership",
+    } as Awaited<ReturnType<typeof createCustomer>>);
+
+    await expect(replaySyncOperation({
+      id: operation.id,
+      context: baseContext,
+    })).rejects.toMatchObject({
+      message: "Sync operation is already being processed",
+      statusCode: 409,
+    });
+
+    expect(createCustomer).toHaveBeenCalledTimes(1);
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenCalledTimes(3);
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: operation.id,
+          status: "PROCESSING",
+          attemptCount: 1,
+          lastAttemptAt: CLAIMED_AT,
+        }),
+        data: expect.objectContaining({ status: "APPLIED" }),
+      }),
+    );
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: operation.id,
+          status: "PROCESSING",
+          attemptCount: 1,
+          lastAttemptAt: CLAIMED_AT,
+        }),
+        data: expect.objectContaining({ status: "FAILED" }),
+      }),
+    );
+  });
+
   it("reclaims a stale processing operation and replays it", async () => {
     const staleDate = new Date(Date.now() - 10 * 60 * 1000);
 
@@ -1325,11 +1838,12 @@ describe("replaySyncOperation", () => {
     const appliedOperation = {
       ...reclaimedOperation,
       status: "APPLIED" as const,
-      processedAt: new Date(),
+      processedAt: expect.any(Date),
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: "CUSTOMER_CREATE",
         payload: customerCreateOperation.payload,
         status: "PROCESSING",
@@ -1347,10 +1861,6 @@ describe("replaySyncOperation", () => {
     findPossibleDuplicatesMock.mockResolvedValue([]);
     createCustomerMock.mockResolvedValue({} as Awaited<ReturnType<typeof createCustomer>>);
 
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(
-      appliedOperation,
-    );
-
     const result = await replaySyncOperation({
       id: processingOperation.id,
       context: baseContext,
@@ -1361,6 +1871,7 @@ describe("replaySyncOperation", () => {
         id: processingOperation.id,
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
         status: "PROCESSING",
         lastAttemptAt: staleDate,
       },
@@ -1391,20 +1902,19 @@ describe("replaySyncOperation", () => {
       status,
     };
 
-    prismaMock.offlineSyncOperation.findFirst.mockResolvedValue({
+    prismaMock.offlineSyncOperation.findFirst
+      .mockResolvedValueOnce({
+      actorUserId: USER_A,
       operationType: operation.operationType,
       payload: operation.payload,
       status,
-    });
+      })
+      .mockResolvedValueOnce(operation);
 
-    await expect(
-      replaySyncOperation({
+    await expect(replaySyncOperation({
         id: operation.id,
         context: baseContext,
-      }),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-    });
+      })).resolves.toMatchObject({ status, operation });
 
     expect(prismaMock.offlineSyncOperation.updateMany).not.toHaveBeenCalled();
     expect(createCustomer).not.toHaveBeenCalled();
@@ -1438,6 +1948,7 @@ describe("replaySyncOperation", () => {
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: failedOperation.operationType,
         payload: failedOperation.payload,
         status: "FAILED",
@@ -1456,10 +1967,6 @@ describe("replaySyncOperation", () => {
 
     createCustomerMock.mockResolvedValue({} as Awaited<ReturnType<typeof createCustomer>>);
 
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(
-      appliedOperation,
-    );
-
     const result = await replaySyncOperation({
       id: failedOperation.id,
       context: baseContext,
@@ -1470,6 +1977,7 @@ describe("replaySyncOperation", () => {
         id: failedOperation.id,
         businessId: BUSINESS_A,
         branchId: BRANCH_A,
+        actorUserId: USER_A,
         status: "FAILED",
       },
       data: {
@@ -1499,6 +2007,7 @@ describe("replaySyncOperation", () => {
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: "CUSTOMER_CREATE",
         payload: operation.payload,
         status: "PENDING",
@@ -1510,7 +2019,7 @@ describe("replaySyncOperation", () => {
     });
 
     prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(
-      operation,
+      claimedSyncOperation(operation),
     );
 
     findPossibleDuplicatesMock.mockResolvedValue([]);
@@ -1522,12 +2031,9 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "FAILED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
       lastError: "Another business conflict",
     };
-
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(
-      failedOperation,
-    );
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -1543,15 +2049,18 @@ describe("replaySyncOperation", () => {
       status: "CONFLICT",
     });
 
-    expect(prismaMock.offlineSyncOperation.update).toHaveBeenCalledWith({
-      where: {
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
         id: operation.id,
-      },
-      data: {
+        status: "PROCESSING",
+        attemptCount: 1,
+        lastAttemptAt: CLAIMED_AT,
+      }),
+      data: expect.objectContaining({
         status: "FAILED",
         lastError: "Another business conflict",
-      },
-    });
+      }),
+    }));
   });
 
   it("records an unexpected replay failure as FAILED", async () => {
@@ -1565,11 +2074,13 @@ describe("replaySyncOperation", () => {
       ...operation,
       status: "FAILED" as const,
       attemptCount: 1,
+      lastAttemptAt: CLAIMED_AT,
       lastError: "Database temporarily unavailable",
     };
 
     prismaMock.offlineSyncOperation.findFirst
       .mockResolvedValueOnce({
+        actorUserId: USER_A,
         operationType: operation.operationType,
         payload: operation.payload,
         status: "PENDING",
@@ -1577,15 +2088,13 @@ describe("replaySyncOperation", () => {
       .mockResolvedValueOnce(operation);
 
     prismaMock.offlineSyncOperation.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(operation);
+    prismaMock.offlineSyncOperation.findUniqueOrThrow.mockResolvedValue(claimedSyncOperation(operation));
 
     findPossibleDuplicatesMock.mockResolvedValue([]);
 
     createCustomerMock.mockRejectedValue(
       new Error("Database temporarily unavailable"),
     );
-
-    prismaMock.offlineSyncOperation.update.mockResolvedValue(failedOperation);
 
     const result = await replaySyncOperation({
       id: operation.id,
@@ -1597,15 +2106,18 @@ describe("replaySyncOperation", () => {
       operation: failedOperation,
     });
 
-    expect(prismaMock.offlineSyncOperation.update).toHaveBeenCalledWith({
-      where: {
+    expect(prismaMock.offlineSyncOperation.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
         id: operation.id,
-      },
-      data: {
+        status: "PROCESSING",
+        attemptCount: 1,
+        lastAttemptAt: CLAIMED_AT,
+      }),
+      data: expect.objectContaining({
         status: "FAILED",
         lastError: "Database temporarily unavailable",
-      },
-    });
+      }),
+    }));
   });
 
 });

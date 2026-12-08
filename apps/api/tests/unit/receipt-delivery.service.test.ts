@@ -282,6 +282,27 @@ describe("receipt-delivery.service", () => {
     expect(sendEmailMock.mock.calls[0]?.[0]).not.toHaveProperty("attachments");
   });
 
+  it("still sends the receipt when the stored business logo cannot be read", async () => {
+    customerFindFirstMock.mockResolvedValue({
+      id: "customer-A", name: "John Doe", email: "john@example.com", phone: null,
+    });
+    const receiptWithLogo = {
+      ...RECEIPT,
+      businessId: INPUT.businessId,
+      logoUrl: "https://www.laundryangelweb.com/api/v1/businesses/logo",
+    };
+    getCustomerReceiptMock.mockResolvedValue(receiptWithLogo);
+    readBusinessLogoMock.mockRejectedValue(new Error("storage unavailable"));
+    sendEmailMock.mockResolvedValue({ status: "SUBMITTED", id: "resend-read-fallback-1" });
+
+    await expect(resendDigitalReceipt({ ...INPUT, channel: "EMAIL" })).resolves.toMatchObject({
+      status: "SUBMITTED",
+      providerMessageId: "resend-read-fallback-1",
+    });
+    expect(renderCustomerReceiptEmailMock).toHaveBeenCalledWith(receiptWithLogo, {});
+    expect(sendEmailMock.mock.calls[0]?.[0]).not.toHaveProperty("attachments");
+  });
+
   it("returns 503 when Resend email delivery fails", async () => {
     customerFindFirstMock.mockResolvedValue({
       id: "customer-A",
@@ -395,7 +416,7 @@ describe("receipt-delivery.service", () => {
         channel: "WHATSAPP",
       }),
     ).rejects.toMatchObject({
-      message: "WhatsApp delivery failed: provider unavailable",
+      message: "WhatsApp receipt delivery failed",
       statusCode: 503,
     });
   });
