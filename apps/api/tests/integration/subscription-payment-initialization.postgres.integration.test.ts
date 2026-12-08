@@ -73,7 +73,7 @@ isolatedDescribe("subscription payment initialization against isolated PostgreSQ
       dataDirectory: string;
     }>>`
       SELECT current_database() AS database,
-             inet_server_addr()::text AS host,
+             host(inet_server_addr()) AS host,
              inet_server_port() AS port,
              current_user AS role,
              current_setting('data_directory') AS "dataDirectory"
