@@ -155,10 +155,18 @@ isolatedDescribe("subscription payment initialization against isolated PostgreSQ
     let results: PromiseSettledResult<Awaited<ReturnType<typeof initializeSubscriptionPayment>>>[];
 
     try {
-      results = await Promise.allSettled([
+      const requests = [
         initializeSubscriptionPayment(businessId, intentId),
         initializeSubscriptionPayment(businessId, intentId),
-      ]);
+      ].map((request) =>
+        request.catch((error: unknown) => {
+          // If one request fails before reaching the intercepted claim update,
+          // release the other request instead of leaving the barrier blocked.
+          releaseClaimBarrier();
+          throw error;
+        }),
+      );
+      results = await Promise.allSettled(requests);
     } finally {
       releaseClaimBarrier();
       delegate.updateMany = originalUpdateManyMethod;
