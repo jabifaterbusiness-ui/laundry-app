@@ -75,6 +75,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/web.production.Dockerfile
+      args:
+        VITE_OFFLINE_GRANT_PUBLIC_KEY: ${VITE_OFFLINE_GRANT_PUBLIC_KEY:?Set VITE_OFFLINE_GRANT_PUBLIC_KEY in the production deployment environment}
     restart: unless-stopped
     ports:
       - "80:80"
