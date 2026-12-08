@@ -107,7 +107,8 @@ async function deriveEncryptionKey(password: string, salt: Uint8Array) {
 }
 
 function publicKeyFromPem(pem: string) {
-  const body = pem.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/gu, "");
+  const normalizedPem = pem.replaceAll("\\n", "\n");
+  const body = normalizedPem.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/gu, "");
   return Uint8Array.from(atob(body), (character) => character.charCodeAt(0));
 }
 
