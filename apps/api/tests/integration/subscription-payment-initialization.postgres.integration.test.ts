@@ -90,7 +90,15 @@ isolatedDescribe("subscription payment initialization against isolated PostgreSQ
       normalizePath(actual.dataDirectory) !== normalizedDataDirectory
     ) {
       await prisma.$disconnect();
-      throw new Error("PostgreSQL identity verification failed; no fixtures were written.");
+      throw new Error(
+        `PostgreSQL identity verification failed; no fixtures were written. Expected: ${JSON.stringify({
+          database: expectedDatabase,
+          host: expectedServerAddress,
+          port: expectedPort,
+          role: "la_verify_admin",
+          dataDirectory: normalizedDataDirectory,
+        })}; actual: ${JSON.stringify(actual)}`,
+      );
     }
 
     const business = await prisma.business.create({
