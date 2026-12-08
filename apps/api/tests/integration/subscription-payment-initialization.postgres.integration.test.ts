@@ -150,13 +150,16 @@ isolatedDescribe("subscription payment initialization against isolated PostgreSQ
     });
 
     delegate.updateMany = (async (args) => {
-      claimArrivals += 1;
+      if ("initializationClaimedAt" in args.data) {
+        claimArrivals += 1;
 
-      if (claimArrivals === 2) {
-        releaseClaimBarrier();
+        if (claimArrivals === 2) {
+          releaseClaimBarrier();
+        }
+
+        await bothRequestsAtClaim;
       }
 
-      await bothRequestsAtClaim;
       return originalUpdateMany(args);
     }) as typeof originalUpdateManyMethod;
 
