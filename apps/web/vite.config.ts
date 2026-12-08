@@ -9,6 +9,9 @@ export default defineConfig({
       registerType: "prompt",
       strategies: "generateSW",
       workbox: {
+        // The production JS bundle exceeds Workbox’s 2 MiB default precache limit.
+        // Keep the app shell and its main bundle available for offline startup.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         globPatterns: ["**/*.{html,js,css,wasm,woff2,svg,png,jpg,jpeg,webp}"],
         navigateFallback: "/index.html",
         cleanupOutdatedCaches: true,
