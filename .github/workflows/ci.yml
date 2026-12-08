@@ -91,6 +91,7 @@ jobs:
           DATABASE="laundryangel_payment_race_ci"
           PORT="55439"
           CONTAINER="la-payment-race-${CLUSTER_ID:0:12}"
+          sudo install -d -m 1777 /temp
           mkdir -p "$DATA_DIR"
           cleanup() {
             docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
