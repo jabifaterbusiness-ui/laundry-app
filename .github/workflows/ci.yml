@@ -80,6 +80,61 @@ jobs:
 
       - name: Apply database migrations
         run: npm run db:migrate:deploy --workspace=apps/api
+      - name: Verify subscription-payment initialization race on isolated PostgreSQL
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          CLUSTER_ID="$(openssl rand -hex 16)"
+          CLUSTER_ROOT="/temp/la-sync-db-review-${CLUSTER_ID}"
+          DATA_DIR="${CLUSTER_ROOT}/data"
+          DATABASE="laundryangel_payment_race_ci"
+          PORT="55439"
+          CONTAINER="la-payment-race-${CLUSTER_ID:0:12}"
+          mkdir -p "$DATA_DIR"
+          cleanup() {
+            docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+            rm -rf "$CLUSTER_ROOT"
+          }
+          trap cleanup EXIT
+
+          # The test independently checks this exact disposable-cluster identity.
+          docker run --rm --user root \
+            --mount "type=bind,src=$CLUSTER_ROOT,dst=$CLUSTER_ROOT" \
+            postgres:16 bash -euc '
+              chown -R postgres:postgres "'"$CLUSTER_ROOT"'"
+              runuser -u postgres -- initdb -D "'"$DATA_DIR"'" --auth-local=trust --auth-host=trust
+            '
+
+          docker run --detach --name "$CONTAINER" --network host --user postgres \
+            --mount "type=bind,src=$CLUSTER_ROOT,dst=$CLUSTER_ROOT" \
+            --entrypoint postgres postgres:16 \
+            -D "$DATA_DIR" -c listen_addresses=127.0.0.1 -c "port=$PORT"
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -p "$PORT" -U postgres; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+
+          docker exec "$CONTAINER" psql -h 127.0.0.1 -p "$PORT" -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -c "CREATE ROLE la_verify_admin LOGIN SUPERUSER"
+          docker exec "$CONTAINER" createdb -h 127.0.0.1 -p "$PORT" -U postgres \
+            -O la_verify_admin "$DATABASE"
+
+          ISOLATED_DATABASE_URL="postgresql://la_verify_admin@127.0.0.1:${PORT}/${DATABASE}?schema=public"
+          DATABASE_URL="$ISOLATED_DATABASE_URL" npm run db:migrate:deploy --workspace=apps/api
+          LA_SYNC_ISOLATED_PG=1 \
+          LA_SYNC_EXPECTED_DATABASE="$DATABASE" \
+          LA_SYNC_EXPECTED_PORT="$PORT" \
+          LA_SYNC_EXPECTED_DATA_DIR="$DATA_DIR" \
+          LA_SYNC_EXPECTED_SERVER_ADDRESS=127.0.0.1 \
+          DATABASE_URL="$ISOLATED_DATABASE_URL" \
+            npm run test --workspace=apps/api -- tests/integration/subscription-payment-initialization.postgres.integration.test.ts --reporter=verbose
       - name: Run API tests
         timeout-minutes: 15
         run: npm run test:api
