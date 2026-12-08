@@ -4,17 +4,34 @@ import { logger } from "../../lib/logger.js";
 const SCHEDULER_INTERVAL_MS = 60_000;
 
 export async function processExpiredSubscriptions(now = new Date()) {
-  const result = await prisma.subscription.updateMany({
-    where: {
-      status: "ACTIVE",
-      endsAt: { lte: now },
-    },
-    data: {
-      status: "EXPIRED",
-    },
-  });
+  const [expired, cancelled] = await Promise.all([
+    prisma.subscription.updateMany({
+      where: {
+        status: "ACTIVE",
+        endsAt: { lte: now },
+        cancelAtPeriodEnd: false,
+      },
+      data: {
+        status: "EXPIRED",
+      },
+    }),
+    prisma.subscription.updateMany({
+      where: {
+        status: "ACTIVE",
+        endsAt: { lte: now },
+        cancelAtPeriodEnd: true,
+      },
+      data: {
+        status: "CANCELLED",
+        cancelledAt: now,
+      },
+    }),
+  ]);
 
-  return { subscriptionsExpired: result.count };
+  return {
+    subscriptionsExpired: expired.count,
+    subscriptionsCancelled: cancelled.count,
+  };
 }
 
 let schedulerTimer: ReturnType<typeof setInterval> | null = null;
@@ -24,10 +41,13 @@ export function startSubscriptionExpiryScheduler() {
 
   const run = () => {
     void processExpiredSubscriptions().then((result) => {
-      if (result.subscriptionsExpired > 0) {
+      if (result.subscriptionsExpired > 0 || result.subscriptionsCancelled > 0) {
         logger.info(
-          { count: result.subscriptionsExpired },
-          "Expired subscriptions updated.",
+          {
+            expired: result.subscriptionsExpired,
+            cancelled: result.subscriptionsCancelled,
+          },
+          "Subscription expiry processing completed.",
         );
       }
     }).catch((error) => {
