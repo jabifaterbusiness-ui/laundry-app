@@ -95,14 +95,14 @@ jobs:
           mkdir -p "$DATA_DIR"
           cleanup() {
             docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-            rm -rf "$CLUSTER_ROOT"
+            sudo rm -rf "$CLUSTER_ROOT"
           }
           trap cleanup EXIT
 
           # The test independently checks this exact disposable-cluster identity.
           docker run --rm --user root \
             --mount "type=bind,src=$CLUSTER_ROOT,dst=$CLUSTER_ROOT" \
-            postgres:16 bash -euc '
+            --entrypoint bash postgres:16 -euc '
               chown -R postgres:postgres "'"$CLUSTER_ROOT"'"
               runuser -u postgres -- initdb -D "'"$DATA_DIR"'" --auth-local=trust --auth-host=trust
             '
