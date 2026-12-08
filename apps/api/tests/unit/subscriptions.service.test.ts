@@ -252,7 +252,7 @@ describe("subscription service", () => {
 
     expect(update).toHaveBeenCalledWith({
       where: { id: "sub-scheduled" },
-      data: { status: "CANCELLED" },
+      data: { status: "CANCELLED", cancelledAt: end },
     });
   });
 
