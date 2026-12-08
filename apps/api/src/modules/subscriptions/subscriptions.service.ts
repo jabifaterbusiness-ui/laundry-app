@@ -45,7 +45,12 @@ export async function getBusinessSubscription(businessId: string) {
   if (effectiveStatus !== subscription.status) {
     return prisma.subscription.update({
       where: { id: subscription.id },
-      data: { status: effectiveStatus },
+      data: {
+        status: effectiveStatus,
+        ...(effectiveStatus === "CANCELLED" && subscription.cancelAtPeriodEnd
+          ? { cancelledAt: subscription.endsAt }
+          : {}),
+      },
     });
   }
 
