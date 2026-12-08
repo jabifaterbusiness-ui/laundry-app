@@ -141,7 +141,7 @@ jobs:
         run: npm run test:api
       - name: Run web library, state and offline tests
         timeout-minutes: 12
-        run: npm run test:web -- --reporter=verbose --pool=threads --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000 --teardownTimeout=10000 tests/lib tests/state src/lib/chat-api.test.ts src/lib/offline-authorization.test.ts src/lib/offline-sync-replay.test.ts src/lib/offline-subscription-payment-replay.test.ts tests/offline-subscription-payment-queue.test.ts tests/offline-sync-queue.test.ts
+        run: npm run test:web -- --reporter=verbose --pool=threads --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000 --teardownTimeout=10000 tests/lib tests/state src/lib/chat-api.test.ts src/lib/offline-authorization.test.ts src/lib/offline-sync-replay.test.ts src/lib/offline-subscription-payment-replay.test.ts src/lib/order-workspace-persistence.test.ts src/routes/RequireAuth.test.tsx src/state/auth-store.test.ts tests/offline-subscription-payment-queue.test.ts tests/offline-sync-queue.test.ts
       - name: Run web component and app tests
         timeout-minutes: 12
         run: npm run test:web -- --reporter=verbose --pool=threads --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000 --teardownTimeout=10000 tests/components tests/App.test.tsx src/components/auth/SensitiveAuthorizationManager.test.tsx src/components/auth/SensitiveAuthorizationProvider.test.tsx src/pages/chat/ChatPage.keyboard.test.ts
@@ -156,7 +156,7 @@ jobs:
         run: npm run test:web -- --reporter=verbose --pool=threads --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000 --teardownTimeout=10000 tests/pages/customers tests/pages/data-management tests/pages/finance tests/pages/help tests/pages/inventory tests/pages/invoices
       - name: Run remaining web page tests (payments through users)
         timeout-minutes: 12
-        run: npm run test:web -- --reporter=verbose --pool=threads --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000 --teardownTimeout=10000 tests/pages/payments tests/pages/reports tests/pages/services tests/pages/users src/pages/users/PermissionsPage.test.tsx src/pages/security/SuspiciousActivityPage.test.tsx
+        run: npm run test:web -- --reporter=verbose --pool=threads --maxWorkers=2 --minWorkers=1 --testTimeout=15000 --hookTimeout=15000 --teardownTimeout=10000 tests/pages/payments tests/pages/reports tests/pages/services tests/pages/users src/pages/DataManagementPage.test.tsx src/pages/account/AccountPage.test.tsx src/pages/auth/BusinessRegistrationPage.test.tsx src/pages/auth/LoginPage.test.tsx src/pages/auth/ResetPasswordPage.test.tsx src/pages/auth/SetupPage.test.tsx src/pages/subscriptions/SubscriptionPage.test.tsx src/pages/users/UsersPage.test.tsx src/pages/users/PermissionsPage.test.tsx src/pages/security/SuspiciousActivityPage.test.tsx
       - name: Lint API and web
         timeout-minutes: 10
         run: npm run lint
