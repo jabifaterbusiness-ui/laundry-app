@@ -21,6 +21,13 @@ export async function getCurrentUser(
   });
 }
 
+export async function revokeSession(refreshToken: string): Promise<void> {
+  await apiFetch<void>("/auth/logout", {
+    method: "POST",
+    body: JSON.stringify({ refreshToken }),
+  });
+}
+
 
 export async function updateAccount(
   input: { fullName: string },

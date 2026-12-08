@@ -247,6 +247,7 @@ describe("quick-operations.service", () => {
           metadata: expect.objectContaining({
             operationCode: "MU",
             operationName: "Manual Update",
+            reason: "test quick operation reason",
             orderNumber: "10001",
             beforeStatus: "IN_PROGRESS",
             afterStatus: "READY_FOR_PICKUP",
@@ -688,6 +689,7 @@ describe("quick-operations.service", () => {
             targetCustomerId: "also-not-a-uuid",
           },
           true,
+          "Approved test operation",
         ),
       ).rejects.toThrow();
 
@@ -791,6 +793,7 @@ describe("quick-operations.service", () => {
             targetCustomerId: "also-not-a-uuid",
           },
           true,
+          "Approved test operation",
         ),
       ).rejects.toThrow();
 
@@ -1037,6 +1040,7 @@ describe("quick-operations.service", () => {
             method: "CASH",
           },
           true,
+          "Approved test operation",
         ),
       ).rejects.toThrow();
 
@@ -1055,6 +1059,7 @@ describe("quick-operations.service", () => {
             method: "CARD",
           },
           true,
+          "Approved test operation",
         ),
       ).rejects.toThrow();
 
@@ -1074,6 +1079,7 @@ describe("quick-operations.service", () => {
             customerPhone: "08000000000",
           },
           true,
+          "Approved test operation",
         ),
       ).rejects.toThrow();
 

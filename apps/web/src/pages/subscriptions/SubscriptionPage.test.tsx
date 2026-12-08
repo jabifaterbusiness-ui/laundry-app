@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createSubscriptionPaymentIntent,
   getSubscription,
@@ -202,7 +202,18 @@ function renderSubscription() {
   );
 }
 
+afterEach(() => {
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
+  });
+});
+
 beforeEach(() => {
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
+  });
   vi.clearAllMocks();
 
   Object.defineProperty(navigator, "onLine", {
@@ -258,6 +269,35 @@ describe("SubscriptionPage", () => {
 
     expect(mockedGetSubscriptionPrices).toHaveBeenCalledWith("token");
     expect(mockedGetSubscriptionPaymentOptions).toHaveBeenCalledWith("token");
+  });
+
+  it("shows the final permitted date using the business timezone at the expiry boundary", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      startsAt: "2026-09-01T22:00:00.000Z",
+      endsAt: "2026-09-30T23:00:00.000Z",
+      businessTimezone: "Africa/Lagos",
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByText("September 1, 2026")).toBeInTheDocument();
+    expect(screen.getByText("September 30, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Access through")).toBeInTheDocument();
+  });
+
+  it("falls back to Africa/Lagos when the business timezone is invalid", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      startsAt: "2026-09-01T22:00:00.000Z",
+      endsAt: "2026-09-30T23:00:00.000Z",
+      businessTimezone: "Invalid/Timezone",
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByText("September 1, 2026")).toBeInTheDocument();
+    expect(screen.getByText("September 30, 2026")).toBeInTheDocument();
   });
 
   it("disables a plan when its authoritative price is missing", async () => {
@@ -330,8 +370,6 @@ describe("SubscriptionPage", () => {
     fireEvent.change(methodSelect, {
       target: { value: "CARD" },
     });
-
-    expect(screen.queryByRole("textbox", { name: /reason for saving payment offline/i })).not.toBeInTheDocument();
 
     const offlineButton = await screen.findByRole("button", {
       name: "Save Monthly payment offline",

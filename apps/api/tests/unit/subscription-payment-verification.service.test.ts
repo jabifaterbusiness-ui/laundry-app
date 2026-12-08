@@ -5,6 +5,7 @@ const prismaMock = vi.hoisted(() => ({
   subscriptionPaymentIntent: {
     findUnique: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   subscriptionPayment: {
     findUnique: vi.fn(),
@@ -73,6 +74,9 @@ describe("verifySubscriptionPayment", () => {
     vi.clearAllMocks();
 
     prismaMock.subscriptionPaymentIntent.findUnique.mockResolvedValue(intent);
+    prismaMock.subscriptionPaymentIntent.updateMany.mockResolvedValue({
+      count: 1,
+    });
 
     providerMock.verifyPayment.mockResolvedValue({
       providerKey: "test-provider",
@@ -208,10 +212,12 @@ describe("verifySubscriptionPayment", () => {
       status: "PENDING",
     });
 
-    prismaMock.subscriptionPaymentIntent.update.mockResolvedValue({
-      ...intent,
-      status: "PENDING",
-    });
+    prismaMock.subscriptionPaymentIntent.findUnique
+      .mockResolvedValueOnce(intent)
+      .mockResolvedValueOnce({
+        ...intent,
+        status: "PENDING",
+      });
 
     const result = await verifySubscriptionPayment(
       "business-1",
@@ -233,10 +239,12 @@ describe("verifySubscriptionPayment", () => {
       status: "FAILED",
     });
 
-    prismaMock.subscriptionPaymentIntent.update.mockResolvedValue({
-      ...intent,
-      status: "FAILED",
-    });
+    prismaMock.subscriptionPaymentIntent.findUnique
+      .mockResolvedValueOnce(intent)
+      .mockResolvedValueOnce({
+        ...intent,
+        status: "FAILED",
+      });
 
     const result = await verifySubscriptionPayment(
       "business-1",
@@ -248,6 +256,71 @@ describe("verifySubscriptionPayment", () => {
     expect(result.subscription).toBeNull();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
+
+  it.each(["PENDING", "FAILED"] as const)(
+    "preserves a concurrent successful payment when the provider returns %s",
+    async (providerStatus) => {
+      const successfulPayment = {
+        id: "payment-concurrent",
+        intentId: intent.id,
+        status: "SUCCESSFUL",
+        paymentReference: intent.paymentReference,
+        providerTransactionId: "transaction-123",
+      };
+
+      providerMock.verifyPayment.mockResolvedValueOnce({
+        providerKey: "test-provider",
+        providerTransactionId: "transaction-123",
+        paymentReference: intent.paymentReference,
+        amount: 15000,
+        currencyCode: "NGN",
+        status: providerStatus,
+      });
+
+      // The intent becomes successful while the provider request is in flight.
+      prismaMock.subscriptionPaymentIntent.findUnique
+        .mockResolvedValueOnce(intent)
+        .mockResolvedValueOnce({
+          ...intent,
+          status: "SUCCESSFUL",
+        });
+
+      // No payment existed at the initial check; the concurrent transaction
+      // has committed one by the time the latest intent is re-read.
+      prismaMock.subscriptionPayment.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(successfulPayment);
+
+      prismaMock.subscriptionPaymentIntent.updateMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      const result = await verifySubscriptionPayment(
+        "business-1",
+        intent.id,
+      );
+
+      expect(prismaMock.subscriptionPaymentIntent.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: intent.id,
+          businessId: "business-1",
+          origin: "ONLINE",
+          status: {
+            in:
+              providerStatus === "PENDING"
+                ? ["CREATED", "PENDING", "PROCESSING"]
+                : ["CREATED", "PENDING", "PROCESSING", "REQUIRES_VERIFICATION", "FAILED"],
+          },
+        },
+        data: { status: providerStatus },
+      });
+      expect(result.intent.status).toBe("SUCCESSFUL");
+      expect(result.payment).toBe(successfulPayment);
+      expect(result.alreadyProcessed).toBe(true);
+      expect(result.subscription).toBe(subscription);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns an already successful payment without processing it again", async () => {
     const payment = {
@@ -277,6 +350,51 @@ describe("verifySubscriptionPayment", () => {
       undefined,
       undefined,
     );
+  });
+
+  it("returns the latest successful intent when another request commits during a serialization conflict", async () => {
+    const successfulPayment = {
+      id: "payment-concurrent",
+      intentId: intent.id,
+      status: "SUCCESSFUL",
+      paymentReference: intent.paymentReference,
+    };
+    const successfulIntent = {
+      ...intent,
+      status: "SUCCESSFUL",
+    };
+
+    prismaMock.subscriptionPaymentIntent.findUnique
+      .mockResolvedValueOnce(intent)
+      .mockResolvedValueOnce(successfulIntent);
+
+    prismaMock.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError(
+        "serialization conflict",
+        {
+          code: "P2034",
+          clientVersion: "5.22.0",
+        },
+      ),
+    );
+
+    prismaMock.subscriptionPayment.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(successfulPayment);
+
+    const result = await verifySubscriptionPayment(
+      "business-1",
+      intent.id,
+    );
+
+    expect(result.intent.status).toBe("SUCCESSFUL");
+    expect(result.payment).toBe(successfulPayment);
+    expect(result.subscription).toBe(subscription);
+    expect(result.alreadyProcessed).toBe(true);
+    expect(prismaMock.subscriptionPaymentIntent.findUnique).toHaveBeenLastCalledWith({
+      where: { id: intent.id },
+    });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it("retries a serialization conflict and does not duplicate the payment", async () => {

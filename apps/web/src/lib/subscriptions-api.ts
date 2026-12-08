@@ -15,6 +15,7 @@ export interface Subscription {
   status: SubscriptionStatus;
   startsAt: string;
   endsAt: string;
+  businessTimezone?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -143,6 +144,16 @@ export async function createSubscriptionPaymentIntent(
     accessToken,
     body: JSON.stringify(input),
   });
+}
+
+export async function getSubscriptionPaymentIntent(
+  accessToken: string,
+  intentId: string,
+): Promise<SubscriptionPaymentIntent> {
+  return apiFetch<SubscriptionPaymentIntent>(
+    `/subscriptions/payment-intents/${encodeURIComponent(intentId)}`,
+    { accessToken },
+  );
 }
 
 export async function reconcileOfflineSubscriptionPayment(

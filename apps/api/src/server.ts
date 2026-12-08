@@ -7,6 +7,7 @@ import { startFinancialStatementScheduler } from "./modules/reports/financial-st
 import { startBackupCloudScheduler } from "./modules/migrations/backup-cloud-scheduler.service.js";
 import { startSubscriptionExpiryReminderScheduler } from "./modules/subscriptions/subscription-expiry-reminder-scheduler.service.js";
 import { startInventoryReservationExpiryScheduler } from "./modules/inventory/inventory-reservation-expiry-scheduler.service.js";
+import { startSubscriptionExpiryScheduler } from "./modules/subscriptions/subscription-expiry-scheduler.service.js";
 
 async function startServer() {
   const identityBackfill = await backfillBusinessPaymentIdentities();
@@ -21,6 +22,7 @@ async function startServer() {
     startBackupCloudScheduler();
     startSubscriptionExpiryReminderScheduler();
     startInventoryReservationExpiryScheduler();
+    startSubscriptionExpiryScheduler();
   } else {
     logger.info("Background schedulers disabled by ENABLE_BACKGROUND_SCHEDULERS=false.");
   }

@@ -63,6 +63,46 @@ a {
   background: var(--la-background);
 }
 
+.session-warning-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(23, 32, 51, 0.48);
+}
+
+.session-warning {
+  width: min(100%, 440px);
+  padding: 24px;
+  border: 1px solid var(--la-border);
+  border-radius: 12px;
+  background: var(--la-surface);
+  box-shadow: 0 18px 48px rgba(23, 32, 51, 0.22);
+}
+
+.session-warning h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.session-warning p {
+  margin: 12px 0 20px;
+  color: var(--la-muted);
+  line-height: 1.5;
+}
+
+.session-warning button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--la-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
 /* ---------- TOP BAR ---------- */
 
 .topbar {

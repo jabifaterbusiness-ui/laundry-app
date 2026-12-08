@@ -43,11 +43,15 @@ describe("RequireAuth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    vi.mocked(useAuthStore.getState).mockReturnValue({
+    const mockState = {
       user: staleUser,
       accessToken: "valid-access-token",
       refreshToken: "refresh-token",
       activeBranchId: null,
+      offlineMode: false,
+      offlineExpiresAt: null,
+      offlineEncryptionKey: null,
+      setOfflineSession: vi.fn(),
       sensitiveAuthorization: null,
       sensitiveAuthorizationExpiresAt: null,
       sensitiveAuthorizationInactivityTimeoutMs: null,
@@ -58,7 +62,13 @@ describe("RequireAuth", () => {
       setSensitiveAuthorization: vi.fn(),
       clearSensitiveAuthorization: vi.fn(),
       clearSession,
-    });
+    };
+
+    vi.mocked(useAuthStore.getState).mockReturnValue(mockState as never);
+    vi.mocked(useAuthStore).mockImplementation(
+      ((selector: (state: unknown) => unknown) =>
+        selector(mockState)) as typeof useAuthStore,
+    );
 
     vi.mocked(getCurrentUser).mockResolvedValue(refreshedUser);
   });

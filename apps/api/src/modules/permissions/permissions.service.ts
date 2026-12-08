@@ -106,7 +106,7 @@ export function getPermissionDefinition(permissionCode: string) {
   );
 
   if (!permission) {
-    throw new AppError(`Unknown permission: ${permissionCode}`, 400);
+    throw new AppError("Unknown permission", 400);
   }
 
   return permission;
@@ -310,7 +310,7 @@ export async function upsertBusinessRolePermission(
   });
 
   if (!permissionRecord) {
-    throw new AppError(`Permission not found: ${permissionCode}`, 400);
+    throw new AppError("Permission not found", 400);
   }
 
   return prisma.businessRolePermission.upsert({
@@ -406,7 +406,7 @@ export async function upsertUserPermissionOverride(
   });
 
   if (!permissionRecord) {
-    throw new AppError(`Permission not found: ${permissionCode}`, 400);
+    throw new AppError("Permission not found", 400);
   }
 
   return prisma.userPermissionOverride.upsert({

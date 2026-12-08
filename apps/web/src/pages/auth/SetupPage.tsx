@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { AuthenticatedUser, TokenPair } from "@laundry-app/shared";
 import { apiFetch, ApiError } from "../../lib/api-client.js";
@@ -28,6 +28,16 @@ export function SetupPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  function clearPassword() {
+    setPassword("");
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }
+
+  useLayoutEffect(() => () => {
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -64,32 +74,30 @@ export function SetupPage() {
 
     setError(null);
     setSubmitting(true);
+    const request = apiFetch<SetupResponse>("/setup", {
+      method: "POST",
+      body: JSON.stringify({
+        businessName: businessName.trim(),
+        businessPhone: businessPhone.trim(),
+        businessEmail: businessEmail.trim().toLowerCase(),
+        businessWebsite: businessWebsite.trim(),
+        businessAddress: businessAddress.trim(),
+        ownerName: ownerName.trim(),
+        ownerEmail: ownerEmail.trim().toLowerCase(),
+        password,
+        branchName: branchName.trim(),
+      }),
+    });
+    clearPassword();
 
     try {
-      const result = await apiFetch<SetupResponse>("/setup", {
-        method: "POST",
-        body: JSON.stringify({
-          businessName: businessName.trim(),
-          businessPhone: businessPhone.trim(),
-          businessEmail: businessEmail.trim().toLowerCase(),
-          businessWebsite: businessWebsite.trim(),
-          businessAddress: businessAddress.trim(),
-          ownerName: ownerName.trim(),
-          ownerEmail: ownerEmail.trim().toLowerCase(),
-          password,
-          branchName: branchName.trim(),
-        }),
-      });
-
+      const result = await request;
       setSession(result);
       navigate("/", { replace: true });
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to create your Laundry Angel organisation.",
-      );
+    } catch {
+      setError("Unable to create your Laundry Angel organisation.");
     } finally {
+      clearPassword();
       setSubmitting(false);
     }
   }
@@ -280,6 +288,7 @@ export function SetupPage() {
               <label htmlFor="setup-password">Password</label>
               <input
                 id="setup-password"
+                ref={passwordInputRef}
                 name="password"
                 type="password"
                 value={password}
@@ -289,6 +298,7 @@ export function SetupPage() {
                 maxLength={128}
                 autoComplete="new-password"
                 required
+                onInvalid={clearPassword}
               />
             </div>
 
@@ -321,7 +331,7 @@ export function SetupPage() {
           <span>Already have a Laundry Angel account?</span>
         </div>
 
-        <Link to="/login" className="auth-signup">
+        <Link to="/login" className="auth-signup" onClick={clearPassword}>
           Sign in to Laundry Angel
         </Link>
 

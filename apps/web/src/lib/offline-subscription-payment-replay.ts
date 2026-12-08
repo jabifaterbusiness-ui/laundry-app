@@ -4,6 +4,7 @@ import {
 } from "./api-client.js";
 import {
   createSubscriptionPaymentIntent,
+  getSubscriptionPaymentIntent,
   initializeSubscriptionPayment,
   reconcileOfflineSubscriptionPayment,
 } from "./subscriptions-api.js";
@@ -34,6 +35,9 @@ function isTemporaryFailure(error: unknown) {
   );
 }
 
+const MANUAL_REVIEW_MESSAGE =
+  "Payment initialization may have reached the provider, but its result could not be confirmed. Do not start another checkout until the payment has been checked with the provider.";
+
 async function replayOne(
   entry: Awaited<ReturnType<typeof listOfflineSubscriptionPayments>>[number],
   context: ReplayOfflineSubscriptionPaymentContext,
@@ -41,6 +45,9 @@ async function replayOne(
   if (entry.id === undefined) {
     return "FAILED";
   }
+
+  let initializationAttempted =
+    entry.providerInitializationAttempted ?? false;
 
   await updateOfflineSubscriptionPayment(entry.id, {
     status: "SYNCING",
@@ -50,16 +57,23 @@ async function replayOne(
   });
 
   try {
-    const intent = await createSubscriptionPaymentIntent(
-      context.accessToken,
-      {
-        plan: entry.plan,
-        origin: "OFFLINE",
-        idempotencyKey: entry.idempotencyKey,
-        providerKey: entry.providerKey,
-        paymentMethodKey: entry.paymentMethodKey,
-      },
-    );
+    // Reuse the saved intent when available. If the original create response
+    // was lost, the backend's idempotency key returns the same intent.
+    let intent = entry.intentId
+      ? await getSubscriptionPaymentIntent(context.accessToken, entry.intentId)
+      : await createSubscriptionPaymentIntent(context.accessToken, {
+          plan: entry.plan,
+          origin: "OFFLINE",
+          idempotencyKey: entry.idempotencyKey,
+          providerKey: entry.providerKey,
+          paymentMethodKey: entry.paymentMethodKey,
+        });
+
+    // Save the server identity before reconciliation or provider calls.
+    await updateOfflineSubscriptionPayment(entry.id, {
+      intentId: intent.id,
+      paymentReference: intent.paymentReference,
+    });
 
     if (
       intent.amount !== entry.amount ||
@@ -70,35 +84,83 @@ async function replayOne(
       );
     }
 
-    const reconciled = await reconcileOfflineSubscriptionPayment(
-      context.accessToken,
-      {
-        intentId: intent.id,
-        providerKey: entry.providerKey,
-        paymentMethodKey: entry.paymentMethodKey,
-      },
-    );
-
-    if (reconciled.status === "SUCCESSFUL") {
+    if (intent.status === "SUCCESSFUL") {
       await updateOfflineSubscriptionPayment(entry.id, {
         status: "COMPLETED",
-        intentId: reconciled.id,
-        paymentReference: reconciled.paymentReference,
+        intentId: intent.id,
+        paymentReference: intent.paymentReference,
         lastError: null,
       });
-
       return "COMPLETED";
     }
 
+    if (intent.origin === "OFFLINE") {
+      intent = await reconcileOfflineSubscriptionPayment(
+        context.accessToken,
+        {
+          intentId: intent.id,
+          providerKey: entry.providerKey,
+          paymentMethodKey: entry.paymentMethodKey,
+        },
+      );
+
+      await updateOfflineSubscriptionPayment(entry.id, {
+        intentId: intent.id,
+        paymentReference: intent.paymentReference,
+      });
+
+      if (intent.status === "SUCCESSFUL") {
+        await updateOfflineSubscriptionPayment(entry.id, {
+          status: "COMPLETED",
+          intentId: intent.id,
+          paymentReference: intent.paymentReference,
+          lastError: null,
+        });
+        return "COMPLETED";
+      }
+    }
+
+    // A recovered online intent with a checkout URL is already initialized.
+    if (
+      intent.origin === "ONLINE" &&
+      (intent.status === "PENDING" || intent.status === "PROCESSING") &&
+      intent.providerCheckoutUrl
+    ) {
+      await updateOfflineSubscriptionPayment(entry.id, {
+        status: "READY",
+        intentId: intent.id,
+        paymentReference: intent.paymentReference,
+        providerCheckoutUrl: intent.providerCheckoutUrl,
+        providerInitializationAttempted: initializationAttempted,
+        lastError: null,
+      });
+      return "READY";
+    }
+
+    if (intent.origin !== "ONLINE" || intent.status !== "CREATED") {
+      throw new Error(
+        `The payment intent is in ${intent.status} status. Check its payment status before attempting another checkout.`,
+      );
+    }
+
+    // This flag is committed before the provider request. If the response is
+    // lost, subsequent replay must reconcile/inspect, never initialize again.
+    if (initializationAttempted) {
+      throw new Error(MANUAL_REVIEW_MESSAGE);
+    }
+
+    await updateOfflineSubscriptionPayment(entry.id, {
+      providerInitializationAttempted: true,
+    });
+    initializationAttempted = true;
+
     const initialized = await initializeSubscriptionPayment(
       context.accessToken,
-      reconciled.id,
+      intent.id,
     );
 
     if (!initialized.providerCheckoutUrl) {
-      throw new Error(
-        "The payment provider did not return a checkout page. Please retry the payment.",
-      );
+      throw new Error(MANUAL_REVIEW_MESSAGE);
     }
 
     await updateOfflineSubscriptionPayment(entry.id, {
@@ -106,30 +168,36 @@ async function replayOne(
       intentId: initialized.id,
       paymentReference: initialized.paymentReference,
       providerCheckoutUrl: initialized.providerCheckoutUrl,
+      providerInitializationAttempted: true,
       lastError: null,
     });
 
     return "READY";
   } catch (error) {
-    if (entry.id === undefined) {
-      return "FAILED";
-    }
-
     if (isTemporaryFailure(error)) {
+      // Keep an attempted initialization in SYNCING so the next pass checks
+      // the authoritative intent. It must not fall back to PENDING/re-init.
       await updateOfflineSubscriptionPayment(entry.id, {
-        status: "PENDING",
-        lastError:
-          error instanceof Error ? error.message : "Temporary payment sync failure",
+        status: initializationAttempted ? "SYNCING" : "PENDING",
+        providerInitializationAttempted: initializationAttempted,
+        lastError: initializationAttempted
+          ? "Unable to confirm the provider response yet. The payment will be checked again without starting another checkout."
+          : error instanceof Error
+            ? error.message
+            : "Temporary payment sync failure",
       });
       return "FAILED";
     }
 
     await updateOfflineSubscriptionPayment(entry.id, {
       status: "FAILED",
+      providerInitializationAttempted: initializationAttempted,
       lastError:
-        error instanceof Error
-          ? error.message
-          : "Unable to synchronize the offline subscription payment",
+        initializationAttempted
+          ? MANUAL_REVIEW_MESSAGE
+          : error instanceof Error
+            ? error.message
+            : "Unable to synchronize the offline subscription payment",
     });
 
     return "FAILED";
@@ -151,21 +219,33 @@ export async function replayOfflineSubscriptionPaymentQueue(
   replayRunning = true;
 
   try {
-    const entries = await listOfflineSubscriptionPayments(
-      context.businessId,
-      "PENDING",
-    );
+    const [pendingEntries, syncingEntries] = await Promise.all([
+      listOfflineSubscriptionPayments(context.businessId, "PENDING"),
+      listOfflineSubscriptionPayments(context.businessId, "SYNCING"),
+    ]);
 
-    entries.sort((a, b) => a.createdAt - b.createdAt);
+    const eligibleEntries = [
+      ...pendingEntries,
+      ...syncingEntries,
+    ].filter((entry) => entry.actorUserId === context.actorUserId);
+
+    const uniqueEntries = Array.from(
+      new Map(
+        eligibleEntries
+          .filter((entry) => entry.id !== undefined)
+          .map((entry) => [entry.id, entry]),
+      ).values(),
+    );
+    uniqueEntries.sort((a, b) => a.createdAt - b.createdAt);
 
     const result: ReplayOfflineSubscriptionPaymentResult = {
-      processed: entries.length,
+      processed: uniqueEntries.length,
       ready: 0,
       completed: 0,
       failed: 0,
     };
 
-    for (const entry of entries) {
+    for (const entry of uniqueEntries) {
       const status = await replayOne(entry, context);
 
       if (status === "READY") {

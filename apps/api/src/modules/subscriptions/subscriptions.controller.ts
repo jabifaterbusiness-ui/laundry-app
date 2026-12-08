@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { prisma } from "../../lib/prisma.js";
 import { getBusinessSubscription } from "./subscriptions.service.js";
 import { getBusinessSubscriptionPrices } from "./subscription-pricing.service.js";
 import { getSubscriptionPaymentOptions } from "./subscription-payment-options.service.js";
@@ -24,9 +25,18 @@ export async function getSubscription(req: Request, res: Response) {
     return;
   }
 
-  res.status(200).json(
-    await getBusinessSubscription(req.user.businessId),
-  );
+  const [subscription, business] = await Promise.all([
+    getBusinessSubscription(req.user.businessId),
+    prisma.business.findUnique({
+      where: { id: req.user.businessId },
+      select: { timezone: true },
+    }),
+  ]);
+
+  res.status(200).json({
+    ...subscription,
+    businessTimezone: business?.timezone ?? "Africa/Lagos",
+  });
 }
 
 export async function getSubscriptionPrices(req: Request, res: Response) {

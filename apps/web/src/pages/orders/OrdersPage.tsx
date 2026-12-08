@@ -7,6 +7,7 @@ import type {
   OrderStatus,
 } from "@laundry-app/shared";
 import { ApiError, apiFetch } from "../../lib/api-client.js";
+import { OfflineSyncStorageError } from "../../lib/offline-sync-queue.js";
 import {
   createOrderWithOfflineQueue,
   getOrder,
@@ -30,7 +31,11 @@ import {
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
 import { useOrderWorkspaceStore } from "../../state/order-workspace-store.js";
-import { clearOrderWorkspaceState, loadOrderWorkspaceState, saveOrderWorkspaceState } from "../../lib/order-workspace-persistence.js";
+import {
+  clearOrderWorkspaceState,
+  loadOrderWorkspaceState,
+  saveOrderWorkspaceState,
+} from "../../lib/order-workspace-persistence.js";
 import { OrderWorkspaceSwitcher } from "./OrderWorkspaceSwitcher.js";
 import { OrderManagement } from "./OrderManagement.js";
 import { CustomerFormDialog } from "../customers/CustomerFormDialog.js";
@@ -95,14 +100,27 @@ export function OrdersPage() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const activeBranchId = useAuthStore((s) => s.activeBranchId);
   const user = useAuthStore((s) => s.user);
+  const offlineEncryptionKey = useAuthStore((s) => s.offlineEncryptionKey);
   const queryClient = useQueryClient();
   const { requestSensitiveAuthorization } = useSensitiveAuthorization();
   const navigate = useNavigate();
   const location = useLocation();
   const isOrderManagementRoute = location.pathname === "/order-management";
+
+useEffect(() => {
+    const refreshOrdersAfterRecovery = (event: Event) => {
+      const status = (event as CustomEvent<{ status?: unknown }>).detail?.status;
+      if (status === "APPLIED") {
+        void queryClient.invalidateQueries({ queryKey: ["orders"] });
+      }
+    };
+    window.addEventListener("offline-sync:recovery-complete", refreshOrdersAfterRecovery);
+    return () => window.removeEventListener("offline-sync:recovery-complete", refreshOrdersAfterRecovery);
+  }, [queryClient]);
   const [searchParams] = useSearchParams();
 
   const workspaces = useOrderWorkspaceStore((s) => s.workspaces);
+  const clearWorkspaces = useOrderWorkspaceStore((s) => s.clearWorkspaces);
   const activeWorkspaceId = useOrderWorkspaceStore(
     (s) => s.activeWorkspaceId,
   );
@@ -118,6 +136,10 @@ export function OrdersPage() {
   const updateWorkspace = useOrderWorkspaceStore(
     (s) => s.updateWorkspace,
   );
+  const [workspaceStorageError, setWorkspaceStorageError] = useState<string | null>(null);
+  const [offlineReferences, setOfflineReferences] = useState<{ customers: Customer[]; services: Service[] }>({ customers: [], services: [] });
+  const [loadedWorkspaceScope, setLoadedWorkspaceScope] = useState<string | null>(null);
+  const lastLoadedWorkspaceScope = useRef<string | null>(null);
     const restoreWorkspaces = useOrderWorkspaceStore(
       (s) => s.restoreWorkspaces,
     );
@@ -190,65 +212,72 @@ export function OrdersPage() {
     activeWorkspace?.mode,
   ]);
 
+  const workspaceScope =
+    user?.businessId && user.id && activeBranchId
+      ? `${user.businessId}:${user.id}:${activeBranchId}`
+      : null;
+
   useEffect(() => {
     workspaceHydratedRef.current = false;
-    if (!user?.businessId || !user?.id || !activeBranchId) {
+
+    if (!user?.businessId || !user.id || !activeBranchId || !workspaceScope) {
+      setLoadedWorkspaceScope(null);
       return;
     }
 
-    const saved = loadOrderWorkspaceState(
+    let active = true;
+    setLoadedWorkspaceScope(null);
+    setWorkspaceStorageError(null);
+
+    void loadOrderWorkspaceState(
       user.businessId,
       user.id,
       activeBranchId,
-    );
+      offlineEncryptionKey,
+    ).then((saved) => {
+      if (!active) return;
 
-    // Always replace the in-memory workspaces for the active identity.
-    // If this user/business/branch has no saved snapshot, retaining the
-    // previous scope's store would leak another branch's customer workspaces.
-    restoreWorkspaces(
-      saved?.workspaces ?? [],
-      saved?.activeWorkspaceId ?? null,
-    );
-    workspaceHydratedRef.current = true;
-  }, [
-    user?.businessId,
-    user?.id,
-    activeBranchId,
-    restoreWorkspaces,
-  ]);
-
-  // Persist the active customer/order workspace so a direct visit or page
-  // refresh restores the last attended account for this user and branch.
-  // The empty initial store is deliberately not written before hydration.
-  useEffect(() => {
-    if (!workspaceHydratedRef.current || !user?.businessId || !user?.id || !activeBranchId) {
-      return;
-    }
-
-    try {
-      if (workspaces.length === 0) {
-        clearOrderWorkspaceState(user.businessId, user.id, activeBranchId);
-        return;
+      if (saved) {
+        restoreWorkspaces(saved.workspaces, saved.activeWorkspaceId);
+        setOfflineReferences(saved.references ?? { customers: [], services: [] });
+      } else {
+        if (
+          lastLoadedWorkspaceScope.current &&
+          lastLoadedWorkspaceScope.current !== workspaceScope
+        ) {
+          clearWorkspaces();
+        }
+        setOfflineReferences({ customers: [], services: [] });
       }
-      saveOrderWorkspaceState(
-        user.businessId,
-        user.id,
-        activeBranchId,
-        workspaces,
-        activeWorkspaceId,
+
+      workspaceHydratedRef.current = true;
+      setWorkspaceStorageError(null);
+      lastLoadedWorkspaceScope.current = workspaceScope;
+      setLoadedWorkspaceScope(workspaceScope);
+    }).catch((error: unknown) => {
+      if (!active) return;
+
+      workspaceHydratedRef.current = false;
+      setLoadedWorkspaceScope(null);
+      setWorkspaceStorageError(
+        error instanceof Error
+          ? error.message
+          : "Saved order work could not be recovered from this browser.",
       );
-    } catch {
-      // Storage may be unavailable (for example, private browsing/quota).
-      // Keep the live workspace usable even when persistence is unavailable.
-    }
+    });
+
+    return () => {
+      active = false;
+    };
   }, [
     user?.businessId,
     user?.id,
     activeBranchId,
-    workspaces,
-    activeWorkspaceId,
+    offlineEncryptionKey,
+    workspaceScope,
+    restoreWorkspaces,
+    clearWorkspaces,
   ]);
-
 
   const canCreateOrder = hasPermission(user, "orders.create");
   const canUpdateOrder = hasPermission(user, "orders.update");
@@ -311,6 +340,7 @@ export function OrdersPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [editReason, setEditReason] = useState("");
   const [editConfirmed, setEditConfirmed] = useState(false);
+const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const [openColorSelector, setOpenColorSelector] = useState<number | null>(
     null,
   );
@@ -515,8 +545,37 @@ export function OrdersPage() {
       ),
     onSuccess: (result) => {
       if (result.queued) {
-        setFormError(
-          "Order saved offline and will be synchronized when the connection is restored.",
+        if (activeWorkspaceId) {
+          updateWorkspace(activeWorkspaceId, {
+            activeOrder: null,
+            mode: "view",
+            isDirty: false,
+          });
+        }
+        markOrderFormDirty(false);
+        setFormOpen(false);
+        setFormError(null);
+        setOrderNotice(
+          result.message ??
+            "Order saved offline and will be synchronized when the connection is restored.",
+        );
+        return;
+      }
+
+      if (result.alreadyApplied) {
+        queryClient.invalidateQueries({ queryKey: ["orders"] });
+        if (activeWorkspaceId) {
+          updateWorkspace(activeWorkspaceId, {
+            activeOrder: null,
+            mode: "view",
+            isDirty: false,
+          });
+        }
+        markOrderFormDirty(false);
+        setFormOpen(false);
+        setFormError(null);
+        setOrderNotice(
+          "The previous request already created this order. The order list has been refreshed; no duplicate was created.",
         );
         return;
       }
@@ -541,6 +600,7 @@ export function OrdersPage() {
       markOrderFormDirty(false);
       setFormOpen(false);
       setFormError(null);
+      setOrderNotice(null);
       setSelectedOrder(order);
 
       if (workspaceReturnToRef.current === "customer-workstation" || workspaceReturnTo === "customer-workstation") {
@@ -557,6 +617,8 @@ export function OrdersPage() {
       setFormError(
         error instanceof ApiError
           ? error.message
+          : error instanceof OfflineSyncStorageError
+            ? error.message
           : "Unable to create order. Please try again.",
       );
     },
@@ -672,7 +734,6 @@ export function OrdersPage() {
     },
   });
 
-  const customers = customersQuery.data?.data ?? [];
 
   const orderFromUrlQuery = useQuery({
     queryKey: ["order", orderIdFromUrl, activeBranchId],
@@ -690,6 +751,10 @@ export function OrdersPage() {
       );
       return;
     }
+
+    // Wait until saved workspaces have been restored before opening a
+    // deep-linked order, otherwise hydration can overwrite the new workspace.
+    if (!workspaceHydratedRef.current && !workspaceStorageError) return;
 
     const navigationKey = `${location.key}:${orderIdFromUrl}:${editOrderFromUrl ? "edit" : "view"}`;
     if (openedOrderFromUrlRef.current === navigationKey) return;
@@ -709,7 +774,7 @@ export function OrdersPage() {
       try {
         const customer = await getCustomer(order.customerId, { accessToken });
         markOrderFormDirty(false);
-    const workspaceId = openWorkspace(customer, { order });
+        const workspaceId = openWorkspace(customer, { order });
         switchWorkspace(workspaceId);
         updateWorkspace(workspaceId, { activeOrder: order, mode: "view" });
         setSelectedOrder(order);
@@ -717,6 +782,7 @@ export function OrdersPage() {
         setCustomerPickerOpen(false);
         navigate("/order-management", { replace: true });
       } catch (error) {
+        openedOrderFromUrlRef.current = null;
         setFormError(error instanceof Error ? error.message : "Unable to open this order.");
       }
     })();
@@ -731,8 +797,11 @@ export function OrdersPage() {
     openWorkspace,
     switchWorkspace,
     updateWorkspace,
+    loadedWorkspaceScope,
+    workspaceStorageError,
   ]);
 
+  const customers = customersQuery.data?.data ?? offlineReferences.customers;
   useEffect(() => {
     if (!newOrderFromUrl || customerIdFromUrl) return;
     setCustomerSearch("");
@@ -789,7 +858,58 @@ export function OrdersPage() {
     navigate,
   ]);
 
-  const services = servicesQuery.data?.data ?? [];
+  const services = servicesQuery.data?.data ?? offlineReferences.services;
+  useEffect(() => {
+    if (
+      !user?.businessId ||
+      !user.id ||
+      !activeBranchId ||
+      !workspaceScope ||
+      loadedWorkspaceScope !== workspaceScope
+    ) return;
+
+    if (workspaces.length === 0) {
+      try {
+        clearOrderWorkspaceState(user.businessId, user.id, activeBranchId);
+        setWorkspaceStorageError(null);
+      } catch (error: unknown) {
+        setWorkspaceStorageError(
+          error instanceof Error
+            ? error.message
+            : "Order work could not be cleared from this browser.",
+        );
+      }
+      return;
+    }
+
+    void saveOrderWorkspaceState(
+      user.businessId,
+      user.id,
+      activeBranchId,
+      workspaces,
+      activeWorkspaceId,
+      offlineEncryptionKey,
+      {
+        customers: customersQuery.data?.data ?? offlineReferences.customers,
+        services: servicesQuery.data?.data ?? offlineReferences.services,
+      },
+    ).then(() => setWorkspaceStorageError(null)).catch((error: unknown) => setWorkspaceStorageError(
+      error instanceof Error ? error.message : "Order work could not be saved in this browser.",
+    ));
+  }, [
+    user?.businessId,
+    user?.id,
+    activeBranchId,
+    workspaceScope,
+    loadedWorkspaceScope,
+    offlineEncryptionKey,
+    customersQuery.data,
+    servicesQuery.data,
+    offlineReferences,
+    workspaces,
+    activeWorkspaceId,
+  ]);
+
   const colors = colorsQuery.data?.data ?? [];
   const orders = ordersQuery.data?.data ?? [];
   const pagination = ordersQuery.data?.pagination;
@@ -2002,6 +2122,7 @@ export function OrdersPage() {
   return (
     <main>
       <h1>{isOrderManagementRoute ? "ORDER MANAGEMENT" : "Orders"}</h1>
+      {orderNotice ? <p role="status">{orderNotice}</p> : null}
       {isOrderManagementRoute ? (activeWorkspace ? (
         <>
           <OrderManagement

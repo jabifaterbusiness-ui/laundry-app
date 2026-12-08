@@ -458,7 +458,7 @@ describe("payroll.service", () => {
           actorUserId: "user-1",
         }),
       ).rejects.toMatchObject({
-        message: "Payroll deductions exceed gross pay for employee employee-1",
+        message: "Payroll deductions exceed gross pay for an employee",
         statusCode: 400,
       });
     });
@@ -481,7 +481,7 @@ describe("payroll.service", () => {
           actorUserId: "user-1",
         }),
       ).rejects.toMatchObject({
-        message: "Payroll net pay is inconsistent for employee employee-1",
+        message: "Payroll net pay is inconsistent for an employee",
         statusCode: 400,
       });
     });
@@ -502,7 +502,7 @@ describe("payroll.service", () => {
           actorUserId: "user-1",
         }),
       ).rejects.toMatchObject({
-        message: "Invalid payroll totals for employee employee-1",
+        message: "Invalid payroll totals for an employee",
         statusCode: 400,
       });
     });
@@ -653,6 +653,9 @@ describe("payroll.service", () => {
           businessId: "business-1",
           isActive: true,
           deletedAt: null,
+          role: {
+            in: ["BUSINESS_OWNER", "BRANCH_MANAGER", "STAFF"],
+          },
           branches: { some: { branchId: "branch-1" } },
         },
         select: { id: true, fullName: true, role: true },

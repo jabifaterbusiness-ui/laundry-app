@@ -17,6 +17,7 @@ export const config = {
     accessTokenExpiresIn: env.JWT_ACCESS_EXPIRES_IN,
     refreshTokenExpiresIn: env.JWT_REFRESH_EXPIRES_IN,
   },
+  offlineGrantPrivateKey: env.OFFLINE_GRANT_PRIVATE_KEY?.replaceAll("\\n", "\n"),
   log: {
     level: env.LOG_LEVEL,
   },

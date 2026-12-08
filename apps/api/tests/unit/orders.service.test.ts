@@ -269,6 +269,61 @@ describe("createOrder", () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
+  it("propagates invoice creation failure so the enclosing order transaction rolls back", async () => {
+    const tx = createTransactionClient();
+    tx.customer.findFirst.mockResolvedValue({ id: CUSTOMER_A, name: "Jane Doe" });
+    tx.branch.findFirst.mockResolvedValue({ id: BRANCH_A, name: "Main Branch" });
+    tx.service.findMany.mockResolvedValue([
+      {
+        id: SERVICE_SHIRT,
+        name: "Shirt",
+        pieces: 1,
+        unitPrice: 1000,
+        isActive: true,
+      },
+    ] as never);
+    tx.orderNumberSequence.upsert.mockResolvedValue({ nextNumber: 2 } as never);
+    tx.order.create.mockResolvedValue({
+      id: ORDER_A,
+      businessId: "biz-A",
+      branchId: BRANCH_A,
+      orderNumber: "ORD-TEST-1000",
+      orderTotal: 1000,
+      garmentNote: null,
+      internalNote: null,
+      customer: { id: CUSTOMER_A, name: "Jane Doe" },
+      branch: { id: BRANCH_A, name: "Main Branch" },
+      items: [
+        {
+          id: "order-item-1",
+          serviceName: "Shirt",
+          piecesPerUnit: 1,
+          quantity: 1,
+          totalPieces: 1,
+          unitPrice: 1000,
+          lineTotal: 1000,
+          colors: [],
+        },
+      ],
+    } as never);
+    tx.invoice.create.mockRejectedValue(new Error("invoice write failed"));
+    transaction.mockImplementation(async (callback) => callback(tx as never));
+
+    await expect(
+      createOrder({
+        businessId: "biz-A",
+        branchId: BRANCH_A,
+        actorUserId: "user-A",
+        customerId: CUSTOMER_A,
+        items: [{ serviceId: SERVICE_SHIRT, quantity: 1 }],
+      }),
+    ).rejects.toThrow("invoice write failed");
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(tx.order.create).toHaveBeenCalledTimes(1);
+    expect(tx.invoice.create).toHaveBeenCalledTimes(1);
+  });
+
   it("requires the customer to belong to the authenticated business", async () => {
     const tx = createTransactionClient();
 
@@ -430,7 +485,7 @@ describe("createOrder", () => {
           },
         ],
       }),
-    ).rejects.toThrow('Service "Shirt" is inactive and cannot be added to an order');
+    ).rejects.toThrow("A selected service is inactive and cannot be added to an order");
 
     expect(tx.order.create).not.toHaveBeenCalled();
   });
@@ -473,7 +528,7 @@ describe("createOrder", () => {
           },
         ],
       }),
-    ).rejects.toThrow("Quantity for \"Shirt\" must be a positive whole number");
+    ).rejects.toThrow("Service quantity must be a positive whole number");
 
     expect(tx.order.create).not.toHaveBeenCalled();
   });
@@ -516,7 +571,7 @@ describe("createOrder", () => {
           },
         ],
       }),
-    ).rejects.toThrow("Quantity for \"Shirt\" must be a positive whole number");
+    ).rejects.toThrow("Service quantity must be a positive whole number");
   });
 
   it("snapshots service pricing and calculates PCS and line total correctly", async () => {

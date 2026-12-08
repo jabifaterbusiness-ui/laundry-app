@@ -251,6 +251,7 @@ describe("Quick Operations routes - authentication", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(401);
@@ -268,6 +269,7 @@ describe("Quick Operations routes - authentication", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -286,6 +288,7 @@ describe("Quick Operations routes - branch context", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(400);
@@ -305,6 +308,7 @@ describe("Quick Operations routes - branch context", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -332,6 +336,7 @@ describe("Quick Operations routes - branch context", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -379,6 +384,7 @@ describe("Quick Operations routes - validation and authorization", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -598,6 +604,7 @@ describe("Quick Operations routes - MU", () => {
           status: "COMPLETED",
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -1074,6 +1081,7 @@ describe("Quick Operations routes - RF", () => {
           method: "TRANSFER",
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -1104,6 +1112,7 @@ describe("Quick Operations routes - RF", () => {
           method: "TRANSFER",
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(422);
@@ -1289,6 +1298,7 @@ describe("Quick Operations routes - SOS", () => {
           pendingOfflineOperationCount: 0,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -1346,6 +1356,7 @@ describe("Quick Operations routes - branch/business isolation", () => {
           customerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -1854,6 +1865,7 @@ describe("Quick Operations routes - TC", () => {
           targetCustomerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);
@@ -2066,6 +2078,7 @@ describe("Quick Operations routes - MA", () => {
           targetCustomerId: CUSTOMER_B,
         },
         confirmed: true,
+        reason: "Approved test operation",
       });
 
     expect(res.status).toBe(403);

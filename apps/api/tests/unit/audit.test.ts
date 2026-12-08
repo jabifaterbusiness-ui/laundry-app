@@ -28,34 +28,83 @@ beforeEach(() => {
 });
 
 describe("sanitizeAuditMetadata", () => {
-  it("strips top-level secret-shaped keys", () => {
+  it("removes credential-bearing keys at the top level", () => {
     const result = sanitizeAuditMetadata({
       password: "hunter2",
-      accessToken: "should-be-removed-too", // camelCase form, not an exact key match - see note below
-      note: "kept",
+      passwordHash: "hash",
+      passwd: "pass",
+      passcode: "code",
+      accessToken: "access",
+      refreshToken: "refresh",
+      tokenHash: "token-hash",
+      credential: "credential",
+      credentials: "credentials",
+      secret: "secret",
+      clientSecret: "client-secret",
+      authorization: "authorization",
+      cookie: "cookie",
+      session: "session",
+      apiKey: "api-key",
+      privateKey: "private-key",
+      note: "ordinary metadata",
     });
 
-    // Only exact (case-insensitive) key matches are stripped; "accessToken"
-    // does not match "accesstoken".toLowerCase() collapse... it does,
-    // since comparison lowercases the key. Confirm both are gone.
-    expect(result).toEqual({ note: "kept" });
+    expect(result).toEqual({ note: "ordinary metadata" });
   });
 
-  it("strips secret-shaped keys nested inside objects and arrays", () => {
+  it("recursively removes credential keys from nested objects and arrays", () => {
     const result = sanitizeAuditMetadata({
-      user: { email: "a@example.com", passwordHash: "abc123" },
-      tokens: [{ refreshToken: "raw-secret", label: "primary" }],
+      user: {
+        email: "a@example.com",
+        passwordHash: "abc123",
+        preferences: [{ session: "session-secret", locale: "en" }],
+      },
+      items: [[{ refreshToken: "raw-secret", label: "primary" }]],
     });
 
     expect(result).toEqual({
-      user: { email: "a@example.com" },
-      tokens: [{ label: "primary" }],
+      user: { email: "a@example.com", preferences: [{ locale: "en" }] },
+      items: [[{ label: "primary" }]],
     });
   });
 
-  it("leaves non-secret data untouched", () => {
-    const result = sanitizeAuditMetadata({ orderId: "order-1", amount: 42 });
-    expect(result).toEqual({ orderId: "order-1", amount: 42 });
+  it("normalizes case and punctuation for credential keys", () => {
+    expect(sanitizeAuditMetadata({
+      API_Key: "api-secret",
+      "Client-Secret": "client-secret",
+      CREDENTIALS: { Cookie: "session=secret", keep: "safe" },
+      items: [{ "Password-Reset-Token": "reset-secret", value: "safe" }],
+      deeplyNested: [[{
+        safe: "visible",
+        children: [{ "X-Client.Secret": "deep-secret", keep: "also visible" }],
+      }]],
+      note: "ordinary text remains",
+    })).toEqual({
+      items: [{ value: "safe" }],
+      deeplyNested: [[{
+        safe: "visible",
+        children: [{ keep: "also visible" }],
+      }]],
+      note: "ordinary text remains",
+    });
+  });
+
+  it("preserves descriptive keys and unrelated metadata", () => {
+    expect(sanitizeAuditMetadata({
+      tokenType: "Bearer",
+      sessionType: "staff",
+      secretary: "office contact",
+      apiKeyRotationState: "scheduled",
+      orderId: "order-1",
+      amount: 42,
+    })).toEqual({
+      tokenType: "Bearer",
+      sessionType: "staff",
+      secretary: "office contact",
+      apiKeyRotationState: "scheduled",
+      orderId: "order-1",
+      amount: 42,
+    });
   });
 });
 
@@ -114,11 +163,15 @@ describe("recordAuditEvent", () => {
     await recordAuditEvent({
       action: "user.login",
       entityType: "User",
-      metadata: { password: "hunter2", refreshToken: "raw-secret", note: "ok" },
+      metadata: {
+        password: "hunter2",
+        refreshToken: "raw-secret",
+        nested: [{ "API-Key": "api-secret", note: "ok" }],
+      },
     });
 
     const call = create.mock.calls[0]![0];
-    expect(call.data.metadata).toEqual({ note: "ok" });
+    expect(call.data.metadata).toEqual({ nested: [{ note: "ok" }] });
   });
 
   it("swallows and logs a database failure instead of throwing", async () => {
@@ -129,5 +182,29 @@ describe("recordAuditEvent", () => {
     ).resolves.toBeUndefined();
 
     expect(logger.error).toHaveBeenCalledOnce();
+  });
+
+  it("does not log raw error messages, stacks, causes, or nested properties", async () => {
+    const error = new Error("password=message-secret", {
+      cause: new Error("token=cause-secret"),
+    }) as Error & { providerResponse?: unknown };
+    error.stack = "authorization: Bearer stack-secret";
+    error.providerResponse = { request: { apiKey: "nested-secret" } };
+    create.mockRejectedValue(error);
+
+    await recordAuditEvent({
+      action: "user.login",
+      entityType: "User",
+      correlationId: "123e4567-e89b-42d3-a456-426614174000",
+    });
+
+    const serializedLogs = JSON.stringify(vi.mocked(logger.error).mock.calls);
+    expect(serializedLogs).not.toMatch(/message-secret|cause-secret|stack-secret|nested-secret/);
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({
+      errorType: "Error",
+      action: "user.login",
+      entityType: "User",
+      correlationId: "123e4567-e89b-42d3-a456-426614174000",
+    }), "Failed to write audit log entry");
   });
 });

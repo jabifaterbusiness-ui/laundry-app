@@ -510,7 +510,7 @@ describe("financial statement scheduler", () => {
     expect(emailMock.sendEmail).not.toHaveBeenCalled();
   });
 
-  it("records a failed delivery when the email provider throws", async () => {
+  it("stores and logs only safe diagnostics when the email provider throws secrets", async () => {
     prismaMock.business.findMany.mockResolvedValue([business]);
 
     prismaMock.financialStatementRecipient.findMany.mockResolvedValue([
@@ -527,7 +527,12 @@ describe("financial statement scheduler", () => {
       },
     ]);
 
-    emailMock.sendEmail.mockRejectedValue(new EmailDeliveryError("Email provider is temporarily unavailable.", true));
+    emailMock.sendEmail.mockRejectedValue(
+      new EmailDeliveryError(
+        "api_key=fake-key password=fake-password Authorization: Bearer fake-token request=/send?to=owner@example.com",
+        true,
+      ),
+    );
 
     await processMonthlyFinancialStatements(
       new Date("2026-09-01T08:00:00.000Z"),
@@ -540,13 +545,80 @@ describe("financial statement scheduler", () => {
         where: { id: "delivery-1" },
         data: expect.objectContaining({
           status: "FAILED",
-          failureReason: "Email provider is temporarily unavailable.",
+          failureReason: "Delivery failed; retry may be attempted.",
           retryable: true,
         }),
       }),
     );
 
     expect(loggerMock.error).toHaveBeenCalled();
+    const emittedDiagnostics = JSON.stringify(loggerMock.error.mock.calls);
+    expect(emittedDiagnostics).not.toMatch(/fake-key|fake-password|fake-token|owner@example.com|request=\/send/);
+  });
+
+  it("uses safe classifications for WhatsApp, per-business, and scheduler failures", async () => {
+    const secret = "private request password=business-secret";
+    prismaMock.business.findMany.mockRejectedValueOnce(new Error(secret));
+
+    await expect(processMonthlyFinancialStatements(
+      new Date("2026-09-01T08:00:00.000Z"),
+    )).rejects.toThrow(secret);
+    expect(loggerMock.error).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    prismaMock.business.findMany.mockRejectedValue(new Error(secret));
+    startFinancialStatementScheduler();
+    await vi.waitFor(() => expect(loggerMock.error).toHaveBeenCalled());
+    expect(JSON.stringify(loggerMock.error.mock.calls)).not.toContain(secret);
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      { errorType: "Error" },
+      "Financial statement scheduler failed",
+    );
+  });
+
+  it("does not expose provider failures in WhatsApp logs or persisted reasons", async () => {
+    prismaMock.business.findMany.mockResolvedValue([{
+      ...business,
+      financialStatementConfig: {
+        id: "config-1", businessId: "business-1", enabled: true,
+        dayOfMonth: 1, hour: 8, minute: 0, emailEnabled: false,
+        whatsappEnabled: true, dailyEnabled: false, dailyHour: 8,
+        dailyMinute: 0, dailyEmailEnabled: false, dailyWhatsappEnabled: true,
+      },
+    }]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
+      id: "recipient-1", whatsappNumber: "+2348012345678",
+      user: { id: "owner-1", email: null, fullName: "Owner", role: "BUSINESS_OWNER", isActive: true },
+    }]);
+    const secret = "api_key=whatsapp-key password=whatsapp-password Authorization: Bearer whatsapp-token private-request=payload";
+    whatsappMock.sendWhatsAppReceipt.mockRejectedValue(new Error(secret));
+
+    await processMonthlyFinancialStatements(new Date("2026-09-01T08:00:00.000Z"));
+
+    expect(JSON.stringify(prismaMock.financialStatementDelivery.update.mock.calls)).not.toContain(secret);
+    expect(JSON.stringify(loggerMock.error.mock.calls)).not.toContain(secret);
+    expect(JSON.stringify(prismaMock.financialStatementDelivery.update.mock.calls))
+      .toContain("Delivery failed; retry may be attempted.");
+    expect(loggerMock.error).toHaveBeenCalledWith(expect.objectContaining({
+      errorType: "Error",
+      channel: "WHATSAPP",
+      businessId: "business-1",
+      recipientId: "recipient-1",
+    }), "Financial statement delivery failed");
+  });
+
+  it("classifies monthly business processing failures without logging exception text", async () => {
+    prismaMock.business.findMany.mockResolvedValue([business]);
+    const secret = "password=business-processing-secret";
+    generationMock.generateBusinessFinancialStatement.mockRejectedValue(new Error(secret));
+
+    await processMonthlyFinancialStatements(new Date("2026-09-01T08:00:00.000Z"));
+
+    expect(JSON.stringify(loggerMock.error.mock.calls)).not.toContain(secret);
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      { errorType: "Error", businessId: "business-1" },
+      "Monthly financial statement processing failed",
+    );
   });
 
   it("records the monthly processing audit event", async () => {

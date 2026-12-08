@@ -2,10 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 
+const syncServiceMocks = vi.hoisted(() => ({
+  enqueueSyncOperation: vi.fn(),
+  replaySyncOperation: vi.fn(),
+}));
+
+vi.mock("../../src/modules/sync/sync.service.js", () => syncServiceMocks);
+
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     refreshToken: { findFirst: vi.fn().mockResolvedValue({ id: "session-test" }) },
-    user: { findUnique: vi.fn().mockResolvedValue({ isActive: true, deletedAt: null }) },
+    user: {
+      findUnique: vi.fn().mockResolvedValue({ isActive: true, deletedAt: null }),
+      findFirst: vi.fn().mockResolvedValue({ id: "user-1" }),
+    },
     platformConfig: {
       upsert: vi.fn().mockResolvedValue({
         id: "00000000-0000-4000-8000-000000000001",
@@ -62,6 +72,9 @@ vi.mock("../../src/lib/prisma.js", () => ({
     userBranch: {
       findUnique: vi.fn(),
     },
+    business: {
+      findFirst: vi.fn().mockResolvedValue({ id: "biz-A" }),
+    },
     permission: {
       findUnique: vi.fn(),
     },
@@ -79,11 +92,14 @@ vi.mock("../../src/lib/audit.js", () => ({
 }));
 
 import { prisma } from "../../src/lib/prisma.js";
+import { enqueueSyncOperation, replaySyncOperation } from "../../src/modules/sync/sync.service.js";
 import { createApp } from "../../src/app.js";
 
 const auditLogFindMany = vi.mocked(prisma.auditLog.findMany);
 const auditLogCreate = vi.mocked(prisma.auditLog.create);
 const communicationDeliveryFindMany = vi.mocked(prisma.communicationDelivery.findMany);
+const enqueueSync = vi.mocked(enqueueSyncOperation);
+const replaySync = vi.mocked(replaySyncOperation);
 const orderFindMany = vi.mocked(prisma.order.findMany);
 const orderCount = vi.mocked(prisma.order.count);
 const orderFindFirst = vi.mocked(prisma.order.findFirst);
@@ -136,16 +152,22 @@ function allowBranch(userId: string, branchId: string, businessId: string) {
   userBranchFindUnique.mockResolvedValue({
     userId,
     branchId,
+    user: { isActive: true, deletedAt: null },
     branch: {
       id: branchId,
       businessId,
       name: "Main Branch",
+      business: { isActive: true },
     },
   } as never);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: "user-1" } as never);
+  vi.mocked(prisma.business.findFirst).mockResolvedValue({ id: "biz-A" } as never);
+  enqueueSync.mockReset();
+  replaySync.mockReset();
 
   findPermission.mockImplementation(((args: {
     where: { code?: string };
@@ -187,6 +209,98 @@ beforeEach(() => {
   );
 });
 
+describe("Orders routes - idempotent creation", () => {
+  const createInput = {
+    customerId: CUSTOMER_A,
+    items: [{ serviceId: CUSTOMER_B, quantity: 2, colors: ["Blue"] }],
+    garmentNote: "Keep separate",
+  };
+
+  it("admits and replays a keyed order with the original server payload", async () => {
+    allowBranch("user-1", BRANCH_A, "biz-A");
+    const operation = {
+      id: "99999999-9999-4999-8999-999999999999",
+      status: "PENDING",
+    };
+    const order = {
+      id: ORDER_A,
+      orderNumber: "00042",
+      customerId: CUSTOMER_A,
+      orderTotal: 9000,
+      items: [{ id: "order-item-1" }],
+    };
+    enqueueSync.mockResolvedValue(operation as never);
+    replaySync.mockResolvedValue({
+      status: "APPLIED",
+      operation: { ...operation, status: "APPLIED" },
+      result: order,
+    } as never);
+
+    const response = await request(app)
+      .post("/api/v1/orders")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .set("Idempotency-Key", "stable-order-create-1")
+      .send(createInput);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      ...order,
+      syncOperationId: operation.id,
+    });
+    expect(enqueueSync).toHaveBeenCalledWith({
+      context: {
+        businessId: "biz-A",
+        branchId: BRANCH_A,
+        actorUserId: "user-1",
+        actorRole: "BUSINESS_OWNER",
+      },
+      clientOperationId: "stable-order-create-1",
+      operationType: "ORDER_CREATE",
+      payload: createInput,
+      correlationId: expect.any(String),
+    });
+    expect(replaySync).toHaveBeenCalledWith({
+      context: {
+        businessId: "biz-A",
+        branchId: BRANCH_A,
+        actorUserId: "user-1",
+        actorRole: "BUSINESS_OWNER",
+      },
+      id: operation.id,
+      throwOnFailure: true,
+    });
+  });
+
+  it("acknowledges an already-applied keyed request without creating another order", async () => {
+    allowBranch("user-1", BRANCH_A, "biz-A");
+    const operation = {
+      id: "99999999-9999-4999-8999-999999999999",
+      status: "APPLIED",
+    };
+    enqueueSync.mockResolvedValue(operation as never);
+    replaySync.mockResolvedValue({
+      status: "APPLIED",
+      operation,
+    } as never);
+
+    const response = await request(app)
+      .post("/api/v1/orders")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .set("Idempotency-Key", "stable-order-create-1")
+      .send(createInput);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      operationStatus: "APPLIED",
+      operationId: operation.id,
+      alreadyApplied: true,
+    });
+    expect(replaySync).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Orders routes - authentication", () => {
   it("rejects an unauthenticated request", async () => {
     const res = await request(app).get("/api/v1/orders");
@@ -205,6 +319,19 @@ describe("Orders routes - authentication", () => {
 });
 
 describe("Orders routes - branch context", () => {
+  it("rejects protected order access after the account is revoked", async () => {
+    vi.mocked(prisma.user.findFirst).mockResolvedValue(null);
+
+    const res = await request(app)
+      .get("/api/v1/orders")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.message).toBe("This account is no longer active");
+    expect(userBranchFindUnique).not.toHaveBeenCalled();
+  });
+
   it("rejects a request without X-Branch-Id", async () => {
     const res = await request(app)
       .get("/api/v1/orders")
@@ -228,10 +355,12 @@ describe("Orders routes - branch context", () => {
     userBranchFindUnique.mockResolvedValue({
       userId: "user-1",
       branchId: BRANCH_B,
+      user: { isActive: true, deletedAt: null },
       branch: {
         id: BRANCH_B,
         businessId: "biz-B",
         name: "Other Business Branch",
+        business: { isActive: true },
       },
     } as never);
 

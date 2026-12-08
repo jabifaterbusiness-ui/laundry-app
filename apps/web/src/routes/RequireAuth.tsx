@@ -1,11 +1,20 @@
 import { useEffect, useState, type PropsWithChildren } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { ApiError } from "../lib/api-client.js";
 import { getCurrentUser, refreshSession } from "../lib/auth-api.js";
 import { useAuthStore } from "../state/auth-store.js";
 
 export function RequireAuth({ children }: PropsWithChildren) {
   const [authReady, setAuthReady] = useState(false);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const offlineMode = useAuthStore((s) => s.offlineMode);
+  const offlineExpiresAt = useAuthStore((s) => s.offlineExpiresAt);
+  const location = useLocation();
+
+  const offlineAuthorizationValid =
+    offlineMode &&
+    offlineExpiresAt !== null &&
+    offlineExpiresAt > performance.now();
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +52,6 @@ export function RequireAuth({ children }: PropsWithChildren) {
           }
 
           const tokens = await refreshSession(initialRefreshToken);
-
           user = await getCurrentUser(tokens.accessToken);
 
           if (cancelled) {
@@ -113,8 +121,15 @@ export function RequireAuth({ children }: PropsWithChildren) {
     );
   }
 
-  if (!useAuthStore.getState().accessToken) {
+  if (
+    !accessToken &&
+    !(offlineAuthorizationValid && location.pathname === "/orders")
+  ) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (offlineMode && location.pathname !== "/orders") {
+    return <Navigate to="/orders" replace />;
   }
 
   return <>{children}</>;

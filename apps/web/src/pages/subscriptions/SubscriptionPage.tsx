@@ -22,12 +22,28 @@ import {
 import { useAuthStore } from "../../state/auth-store.js";
 import { hasPermission } from "../../lib/permissions.js";
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+function formatDate(value: string, timeZone: string) {
+  const date = new Date(value);
+
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone,
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: "Africa/Lagos",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(date);
+  }
+}
+
+function getAccessThroughDate(endsAt: string) {
+  return new Date(new Date(endsAt).getTime() - 1).toISOString();
 }
 
 function formatPlan(plan: SubscriptionPlan) {
@@ -434,11 +450,21 @@ export function SubscriptionPage() {
 
             <article className="subscription-card">
               <p className="subscription-card-label">Subscription period</p>
-              <strong>{formatDate(subscription.startsAt)}</strong>
+              <strong>
+                {formatDate(
+                  subscription.startsAt,
+                  subscription.businessTimezone ?? "Africa/Lagos",
+                )}
+              </strong>
               <span>Start date</span>
 
-              <strong>{formatDate(subscription.endsAt)}</strong>
-              <span>Expiry date</span>
+              <strong>
+                {formatDate(
+                  getAccessThroughDate(subscription.endsAt),
+                  subscription.businessTimezone ?? "Africa/Lagos",
+                )}
+              </strong>
+              <span>Access through</span>
             </article>
 
             <article className="subscription-card">

@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { logger } from "../lib/logger.js";
-import { config } from "../config/index.js";
 
 export class AppError extends Error {
   public readonly statusCode: number;
@@ -16,7 +15,7 @@ export class AppError extends Error {
 }
 
 export function notFoundHandler(req: Request, res: Response) {
-  res.status(404).json({ error: { message: `Route not found: ${req.method} ${req.path}` } });
+  res.status(404).json({ error: { message: "Route not found" } });
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -33,11 +32,18 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     return;
   }
 
-  logger.error({ err }, "Unhandled error");
+  // Error messages and stacks can contain request values. Keep diagnostics to
+  // a stable marker instead of serializing arbitrary error objects.
+  const errorType = err instanceof Error
+    ? err.constructor === Error ? "UnexpectedError" : "UnexpectedTypedError"
+    : "UnexpectedNonErrorThrow";
+  logger.error(
+    { errorType, requestId: req.correlationId ?? "unavailable" },
+    "Unhandled error",
+  );
   res.status(500).json({
     error: {
       message: "Internal server error",
-      ...(config.isProduction ? {} : { detail: err instanceof Error ? err.message : String(err) }),
     },
   });
 }

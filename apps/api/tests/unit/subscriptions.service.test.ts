@@ -1,5 +1,5 @@
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
@@ -26,6 +26,10 @@ const upsert = vi.mocked(prisma.subscription.upsert);
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("subscription service", () => {
@@ -149,9 +153,10 @@ describe("subscription service", () => {
   });
 
   it("extends an active subscription from its existing end date", async () => {
-    const existingEnd = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
-    const expectedEnd = new Date(existingEnd);
-    expectedEnd.setFullYear(expectedEnd.getFullYear() + 1);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-15T00:00:00.000Z"));
+    const existingEnd = new Date("2026-09-20T00:00:00.000Z");
+    const expectedEnd = new Date("2027-09-20T00:00:00.000Z");
     const existing = {
       id: "sub-1",
       businessId: "biz-1",

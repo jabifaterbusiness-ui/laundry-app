@@ -53,6 +53,9 @@ vi.mock("../../src/lib/prisma.js", () => ({
     branch: {
       findFirst: vi.fn(),
     },
+    business: {
+      findFirst: vi.fn().mockResolvedValue({ id: "biz-A" }),
+    },
     user: {
       findFirst: vi.fn(),
       findUnique: vi.fn().mockResolvedValue({ isActive: true, deletedAt: null }),
@@ -112,6 +115,7 @@ function tokenFor(
 }
 
 const OWNER_A = tokenFor("BUSINESS_OWNER", "biz-A");
+const OWNER_A_OTHER_USER = tokenFor("BUSINESS_OWNER", "biz-A", "user-owner-a2");
 const STAFF_A = tokenFor("STAFF", "biz-A", "user-staff-a");
 const OWNER_B = tokenFor("BUSINESS_OWNER", "biz-B", "user-owner-b");
 const PLATFORM_ADMIN = tokenFor("PLATFORM_ADMIN", null, "user-admin");
@@ -141,10 +145,12 @@ function allowBranch(
   vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
     userId,
     branchId,
+    user: { isActive: true, deletedAt: null },
     branch: {
       id: branchId,
       businessId,
       name: "Main Branch",
+      business: { isActive: true },
     },
   } as never);
 }
@@ -207,14 +213,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(prisma.user.findUnique).mockResolvedValue({ isActive: true, deletedAt: null } as never);
   mockTransaction();
+  vi.mocked(prisma.business.findFirst).mockResolvedValue({ id: "biz-A" } as never);
 
   vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
     userId: "user-1",
     branchId: BRANCH_A,
+    user: { isActive: true, deletedAt: null },
     branch: {
       id: BRANCH_A,
       businessId: "biz-A",
       name: "Main Branch",
+      business: { isActive: true },
     },
   } as never);
 
@@ -279,10 +288,12 @@ describe("Sync routes - branch context", () => {
     vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
       userId: "user-1",
       branchId: BRANCH_B,
+      user: { isActive: true, deletedAt: null },
       branch: {
         id: BRANCH_B,
         businessId: "biz-B",
         name: "Other Business Branch",
+        business: { isActive: true },
       },
     } as never);
 
@@ -292,6 +303,62 @@ describe("Sync routes - branch context", () => {
       .set("X-Branch-Id", BRANCH_B);
 
     expect(res.status).toBe(403);
+  });
+
+  it("rejects branch-scoped requests and replay after user revocation", async () => {
+    userFindFirst.mockResolvedValue(null);
+    vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
+      userId: "user-1",
+      branchId: BRANCH_A,
+      user: { isActive: false, deletedAt: null },
+      branch: { id: BRANCH_A, businessId: "biz-A", business: { isActive: true } },
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/sync/${OPERATION_A}/replay`)
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.message).toBe("This account is no longer active");
+    expect(offlineSyncFindFirst).not.toHaveBeenCalled();
+  });
+
+  it("rejects branch-scoped requests when the business is suspended", async () => {
+    vi.mocked(prisma.business.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
+      userId: "user-1",
+      branchId: BRANCH_A,
+      user: { isActive: true, deletedAt: null },
+      branch: { id: BRANCH_A, businessId: "biz-A", business: { isActive: false } },
+    } as never);
+
+    const res = await request(app)
+      .get("/api/v1/sync")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.message).toBe("This business account is inactive, archived, or temporarily suspended. Contact the platform administrator.");
+  });
+
+  it("rejects replay when the business is suspended before loading the operation", async () => {
+    vi.mocked(prisma.business.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.userBranch.findUnique).mockResolvedValue({
+      userId: "user-1",
+      branchId: BRANCH_A,
+      user: { isActive: true, deletedAt: null },
+      branch: { id: BRANCH_A, businessId: "biz-A", business: { isActive: false } },
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/sync/${OPERATION_A}/replay`)
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.message).toBe("This business account is inactive, archived, or temporarily suspended. Contact the platform administrator.");
+    expect(offlineSyncFindFirst).not.toHaveBeenCalled();
   });
 });
 
@@ -338,6 +405,33 @@ describe("Sync routes - enqueue", () => {
         businessId: "biz-A",
         branchId: BRANCH_A,
         actorUserId: "user-1",
+      }),
+    );
+  });
+
+  it("accepts offline order color selections through the admission contract", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+    offlineSyncFindFirst.mockResolvedValue(null);
+    offlineSyncCreate.mockResolvedValue(operationFixture as never);
+
+    const payload = {
+      customerId: CUSTOMER_A,
+      items: [{ serviceId: SERVICE_A, quantity: 2, colors: ["Blue", "White"] }],
+    };
+    const res = await request(app)
+      .post("/api/v1/sync")
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .send({
+        clientOperationId: "client-order-colors",
+        operationType: "ORDER_CREATE",
+        payload,
+      });
+
+    expect(res.status).toBe(201);
+    expect(offlineSyncCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ payload }),
       }),
     );
   });
@@ -552,6 +646,29 @@ describe("Sync routes - list", () => {
       }),
     );
   });
+
+  it("does not include customer operations in a list when the requester only has orders.view", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+    vi.mocked(hasPermission).mockImplementation(async (_user, _business, _role, permission) => permission === "orders.view");
+    offlineSyncFindMany.mockResolvedValue([] as never);
+    offlineSyncCount.mockResolvedValue(0);
+    const res = await request(app).get("/api/v1/sync")
+      .set("Authorization", `Bearer ${OWNER_A}`).set("X-Branch-Id", BRANCH_A);
+    expect(res.status).toBe(200);
+    expect(res.body.pagination.total).toBe(0);
+    expect(offlineSyncFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        actorUserId: "user-1",
+        operationType: { in: ["ORDER_CREATE", "ORDER_UPDATE"] },
+      }),
+    }));
+    expect(offlineSyncCount).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        actorUserId: "user-1",
+        operationType: { in: ["ORDER_CREATE", "ORDER_UPDATE"] },
+      }),
+    }));
+  });
 });
 
 describe("Sync routes - get one", () => {
@@ -588,6 +705,28 @@ describe("Sync routes - get one", () => {
         branchId: BRANCH_A,
         actorUserId: "user-1",
       },
+    });
+  });
+
+  it("does not return a customer payload when customers.view is revoked", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+    vi.mocked(hasPermission).mockImplementation(async (_user, _business, _role, permission) => permission === "orders.view");
+    offlineSyncFindFirst.mockResolvedValue({ ...operationFixture, payload: customerCreatePayload } as never);
+    const res = await request(app).get(`/api/v1/sync/${OPERATION_A}`)
+      .set("Authorization", `Bearer ${OWNER_A}`).set("X-Branch-Id", BRANCH_A);
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(res.body)).not.toContain("private");
+  });
+
+  it("does not allow a different same-business actor to read an operation", async () => {
+    mockContext("user-owner-a2", BRANCH_A, "biz-A");
+    offlineSyncFindFirst.mockResolvedValue(operationFixture as never);
+    const res = await request(app).get(`/api/v1/sync/${OPERATION_A}`)
+      .set("Authorization", `Bearer ${OWNER_A_OTHER_USER}`).set("X-Branch-Id", BRANCH_A);
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(res.body)).not.toContain("John Doe");
+    expect(offlineSyncFindFirst).toHaveBeenCalledWith({
+      where: { id: OPERATION_A, businessId: "biz-A", branchId: BRANCH_A, actorUserId: "user-owner-a2" },
     });
   });
 });
@@ -680,10 +819,40 @@ describe("Sync routes - replay", () => {
     expect(customerCreate).not.toHaveBeenCalled();
   });
 
+  it("denies an applied operation after its current category permission is revoked", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+    const applied = { ...operationFixture, status: "APPLIED", resultId: CUSTOMER_A };
+    offlineSyncFindFirst.mockResolvedValue(applied as never);
+    vi.mocked(hasPermission).mockResolvedValue(false);
+    const res = await request(app).post(`/api/v1/sync/${OPERATION_A}/replay`)
+      .set("Authorization", `Bearer ${OWNER_A}`).set("X-Branch-Id", BRANCH_A);
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).not.toContain("John Doe");
+    expect(offlineSyncUpdate).not.toHaveBeenCalled();
+    expect(offlineSyncUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("allows the original actor again after the applied operation permission is restored", async () => {
+    mockContext("user-1", BRANCH_A, "biz-A");
+    const applied = { ...operationFixture, status: "APPLIED", resultId: CUSTOMER_A };
+    offlineSyncFindFirst.mockResolvedValue(applied as never);
+    vi.mocked(hasPermission).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const denied = await request(app).post(`/api/v1/sync/${OPERATION_A}/replay`)
+      .set("Authorization", `Bearer ${OWNER_A}`).set("X-Branch-Id", BRANCH_A);
+    const allowed = await request(app).post(`/api/v1/sync/${OPERATION_A}/replay`)
+      .set("Authorization", `Bearer ${OWNER_A}`).set("X-Branch-Id", BRANCH_A);
+    expect(denied.status).toBe(403);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.status).toBe("APPLIED");
+    expect(allowed.body.alreadyApplied).toBe(true);
+    expect(offlineSyncUpdate).not.toHaveBeenCalled();
+    expect(offlineSyncUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("rejects replay when the actor lacks the operation permission", async () => {
     mockContext("user-staff-a", BRANCH_A, "biz-A");
     vi.mocked(hasPermission).mockResolvedValue(false);
-    offlineSyncFindFirst.mockResolvedValue(operationFixture as never);
+    offlineSyncFindFirst.mockResolvedValue({ ...operationFixture, actorUserId: "user-staff-a" } as never);
 
     const res = await request(app)
       .post(`/api/v1/sync/${OPERATION_A}/replay`)
@@ -692,6 +861,21 @@ describe("Sync routes - replay", () => {
 
     expect(res.status).toBe(403);
     expect(offlineSyncUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects replay by another authenticated user in the same business and branch", async () => {
+    mockContext("user-owner-a2", BRANCH_A, "biz-A");
+    offlineSyncFindFirst.mockResolvedValue(operationFixture as never);
+
+    const res = await request(app)
+      .post(`/api/v1/sync/${OPERATION_A}/replay`)
+      .set("Authorization", `Bearer ${OWNER_A_OTHER_USER}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.message).toBe("Sync operation not found");
+    expect(offlineSyncUpdateMany).not.toHaveBeenCalled();
+    expect(customerCreate).not.toHaveBeenCalled();
   });
 
   it("does not replay an operation from another business or branch", async () => {
@@ -713,6 +897,7 @@ describe("Sync routes - replay", () => {
         actorUserId: "user-1",
       },
       select: {
+        actorUserId: true,
         operationType: true,
         payload: true,
         status: true,

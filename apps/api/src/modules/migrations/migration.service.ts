@@ -307,7 +307,7 @@ export async function importMigrationJob(input: {
 
   if (job.status !== "READY") {
     throw new AppError(
-      `Migration job is ${job.status.toLowerCase()} and cannot be imported`,
+      "Migration job is not ready to be imported",
       409,
     );
   }

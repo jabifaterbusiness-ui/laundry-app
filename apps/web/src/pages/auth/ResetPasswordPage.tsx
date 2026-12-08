@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { apiFetch, ApiError } from "../../lib/api-client.js";
+import { apiFetch } from "../../lib/api-client.js";
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -15,6 +15,18 @@ export function ResetPasswordPage() {
     token ? null : "This password reset link is missing its reset token.",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
+
+  function clearCredentials() {
+    setPassword("");
+    setConfirmPassword("");
+  }
+
+  useLayoutEffect(() => () => {
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+    if (confirmPasswordInputRef.current) confirmPasswordInputRef.current.value = "";
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,15 +35,19 @@ export function ResetPasswordPage() {
     setMessage(null);
 
     if (!token) {
+      clearCredentials();
       setError("This password reset link is invalid or incomplete.");
       return;
     }
 
     if (password !== confirmPassword) {
+      clearCredentials();
       setError("Passwords do not match.");
       return;
     }
 
+    const submittedPassword = password;
+    clearCredentials();
     setIsSubmitting(true);
 
     try {
@@ -39,7 +55,7 @@ export function ResetPasswordPage() {
         method: "POST",
         body: JSON.stringify({
           token,
-          password,
+          password: submittedPassword,
         }),
       });
 
@@ -48,12 +64,8 @@ export function ResetPasswordPage() {
       window.setTimeout(() => {
         navigate("/login", { replace: true });
       }, 1200);
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to reset your password. Please try again.",
-      );
+    } catch {
+      setError("Unable to reset your password. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -103,12 +115,14 @@ export function ResetPasswordPage() {
             <label htmlFor="reset-password">New password</label>
             <input
               id="reset-password"
+              ref={passwordInputRef}
               name="password"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Enter your new password"
               autoComplete="new-password"
+              onInvalid={clearCredentials}
               minLength={8}
               maxLength={128}
               required
@@ -120,12 +134,14 @@ export function ResetPasswordPage() {
             <label htmlFor="reset-password-confirm">Confirm password</label>
             <input
               id="reset-password-confirm"
+              ref={confirmPasswordInputRef}
               name="confirmPassword"
               type="password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder="Re-enter your new password"
               autoComplete="new-password"
+              onInvalid={clearCredentials}
               minLength={8}
               maxLength={128}
               required
@@ -146,7 +162,7 @@ export function ResetPasswordPage() {
           <span>Changed your mind?</span>
         </div>
 
-        <Link to="/login" className="auth-signup">
+        <Link to="/login" className="auth-signup" onClick={clearCredentials}>
           Back to sign in
         </Link>
 

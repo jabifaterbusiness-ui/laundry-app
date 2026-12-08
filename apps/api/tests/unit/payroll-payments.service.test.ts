@@ -341,7 +341,7 @@ describe("payroll-payments.service", () => {
         }),
       ).rejects.toMatchObject({
         message:
-          "Payroll payment amount cannot exceed the outstanding balance of 30000",
+          "Payroll payment amount cannot exceed the outstanding balance",
         statusCode: 422,
       });
 

@@ -14,7 +14,7 @@ export function getSubscriptionPaymentProvider(providerKey: string) {
 
   if (!provider) {
     throw new AppError(
-      `Subscription payment provider "${providerKey}" is not configured`,
+      "Subscription payment provider is not configured",
       400,
     );
   }

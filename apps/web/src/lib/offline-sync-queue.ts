@@ -7,6 +7,23 @@ import {
 export const OFFLINE_SYNC_DB_NAME = "laundry-app-offline-sync";
 export const OFFLINE_SYNC_DB_VERSION = 1;
 export const OFFLINE_SYNC_STORE = "operations";
+export const OFFLINE_SYNC_MAX_AUTOMATIC_AGE_MS = 48 * 60 * 60 * 1000;
+export const OFFLINE_SYNC_REVIEW_REQUIRED_ERROR = "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.";
+export const OFFLINE_SYNC_RUNTIME_ID = crypto.randomUUID();
+const RECOVERY_MARKER_PREFIX = "laundry-app:offline-sync-recovery";
+const RETRY_BASE_DELAY_MS = 5_000;
+const RETRY_MAX_DELAY_MS = 15 * 60_000;
+
+export function offlineSyncRetryDelayMs(attemptCount: number, seed = "") {
+  const exponent = Math.min(Math.max(attemptCount - 1, 0), 20);
+  const capped = Math.min(RETRY_BASE_DELAY_MS * 2 ** exponent, RETRY_MAX_DELAY_MS);
+  let hash = 2166136261;
+  for (const character of `${seed}:${attemptCount}`) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  }
+  const random = (hash >>> 0) / 0xffffffff;
+  return Math.min(RETRY_MAX_DELAY_MS, Math.round(capped * (0.8 + Math.min(Math.max(random, 0), 1) * 0.4)));
+}
 
 export type OfflineSyncOperationType =
   | "ORDER_CREATE"
@@ -24,6 +41,7 @@ export type OfflineSyncOperationStatus =
 
 export interface OfflineSyncQueueEntry {
   id?: number;
+  serverOperationId?: string | null;
   businessId: string;
   branchId: string;
   actorUserId: string;
@@ -38,6 +56,9 @@ export interface OfflineSyncQueueEntry {
   lastError: string | null;
   createdAt: number;
   updatedAt: number;
+  runtimeId?: string;
+  createdAtMonotonic?: number;
+  lastAttemptMonotonic?: number | null;
 }
 
 interface OfflineSyncDB extends DBSchema {
@@ -57,6 +78,84 @@ interface OfflineSyncDB extends DBSchema {
 }
 
 let dbPromise: Promise<IDBPDatabase<OfflineSyncDB>> | null = null;
+
+export class OfflineSyncStorageError extends Error {
+  constructor(
+    message: string,
+    readonly kind: "missing" | "corrupt" | "unavailable",
+  ) {
+    super(message);
+    this.name = "OfflineSyncStorageError";
+  }
+}
+
+function recoveryMarkerKey(entry: Pick<OfflineSyncQueueEntry, "businessId" | "branchId" | "actorUserId">) {
+  return `${RECOVERY_MARKER_PREFIX}:${entry.businessId}:${entry.branchId}:${entry.actorUserId}`;
+}
+
+function updateRecoveryMarker(
+  entry: Pick<OfflineSyncQueueEntry, "businessId" | "branchId" | "actorUserId" | "clientOperationId">,
+  unresolved: boolean,
+) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const key = recoveryMarkerKey(entry);
+    const raw = localStorage.getItem(key);
+    const ids = raw ? JSON.parse(raw) as unknown : [];
+    if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) {
+      // Preserve a malformed marker so the reader can fail visibly.
+      return;
+    }
+    const next = unresolved
+      ? [...new Set([...ids, entry.clientOperationId])]
+      : ids.filter((id) => id !== entry.clientOperationId);
+    if (next.length === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    // The queue remains authoritative; this small marker only detects loss
+    // when the browser still preserves localStorage after IndexedDB eviction.
+  }
+}
+
+function hasRecoveryMarker(scope: Pick<OfflineSyncQueueEntry, "businessId" | "branchId" | "actorUserId">) {
+  if (typeof localStorage === "undefined") return false;
+  try {
+    return localStorage.getItem(recoveryMarkerKey(scope)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function validateStoredEntry(value: unknown): value is OfflineSyncQueueEntry {
+  if (typeof value !== "object" || value === null) return false;
+  const entry = value as Partial<OfflineSyncQueueEntry>;
+  return typeof entry.businessId === "string" &&
+    typeof entry.branchId === "string" &&
+    typeof entry.actorUserId === "string" &&
+    typeof entry.clientOperationId === "string" &&
+    ["ORDER_CREATE", "ORDER_UPDATE", "CUSTOMER_CREATE", "CUSTOMER_UPDATE"].includes(entry.operationType ?? "") &&
+    ["PENDING", "PROCESSING", "APPLIED", "CONFLICT", "REJECTED", "FAILED"].includes(entry.status ?? "") &&
+    typeof entry.payloadVersion === "number" &&
+    typeof entry.createdAt === "number" &&
+    typeof entry.updatedAt === "number" &&
+    typeof entry.attemptCount === "number";
+}
+
+function readStoredEntries(entries: unknown[]): OfflineSyncQueueEntry[] {
+  if (entries.some((entry) => !validateStoredEntry(entry))) {
+    throw new OfflineSyncStorageError(
+      "Offline work storage contains unreadable records. No entries have been removed; keep this browser profile intact and reconnect before retrying.",
+      "corrupt",
+    );
+  }
+  return entries as OfflineSyncQueueEntry[];
+}
+
+function notifyQueueChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("offline-sync:changed"));
+  }
+}
 
 function getDb() {
   if (!dbPromise) {
@@ -101,6 +200,7 @@ export interface EnqueueOfflineSyncInput {
   clientOperationId: string;
   operationType: OfflineSyncOperationType;
   payloadVersion?: number;
+  serverOperationId?: string | null;
   payload: unknown;
   correlationId?: string | null;
 }
@@ -134,65 +234,179 @@ export async function enqueueOfflineSyncOperation(
 ): Promise<OfflineSyncQueueEntry> {
   assertQueueInput(input);
 
-  const db = await getDb();
-  const now = Date.now();
+  try {
+    const db = await getDb();
+    const now = Date.now();
 
-  const existing = await db
-    .transaction(OFFLINE_SYNC_STORE, "readonly")
-    .objectStore(OFFLINE_SYNC_STORE)
-    .index("by-client-operation")
-    .get([input.businessId, input.clientOperationId]);
+    const existing = await db
+      .transaction(OFFLINE_SYNC_STORE, "readonly")
+      .objectStore(OFFLINE_SYNC_STORE)
+      .index("by-client-operation")
+      .get([input.businessId, input.clientOperationId]);
 
-  if (existing) {
-    return existing;
+    if (existing) return existing;
+
+    const entry: OfflineSyncQueueEntry = {
+      businessId: input.businessId,
+      branchId: input.branchId,
+      actorUserId: input.actorUserId,
+      clientOperationId: input.clientOperationId,
+      operationType: input.operationType,
+      payloadVersion: input.payloadVersion ?? 1,
+      serverOperationId: input.serverOperationId ?? null,
+      payload: input.payload,
+      correlationId: input.correlationId ?? null,
+      status: "PENDING",
+      attemptCount: 0,
+      lastAttemptAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      runtimeId: OFFLINE_SYNC_RUNTIME_ID,
+      createdAtMonotonic: performance.now(),
+      lastAttemptMonotonic: null,
+    };
+
+    const tx = db.transaction(OFFLINE_SYNC_STORE, "readwrite");
+    const id = await tx.objectStore(OFFLINE_SYNC_STORE).add(entry);
+    await tx.done;
+    updateRecoveryMarker(entry, true);
+    notifyQueueChanged();
+
+    return { ...entry, id };
+  } catch {
+    throw new OfflineSyncStorageError(
+      "The order was not saved because this browser could not store offline work. Reconnect before retrying; no local copy was saved.",
+      "unavailable",
+    );
   }
-
-  const entry: OfflineSyncQueueEntry = {
-    businessId: input.businessId,
-    branchId: input.branchId,
-    actorUserId: input.actorUserId,
-    clientOperationId: input.clientOperationId,
-    operationType: input.operationType,
-    payloadVersion: input.payloadVersion ?? 1,
-    payload: input.payload,
-    correlationId: input.correlationId ?? null,
-    status: "PENDING",
-    attemptCount: 0,
-    lastAttemptAt: null,
-    lastError: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  const id = await db
-    .transaction(OFFLINE_SYNC_STORE, "readwrite")
-    .objectStore(OFFLINE_SYNC_STORE)
-    .add(entry);
-
-  return {
-    ...entry,
-    id,
-  };
 }
 
 export async function listOfflineSyncOperations(
   businessId: string,
   branchId: string,
   status: OfflineSyncOperationStatus = "PENDING",
+  actorUserId?: string,
 ): Promise<OfflineSyncQueueEntry[]> {
   const db = await getDb();
 
-  const entries = await db
+  const entries = readStoredEntries(await db
     .transaction(OFFLINE_SYNC_STORE, "readonly")
     .objectStore(OFFLINE_SYNC_STORE)
-    .getAll();
+    .getAll());
+
+  if (
+    !entries.some((entry) => entry.businessId === businessId && entry.branchId === branchId &&
+      (actorUserId === undefined || entry.actorUserId === actorUserId)) &&
+    actorUserId !== undefined &&
+    hasRecoveryMarker({ businessId, branchId, actorUserId })
+  ) {
+    throw new OfflineSyncStorageError(
+      "Previously unresolved offline work is missing from this browser's storage. It cannot be restored from this device; keep the browser profile unchanged and contact support.",
+      "missing",
+    );
+  }
 
   return entries.filter(
     (entry) =>
       entry.businessId === businessId &&
       entry.branchId === branchId &&
+      (actorUserId === undefined || entry.actorUserId === actorUserId) &&
       entry.status === status,
   );
+}
+
+export async function listOfflineSyncOperationsForActor(
+  businessId: string,
+  branchId: string,
+  actorUserId: string,
+): Promise<OfflineSyncQueueEntry[]> {
+  const db = await getDb();
+  const entries = readStoredEntries(await db
+    .transaction(OFFLINE_SYNC_STORE, "readonly")
+    .objectStore(OFFLINE_SYNC_STORE)
+    .getAll());
+  const scopedEntries = entries.filter(
+    (entry) => entry.businessId === businessId && entry.branchId === branchId && entry.actorUserId === actorUserId,
+  );
+
+  if (
+    scopedEntries.length === 0 &&
+    hasRecoveryMarker({ businessId, branchId, actorUserId })
+  ) {
+    throw new OfflineSyncStorageError(
+      "Previously unresolved offline work is missing from this browser's storage. It cannot be restored from this device; keep the browser profile unchanged and contact support.",
+      "missing",
+    );
+  }
+
+  // Upgrade existing queue rows into the recovery marker so work created
+  // before this safeguard can still be detected if IndexedDB is later lost.
+  for (const entry of scopedEntries) updateRecoveryMarker(entry, entry.status !== "APPLIED");
+
+  return scopedEntries.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function retryOfflineSyncOperation(
+  id: number,
+  context: { businessId: string; branchId: string; actorUserId: string },
+): Promise<boolean> {
+  const db = await getDb();
+  const tx = db.transaction(OFFLINE_SYNC_STORE, "readwrite");
+  const store = tx.objectStore(OFFLINE_SYNC_STORE);
+  const entry = await store.get(id);
+
+  if (
+    !entry ||
+    entry.businessId !== context.businessId ||
+    entry.branchId !== context.branchId ||
+    entry.actorUserId !== context.actorUserId ||
+    (entry.status !== "FAILED" && entry.status !== "REJECTED" && entry.status !== "CONFLICT") ||
+    (entry.status === "CONFLICT" && (
+      entry.lastError === OFFLINE_SYNC_REVIEW_REQUIRED_ERROR ||
+      entry.lastError?.includes("older than 48 hours")
+    ))
+  ) {
+    await tx.done;
+    return false;
+  }
+
+  await store.put({
+    ...entry,
+    status: "PENDING",
+    attemptCount: 0,
+    lastAttemptAt: null,
+    lastAttemptMonotonic: null,
+    runtimeId: OFFLINE_SYNC_RUNTIME_ID,
+    createdAtMonotonic: performance.now(),
+    updatedAt: Date.now(),
+  });
+  await tx.done;
+  notifyQueueChanged();
+  return true;
+}
+
+export async function getOfflineSyncRetryDelayMs(
+  businessId: string,
+  branchId: string,
+  actorUserId: string,
+): Promise<number | null> {
+  const entries = await listOfflineSyncOperations(
+    businessId,
+    branchId,
+    "PENDING",
+    actorUserId,
+  );
+  const now = performance.now();
+  const delays = entries
+    .filter((entry) => entry.lastAttemptAt !== null && entry.attemptCount > 0)
+    .map((entry) => {
+      const retryDelay = offlineSyncRetryDelayMs(entry.attemptCount, entry.clientOperationId);
+      if (entry.runtimeId !== OFFLINE_SYNC_RUNTIME_ID || entry.lastAttemptMonotonic == null) return 0;
+      return Math.max(0, entry.lastAttemptMonotonic + retryDelay - now);
+    });
+
+  return delays.length > 0 ? Math.min(...delays) : null;
 }
 
 export async function getOfflineSyncOperation(
@@ -214,10 +428,14 @@ export async function updateOfflineSyncOperation(
     Pick<
       OfflineSyncQueueEntry,
       | "status"
+      | "serverOperationId"
       | "attemptCount"
       | "lastAttemptAt"
       | "lastError"
       | "updatedAt"
+      | "lastAttemptMonotonic"
+      | "runtimeId"
+      | "createdAtMonotonic"
     >
   >,
 ): Promise<void> {
@@ -238,6 +456,8 @@ export async function updateOfflineSyncOperation(
   });
 
   await tx.done;
+  updateRecoveryMarker(existing, update.status !== "APPLIED");
+  notifyQueueChanged();
 }
 
 export async function removeOfflineSyncOperation(
@@ -245,10 +465,12 @@ export async function removeOfflineSyncOperation(
 ): Promise<void> {
   const db = await getDb();
 
-  await db
-    .transaction(OFFLINE_SYNC_STORE, "readwrite")
-    .objectStore(OFFLINE_SYNC_STORE)
-    .delete(id);
+  const tx = db.transaction(OFFLINE_SYNC_STORE, "readwrite");
+  const store = tx.objectStore(OFFLINE_SYNC_STORE);
+  const existing = await store.get(id);
+  await store.delete(id);
+  await tx.done;
+  if (existing) updateRecoveryMarker(existing, false);
 }
 
 export async function clearOfflineSyncQueue(
@@ -262,6 +484,7 @@ export async function clearOfflineSyncQueue(
   if (businessId === undefined && branchId === undefined) {
     await store.clear();
     await tx.done;
+    clearRecoveryMarkers(`${RECOVERY_MARKER_PREFIX}:`);
     return;
   }
 
@@ -272,7 +495,6 @@ export async function clearOfflineSyncQueue(
   }
 
   const entries = await store.getAll();
-
   for (const entry of entries) {
     if (
       entry.businessId === businessId &&
@@ -284,4 +506,16 @@ export async function clearOfflineSyncQueue(
   }
 
   await tx.done;
+  clearRecoveryMarkers(`${RECOVERY_MARKER_PREFIX}:${businessId}:${branchId}:`);
+}
+
+function clearRecoveryMarkers(prefix: string) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .filter((key): key is string => key?.startsWith(prefix) ?? false);
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // Recovery markers are advisory; clearing test data must not mask DB results.
+  }
 }

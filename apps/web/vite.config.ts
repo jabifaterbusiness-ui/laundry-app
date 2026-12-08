@@ -7,13 +7,14 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "prompt",
-      // Runtime caching / offline strategy intentionally left minimal here.
-      // The full offline/sync architecture is a planned module and should
-      // be designed deliberately, not bolted on via default PWA caching.
-      // NOTE: no icon assets exist yet (see manifest.icons below) -
-      // intentionally left empty rather than referencing files that don't
-      // exist or fabricating placeholder branding. Real icons are needed
-      // before this manifest is production-usable (see report, section M).
+      strategies: "generateSW",
+      workbox: {
+        globPatterns: ["**/*.{html,js,css,wasm,woff2,svg,png,jpg,jpeg,webp}"],
+        navigateFallback: "/index.html",
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: false,
+      },
       manifest: {
         name: "Laundry Management",
         short_name: "Laundry",
@@ -34,7 +35,9 @@ export default defineConfig({
           },
         ],
       },
-      devOptions: { enabled: false },
+      // Enable the same shell service worker during local acceptance so
+      // cold-start behavior can be verified on localhost.
+      devOptions: { enabled: true },
     }),
   ],
   server: {

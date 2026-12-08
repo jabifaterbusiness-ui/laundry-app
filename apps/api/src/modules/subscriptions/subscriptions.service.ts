@@ -1,28 +1,9 @@
-import type { SubscriptionPlan, SubscriptionStatus } from "@prisma/client";
+import type { SubscriptionStatus } from "@prisma/client";
+import { addPlanDuration } from "./subscription-duration.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import type { CreateSubscriptionInput } from "./subscriptions.validation.js";
 
-function addPlanDuration(date: Date, plan: SubscriptionPlan) {
-  const result = new Date(date);
-
-  switch (plan) {
-    case "WEEKLY":
-      result.setDate(result.getDate() + 7);
-      break;
-    case "MONTHLY":
-      result.setMonth(result.getMonth() + 1);
-      break;
-    case "QUARTERLY":
-      result.setMonth(result.getMonth() + 3);
-      break;
-    case "YEARLY":
-      result.setFullYear(result.getFullYear() + 1);
-      break;
-  }
-
-  return result;
-}
 
 export function getSubscriptionStatus(
   endsAt: Date,

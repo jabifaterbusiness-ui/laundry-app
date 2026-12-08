@@ -416,7 +416,7 @@ describe("receipt-delivery.service", () => {
         channel: "WHATSAPP",
       }),
     ).rejects.toMatchObject({
-      message: "WhatsApp delivery failed: provider unavailable",
+      message: "WhatsApp receipt delivery failed",
       statusCode: 503,
     });
   });

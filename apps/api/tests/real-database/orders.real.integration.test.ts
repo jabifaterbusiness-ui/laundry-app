@@ -174,6 +174,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // Remove queued operations before their actor users and branch are deleted.
+  await prisma.offlineSyncOperation.deleteMany({ where: { businessId } });
   await prisma.invoice.deleteMany({ where: { businessId } });
   await prisma.order.deleteMany({ where: { businessId } });
   await prisma.orderNumberSequence.deleteMany({ where: { businessId } });

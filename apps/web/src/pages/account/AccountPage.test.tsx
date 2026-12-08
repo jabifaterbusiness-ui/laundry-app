@@ -35,6 +35,27 @@ const mockedApiFetch = vi.mocked(apiFetch);
 describe("AccountPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUser.id = "user-1";
+  });
+
+  it("clears password inputs when the authenticated account changes and on unmount", () => {
+    const view = render(<AccountPage />);
+    const currentPassword = screen.getByPlaceholderText("Current password") as HTMLInputElement;
+    const newPassword = screen.getByPlaceholderText("New password") as HTMLInputElement;
+    const confirmPassword = screen.getByPlaceholderText("Confirm new password") as HTMLInputElement;
+    fireEvent.change(currentPassword, { target: { value: "OldPassword123!" } });
+    fireEvent.change(newPassword, { target: { value: "NewPassword123!" } });
+    fireEvent.change(confirmPassword, { target: { value: "NewPassword123!" } });
+
+    mockUser.id = "user-2";
+    view.rerender(<AccountPage />);
+    expect(currentPassword).toHaveValue("");
+    expect(newPassword).toHaveValue("");
+    expect(confirmPassword).toHaveValue("");
+
+    fireEvent.change(currentPassword, { target: { value: "OldPassword123!" } });
+    view.unmount();
+    expect(currentPassword.value).toBe("");
   });
 
   it("updates the user's full name", async () => {
@@ -87,6 +108,9 @@ describe("AccountPage", () => {
     expect(
       await screen.findByRole("status"),
     ).toHaveTextContent("New passwords do not match.");
+    expect(screen.getByPlaceholderText("Current password")).toHaveValue("");
+    expect(screen.getByPlaceholderText("New password")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Confirm new password")).toHaveValue("");
     expect(mockedApiFetch).not.toHaveBeenCalled();
   });
 
@@ -126,6 +150,34 @@ describe("AccountPage", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Password changed successfully.",
     );
+    expect(screen.getByPlaceholderText("Current password")).toHaveValue("");
+    expect(screen.getByPlaceholderText("New password")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Confirm new password")).toHaveValue("");
+  });
+
+  it("clears password fields after a failed password change", async () => {
+    mockedApiFetch.mockRejectedValueOnce(new Error("Current password is incorrect"));
+
+    render(<AccountPage />);
+
+    fireEvent.change(screen.getByPlaceholderText("Current password"), {
+      target: { value: "WrongPassword123!" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("New password"), {
+      target: { value: "NewPassword123!" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Confirm new password"), {
+      target: { value: "NewPassword123!" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Unable to change password. Please try again.",
+    );
+    expect(screen.getByPlaceholderText("Current password")).toHaveValue("");
+    expect(screen.getByPlaceholderText("New password")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Confirm new password")).toHaveValue("");
   });
 
   it("does not expose permission editing to the user", () => {

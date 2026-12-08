@@ -180,6 +180,8 @@ describe("BusinessRegistrationPage", () => {
       }),
     );
     expect(navigateMock).toHaveBeenCalledWith("/", { replace: true });
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Confirm password")).toHaveValue("");
   });
 
   it("prevents submission when passwords do not match", async () => {
@@ -220,6 +222,8 @@ describe("BusinessRegistrationPage", () => {
     expect(
       await screen.findByRole("alert"),
     ).toHaveTextContent("Passwords do not match.");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Confirm password")).toHaveValue("");
 
     expect(
       apiFetchMock.mock.calls.some(
@@ -230,5 +234,68 @@ describe("BusinessRegistrationPage", () => {
     ).toBe(false);
 
     expect(setSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("clears both password fields after a failed registration request", async () => {
+    apiFetchMock.mockResolvedValueOnce({ registrationEnabled: true });
+    apiFetchMock.mockRejectedValueOnce(new Error("Registration failed"));
+
+    render(
+      <MemoryRouter>
+        <BusinessRegistrationPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("heading", {
+      name: "Create your Laundry Angel business",
+    });
+
+    fireEvent.change(screen.getByLabelText("Business name"), {
+      target: { value: "Test Laundry" },
+    });
+    fireEvent.change(screen.getByLabelText("Full name"), {
+      target: { value: "Test Owner" },
+    });
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "owner@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm password"), {
+      target: { value: "Password123!" },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Create my Laundry Angel business",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to create your Laundry Angel business.",
+    );
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Confirm password")).toHaveValue("");
+  });
+
+  it("clears both password fields as the registration request starts", async () => {
+    let resolveRegistration!: (value: never) => void;
+    apiFetchMock.mockResolvedValueOnce({ registrationEnabled: true });
+    apiFetchMock.mockReturnValueOnce(new Promise((resolve) => { resolveRegistration = resolve; }));
+    render(<MemoryRouter><BusinessRegistrationPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Create your Laundry Angel business" });
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Test Laundry" } });
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test Owner" } });
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "owner@example.com" } });
+    const password = screen.getByLabelText("Password");
+    const confirmation = screen.getByLabelText("Confirm password");
+    fireEvent.change(password, { target: { value: "Password123!" } });
+    fireEvent.change(confirmation, { target: { value: "Password123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create my Laundry Angel business" }));
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2));
+    expect(password).toHaveValue("");
+    expect(confirmation).toHaveValue("");
+    resolveRegistration({} as never);
   });
 });

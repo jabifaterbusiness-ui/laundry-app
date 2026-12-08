@@ -213,14 +213,14 @@ async function createOrderWithTx(
 
       if (!service.isActive) {
         throw new AppError(
-          `Service "${service.name}" is inactive and cannot be added to an order`,
+          "A selected service is inactive and cannot be added to an order",
           422,
         );
       }
 
       if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
         throw new AppError(
-          `Quantity for "${service.name}" must be a positive whole number`,
+          "Service quantity must be a positive whole number",
           422,
         );
       }
@@ -347,8 +347,11 @@ export async function createUniqueOrderNumber(
 ): Promise<string> {
   // Serialize allocation per business across every API process. The
   // transaction-scoped advisory lock also covers first-time sequence creation.
-  await tx.$queryRaw`
-    SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0))
+  await tx.$queryRaw<Array<{ locked: number }>>`
+    SELECT 1::integer AS locked
+    FROM (
+      SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0))
+    ) AS advisory_lock
   `;
 
   // Existing orders are authoritative if a sequence row is missing or stale.

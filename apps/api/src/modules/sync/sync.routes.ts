@@ -8,6 +8,7 @@ import { requireBranchContext } from "../../middleware/branch-context.js";
 import { requireAnyPermission } from "../../middleware/permissions.js";
 import { requireRole } from "../../middleware/rbac.js";
 import { requireOfflineSyncEnabled } from "../platform/platform-controls.middleware.js";
+import { requireActiveTenantUser } from "../../middleware/require-active-tenant-user.js";
 import { enqueue, getOne, list, replay } from "./sync.controller.js";
 
 const SYNC_ROLES = [
@@ -22,6 +23,7 @@ syncRouter.use(
   requireAuth,
   asyncHandler(requireOfflineSyncEnabled),
   requireBusinessContext,
+  asyncHandler(requireActiveTenantUser),
   asyncHandler(requireBranchContext),
 );
 
