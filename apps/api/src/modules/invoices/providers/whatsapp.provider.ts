@@ -7,6 +7,7 @@ import { decryptWhatsAppAccessToken } from "../../whatsapp/whatsapp-token-crypto
 export interface SendWhatsAppReceiptInput {
   businessId?: string;
   customerId?: string;
+  recipientConsentVerified?: boolean;
   to: string;
   image: Buffer;
   caption?: string;
@@ -93,9 +94,10 @@ async function persistBusinessOutbound(input: { businessId?: string; to: string;
 }
 export async function sendWhatsAppReceipt(input: SendWhatsAppReceiptInput): Promise<{ id: string }> {
   if (input.businessId) {
-    if (!input.customerId) {
-      throw new Error("A customer ID is required to verify WhatsApp receipt consent.");
+    if (!input.customerId && input.recipientConsentVerified !== true) {
+      throw new Error("A recorded customer or statement-recipient WhatsApp consent is required.");
     }
+    if (input.customerId) {
     const customer = await prisma.customer.findFirst({
       where: { id: input.customerId, businessId: input.businessId },
       select: { phone: true, whatsappOptIn: true, whatsappOptInAt: true, whatsappOptInSource: true },
@@ -108,6 +110,7 @@ export async function sendWhatsAppReceipt(input: SendWhatsAppReceiptInput): Prom
     }
     if (normalizeWhatsAppRecipient(customer.phone) !== normalizeWhatsAppRecipient(input.to)) {
       throw new Error("The WhatsApp receipt destination does not match the selected customer.");
+    }
     }
   }
   await assertWhatsAppServiceWindow(input.businessId, input.to);
