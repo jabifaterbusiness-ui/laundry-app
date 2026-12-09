@@ -114,7 +114,7 @@ describe("SuspiciousActivityPage", () => {
     mockedListSuspiciousActivity.mockResolvedValue([]);
     const { unmount } = renderPage();
 
-    await screen.findByRole("heading", { name: "Backups & Recovery" });
+    await screen.findByRole("heading", { name: "Backup & recovery" });
     fireEvent.click(screen.getByRole("button", { name: "Customize activity order" }));
     fireEvent.click(screen.getByRole("button", { name: "Move Inventory down" }));
     fireEvent.click(screen.getByRole("button", { name: "Save order" }));
@@ -127,8 +127,8 @@ describe("SuspiciousActivityPage", () => {
     unmount();
     const reloaded = renderPage();
     const headings = await reloaded.findAllByRole("heading", { level: 3 });
-    expect(headings[0]).toHaveTextContent("Backups & Recovery");
-    expect(headings[1]).toHaveTextContent("Security & Authentication");
+    expect(headings[0]).toHaveTextContent("Backup & recovery");
+    expect(headings[1]).toHaveTextContent("Security & authentication");
     expect(headings[2]).toHaveTextContent("Inventory");
   });
 
