@@ -340,6 +340,8 @@ async function processBusinessPeriod(
     select: {
       id: true,
       whatsappNumber: true,
+      whatsappOptInAt: true,
+      whatsappOptInSource: true,
       user: {
         select: { id: true, email: true, fullName: true, role: true, isActive: true },
       },
@@ -372,10 +374,12 @@ async function processBusinessPeriod(
     if (
       platformConfig.whatsappMessagingEnabled &&
       period.whatsappEnabled &&
-      recipient.whatsappNumber
+      recipient.whatsappNumber &&
+      recipient.whatsappOptInAt &&
+      recipient.whatsappOptInSource
     ) {
       try {
-        await deliverOne(business.id, statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, input);
+        await deliverOne(business.id, statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, input, true);
       } catch (error) {
         logger.error({
           errorType: safeErrorType(error),
