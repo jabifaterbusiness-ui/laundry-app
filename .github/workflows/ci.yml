@@ -231,13 +231,39 @@ jobs:
           ARCHIVE="/tmp/laundryangel-staging-$GITHUB_SHA.tar.gz"
           ssh -i "$HOME/.ssh/laundryangel_staging" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes "$STAGING_USER@$STAGING_HOST" "deploy $GITHUB_SHA" < "$ARCHIVE"
 
+      - name: Verify deployed staging API and web health
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/laundryangel_staging" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes "$STAGING_USER@$STAGING_HOST" "EXPECTED_SHORT_SHA=${GITHUB_SHA:0:7} bash -s" <<'REMOTE'
+          set -euo pipefail
+          expected_api="laundryangel-api:staging-$EXPECTED_SHORT_SHA"
+          expected_web="laundryangel-web:staging-$EXPECTED_SHORT_SHA"
+          actual_api="$(docker inspect --format '{{.Config.Image}}' laundryangel-staging-api-1)"
+          actual_web="$(docker inspect --format '{{.Config.Image}}' laundryangel-staging-web-1)"
+          test "$actual_api" = "$expected_api"
+          test "$actual_web" = "$expected_web"
+          test "$(docker inspect --format '{{.State.Health.Status}}' laundryangel-staging-api-1)" = healthy
+          web_ok=0
+          for attempt in $(seq 1 15); do
+            if curl -fsS --connect-timeout 2 --max-time 5 http://127.0.0.1:18080/ -o /dev/null; then
+              web_ok=1
+              break
+            fi
+            sleep 2
+          done
+          test "$web_ok" = 1
+          docker exec laundryangel-staging-api-1 node -e "fetch('http://127.0.0.1:4000/health').then(r=>{console.log('Staging API health:',r.status);process.exit(r.ok?0:1)}).catch(e=>{console.error(e.message);process.exit(1)})"
+          printf 'Verified staging images: %s | %s\\n' "$actual_api" "$actual_web"
+          REMOTE
+
       - name: Record staging candidate identity
         if: success()
+        shell: bash
         run: |
           {
-            echo "## Isolated staging deployment"
-            echo
-            echo "- Candidate commit: `$GITHUB_SHA`"
-            echo "- Source: `friend-work` plus this staging-only workflow commit"
-            echo "- Scope: isolated staging only; production was not targeted."
+            printf '## Isolated staging deployment\\n\\n'
+            printf '%s\\n' "- Candidate commit: $GITHUB_SHA"
+            printf '%s\\n' '- Source: friend-work plus this staging-only workflow commit'
+            printf '%s\\n' '- Scope: isolated staging only; production was not targeted.'
           } >> "$GITHUB_STEP_SUMMARY"
