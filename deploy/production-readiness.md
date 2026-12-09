@@ -5,7 +5,7 @@
 - The integration/release line is `friend-work`, not `main`.
 - Select and record the exact `friend-work` commit only after its GitHub Actions push CI has completed successfully.
 - PR64 (`1437c210`) is merged, but that merge alone is not the current release candidate and is not proof of production deployment.
-- PR65, PR66, PR67, PR68 and PR69 are integrated into `friend-work`. PR36 remains the numbered acceptance record for the NEW Phase 2 set of 19 corrections; it stays open until staging/browser acceptance is completed and approved.
+- PR65, PR66, PR67, PR68 and PR69 are integrated into `friend-work`. PR70 updates this release procedure; PR71 and PR72 add the production migration-storage-key guard and close the lowercase-placeholder gap. PR36 remains the numbered acceptance record for the NEW Phase 2 set of 19 corrections; it stays open until staging/browser acceptance is completed and approved.
 - This document is a deployment procedure, not proof that a particular source commit is running in production. Verify the running image/source on the OVH host before and after every release.
 
 ## Production assets and configuration
@@ -19,6 +19,16 @@
 - Enable background schedulers with `ENABLE_BACKGROUND_SCHEDULERS=true`.
 
 The API server starts the daily, monthly and annual financial-statement scheduler, cloud-backup scheduler, subscription-expiry schedulers, and inventory-reservation expiry scheduler when background scheduling is enabled. Confirm the expected startup log messages in the running API container; source code and environment configuration alone do not prove that a live scheduler is running.
+
+## Migration-upload encryption key
+
+- `MIGRATION_STORAGE_KEY` encrypts uploaded migration source files stored as `*.source.enc` under `MIGRATION_STORAGE_DIR`. The production compose service persists this directory in the `laundryangel_migration_data` volume.
+- The API uses AES-256-GCM for these files. A change to `MIGRATION_STORAGE_KEY` makes existing encrypted migration uploads unreadable unless they are re-encrypted with verified integrity.
+- Production environment validation rejects the built-in development fallback and replacement placeholders, including uppercase, lowercase, underscore and hyphen variants.
+- Before deployment, check the environment-file key status and the running API container's key status without printing either value. Count existing `*.source.enc` files.
+- If the current key is a real configured value, preserve it exactly during the release. Do not rotate it as routine deployment housekeeping.
+- If the key is missing, a development fallback or a placeholder while encrypted files exist, stop before deployment. Create and verify a protected copy of the migration volume, then perform a controlled re-encryption and verify every file before changing the runtime key.
+- Keep `BACKUP_ENCRYPTION_KEY` separate; do not reuse the migration-storage key for automatic cloud-backup encryption.
 
 ## OVH reverse-proxy and deployment safety
 
