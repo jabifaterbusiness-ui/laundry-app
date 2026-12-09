@@ -285,7 +285,7 @@ describe("globalSearch", () => {
         ["orders.view", "invoices.view", "payments.view"].includes(permissionCode),
     );
 
-    orderFindMany.mockImplementation((async (args) =>
+    orderFindMany.mockImplementation((async (args: Parameters<typeof prisma.order.findMany>[0]) =>
       JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "order-phone",
@@ -296,7 +296,7 @@ describe("globalSearch", () => {
           }] as never
         : []
     ) as never);
-    invoiceFindMany.mockImplementation((async (args) =>
+    invoiceFindMany.mockImplementation((async (args: Parameters<typeof prisma.invoice.findMany>[0]) =>
       JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "invoice-phone",
@@ -310,7 +310,7 @@ describe("globalSearch", () => {
           }] as never
         : []
     ) as never);
-    paymentFindMany.mockImplementation((async (args) =>
+    paymentFindMany.mockImplementation((async (args: Parameters<typeof prisma.payment.findMany>[0]) =>
       JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "payment-phone",
@@ -390,7 +390,7 @@ describe("globalSearch", () => {
         ["invoices.view", "payments.view"].includes(permissionCode),
     );
 
-    invoiceFindMany.mockImplementation((async (args) =>
+    invoiceFindMany.mockImplementation((async (args: Parameters<typeof prisma.invoice.findMany>[0]) =>
       JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
         ? [{
             id: "invoice-order-ref",
@@ -404,7 +404,7 @@ describe("globalSearch", () => {
           }] as never
         : []
     ) as never);
-    paymentFindMany.mockImplementation((async (args) =>
+    paymentFindMany.mockImplementation((async (args: Parameters<typeof prisma.payment.findMany>[0]) =>
       JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
         ? [{
             id: "payment-order-ref",
