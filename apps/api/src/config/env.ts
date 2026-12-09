@@ -56,11 +56,13 @@ export const envSchema = z.object({
   PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
   PAYSTACK_BASE_URL: z.string().url().default("https://api.paystack.co"),
 }).superRefine((value, ctx) => {
+  const normalizedMigrationStorageKey = value.MIGRATION_STORAGE_KEY.trim().toLowerCase();
   if (
     value.NODE_ENV === "production" &&
     (
-      value.MIGRATION_STORAGE_KEY === "dev-only-migration-storage-key-change-me" ||
-      value.MIGRATION_STORAGE_KEY.startsWith("REPLACE_WITH_")
+      normalizedMigrationStorageKey === "dev-only-migration-storage-key-change-me" ||
+      normalizedMigrationStorageKey.startsWith("replace_with_") ||
+      normalizedMigrationStorageKey.startsWith("replace-with-")
     )
   ) {
     ctx.addIssue({

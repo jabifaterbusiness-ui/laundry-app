@@ -38,6 +38,34 @@ describe("production environment security validation", () => {
     }
   });
 
+  it("rejects the lowercase placeholder shipped in the API env example", () => {
+    const result = envSchema.safeParse({
+      ...productionBase,
+      MIGRATION_STORAGE_KEY: "replace-with-a-random-secret-at-least-16-characters",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: ["MIGRATION_STORAGE_KEY"] }),
+      ]));
+    }
+  });
+
+  it("rejects mixed-case replacement placeholders with surrounding whitespace", () => {
+    const result = envSchema.safeParse({
+      ...productionBase,
+      MIGRATION_STORAGE_KEY: "  RePlAcE-With-Long-Random-Migration-Storage-Key  ",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: ["MIGRATION_STORAGE_KEY"] }),
+      ]));
+    }
+  });
+
   it("accepts a separately configured migration-storage secret in production", () => {
     const result = envSchema.safeParse({
       ...productionBase,
