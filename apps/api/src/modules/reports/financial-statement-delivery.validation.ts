@@ -53,22 +53,21 @@ export const financialStatementConfigSchema = z.object({
   }
 });
 
+const statementRecipientConsentSourceSchema = z.enum(["USER_VERBAL", "USER_WRITTEN", "USER_WEBSITE"]);
+
 export const createFinancialStatementRecipientSchema = z.object({
   userId: z.string().uuid(),
-  whatsappNumber: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, "WhatsApp number must use E.164 format")
-    .optional(),
+  whatsappNumber: z.string().trim().regex(/^\\+[1-9]\\d{7,14}$/, "WhatsApp number must use E.164 format").optional(),
+  whatsappOptInSource: statementRecipientConsentSourceSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (value.whatsappNumber && !value.whatsappOptInSource) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["whatsappOptInSource"], message: "Record the recipient's explicit WhatsApp consent before enabling statement delivery." });
+  }
 });
 
 export const updateFinancialStatementRecipientSchema = z.object({
-  whatsappNumber: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, "WhatsApp number must use E.164 format")
-    .nullable()
-    .optional(),
+  whatsappNumber: z.string().trim().regex(/^\\+[1-9]\\d{7,14}$/, "WhatsApp number must use E.164 format").nullable().optional(),
+  whatsappOptInSource: statementRecipientConsentSourceSchema.optional(),
   enabled: z.boolean().optional(),
 });
 
