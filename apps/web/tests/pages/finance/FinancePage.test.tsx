@@ -527,7 +527,7 @@ describe("FinancePage", () => {
     expect(await within(section).findByRole("checkbox", { name: "WhatsApp" })).toBeDisabled();
     expect(within(section).getByRole("checkbox", { name: "Daily WhatsApp" })).toBeDisabled();
     expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeDisabled();
-    expect(within(section).getByRole("note")).toHaveTextContent(/approved staff statement-template workflow/i);
+    expect(within(section).getByText(/WhatsApp financial-statement delivery is temporarily unavailable/i)).toHaveAttribute("role", "note");
 
     await user.click(
       within(section).getByRole("button", {
