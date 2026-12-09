@@ -480,7 +480,21 @@ export async function globalSearch(
       );
     }),
     ...rankedInvoices.map((row) => rankResult(query, { type: "INVOICE", id: row.id, title: `Invoice #${row.invoiceNumber}`, subtitle: `${row.customerName} · ${row.status}`, href: `/invoices?invoiceId=${encodeURIComponent(row.id)}` }, row.invoiceNumber)),
-    ...rankedPayments.map((row) => rankResult(query, { type: row.type === "REFUND" ? "REFUND" : "PAYMENT", id: row.id, title: row.reference ? `${row.type === "REFUND" ? "Refund" : "Payment"} · ${row.reference}` : `${row.type === "REFUND" ? "Refund" : "Payment"} · ${row.method} · ₦${row.amount.toLocaleString("en-NG")}`, subtitle: `${row.invoice.customerName} · Invoice #${row.invoice.invoiceNumber} · ${row.status}`, href: `/payments?paymentId=${encodeURIComponent(row.id)}` }, [row.reference || "", row.id, row.invoice.invoiceNumber, row.invoice.customerName])),
+    ...rankedPayments.map((row) => {
+      const customerName = row.invoice?.customerName ?? "";
+      const invoiceNumber = row.invoice?.invoiceNumber ?? "";
+      return rankResult(query, {
+        type: row.type === "REFUND" ? "REFUND" : "PAYMENT",
+        id: row.id,
+        title: row.reference
+          ? `${row.type === "REFUND" ? "Refund" : "Payment"} · ${row.reference}`
+          : `${row.type === "REFUND" ? "Refund" : "Payment"} · ${row.method} · ₦${row.amount.toLocaleString("en-NG")}`,
+        subtitle: row.invoice
+          ? `${customerName} · Invoice #${invoiceNumber} · ${row.status}`
+          : row.status,
+        href: `/payments?paymentId=${encodeURIComponent(row.id)}`,
+      }, [row.reference || "", row.id, invoiceNumber, customerName]);
+    }),
     ...branches.map((row) => rankResult(query, { type: "BRANCH", id: row.id, title: row.name, subtitle: row.isActive ? "Active branch" : "Inactive branch", href: "/branches" }, [row.id, row.name])),
     ...services.map((row) => rankResult(query, { type: "SERVICE", id: row.id, title: row.name, subtitle: row.isActive ? "Active service" : "Inactive service", href: "/services" }, [row.id, row.name])),
     ...items.map((row) => rankResult(query, { type: "INVENTORY", id: row.id, title: row.name, subtitle: row.unit, href: "/inventory" }, [row.id, row.name])),
