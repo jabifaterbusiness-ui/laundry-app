@@ -239,6 +239,7 @@ async function deliverOne(
     currencyCode: string;
     report: Awaited<ReturnType<typeof generateBusinessFinancialStatement>>["report"];
   },
+  recipientConsentVerified = false,
 ) {
   const delivery = await prisma.financialStatementDelivery.upsert({
     where: {
@@ -283,6 +284,7 @@ async function deliverOne(
         })
       : await sendWhatsAppReceipt({
           businessId,
+          recipientConsentVerified,
           to: destination,
           image: await renderFinancialStatementImage(input),
           caption: subject,
