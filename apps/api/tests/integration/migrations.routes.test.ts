@@ -434,6 +434,20 @@ describe("Migrations routes - permission enforcement", () => {
 
     expect(response.status).toBe(200);
     expect(importMigrationJob).toHaveBeenCalledOnce();
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "migration.imported",
+      entityType: "MigrationJob",
+      entityId: "job-1",
+      businessId: expect.any(String),
+      actorUserId: expect.any(String),
+      metadata: expect.objectContaining({
+        duplicatePolicy: "skip",
+        customersCreated: 1,
+        customersMerged: 0,
+        customersSkipped: 0,
+        invalidRows: 0,
+      }),
+    }));
   });
 
   it("denies backup export when migrations.view is explicitly denied", async () => {
