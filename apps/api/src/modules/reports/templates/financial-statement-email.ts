@@ -19,11 +19,13 @@ function escapeHtml(value: string) {
 
 export function renderFinancialStatementEmail(input: {
   businessName: string;
+  periodTitle?: string;
   periodLabel: string;
   currencyCode: string;
   report: Awaited<ReturnType<typeof getBusinessFinancialStatement>>;
 }) {
   const { report } = input;
+  const periodTitle = input.periodTitle ?? "Monthly";
 
     const categoryRows = Object.entries(report.expenses.byCategory)
       .map(
@@ -46,7 +48,7 @@ export function renderFinancialStatementEmail(input: {
     <div style="max-width:720px;margin:0 auto;background:#fff;border-radius:12px;padding:28px">
       <h1 style="margin:0 0 6px">${escapeHtml(input.businessName)}</h1>
       <p style="margin:0 0 24px;color:#667085">
-        Monthly Financial Statement — ${escapeHtml(input.periodLabel)}
+        ${escapeHtml(periodTitle)} Financial Statement — ${escapeHtml(input.periodLabel)}
       </p>
 
       <table style="width:100%;border-collapse:collapse">
