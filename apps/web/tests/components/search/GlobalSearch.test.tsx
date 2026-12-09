@@ -909,7 +909,7 @@ describe("GlobalSearch", () => {
       { target: { value: "MCB" } },
     );
 
-    expect(await screen.findByText("No matching customer, order, or invoice.")).toBeInTheDocument();
+    expect(await screen.findByText("No matching customer, order, invoice, payment, or refund.")).toBeInTheDocument();
     expect(
       screen.queryByRole("option", { name: /MCB Manual Cloud Backup/i }),
     ).not.toBeInTheDocument();
