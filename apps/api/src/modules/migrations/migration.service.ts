@@ -271,6 +271,9 @@ function analyzeTables(tables: DetectedTable[], customerMapping?: CustomerFieldM
     }
     let invalid = 0;
     if (summary.customerHeaders.length === 0) summary.customerHeaders = table.headers;
+    if (table.rows.length === 0) {
+      summary.warnings.push(`${table.fileName}: no customer records were found in this file.`);
+    }
     table.rows.forEach((row, index) => {
       const candidate = customerCandidate(row, table.fileName, index + 1, customerMapping);
       if (!candidate) invalid += 1;
