@@ -186,7 +186,7 @@ export async function globalSearch(
           },
           orderBy: { createdAt: "desc" },
           take,
-          select: { id: true, customerId: true, orderNumber: true, status: true, customer: { select: { name: true, email: true } } },
+          select: { id: true, customerId: true, orderNumber: true, status: true, customer: { select: { name: true, email: true, phone: true } } },
         })
       : Promise.resolve([]),
     permissions.invoices
@@ -215,11 +215,12 @@ export async function globalSearch(
               { customerName: { contains: query, mode: "insensitive" } },
               { order: { orderNumber: { contains: query, mode: "insensitive" } } },
               { order: { customer: { email: { contains: query, mode: "insensitive" } } } },
+              ...phoneClauses.map((clause) => ({ order: { customer: clause } })),
             ],
           },
           orderBy: { createdAt: "desc" },
           take,
-          select: { id: true, invoiceNumber: true, status: true, customerName: true, order: { select: { orderNumber: true } } },
+          select: { id: true, invoiceNumber: true, status: true, customerName: true, order: { select: { orderNumber: true, customer: { select: { name: true, email: true, phone: true } } } } },
         })
       : Promise.resolve([]),
     permissions.payments
@@ -268,19 +269,19 @@ export async function globalSearch(
                   },
                 },
               },
-              {
+              ...phoneClauses.map((clause) => ({
                 invoice: {
                   is: {
                     order: {
                       is: {
                         customer: {
-                          is: { phone: { contains: query } },
+                          is: clause,
                         },
                       },
                     },
                   },
                 },
-              },
+              })),
               {
                 invoice: {
                   is: {
@@ -305,7 +306,8 @@ export async function globalSearch(
             status: true,
             type: true,
             reference: true,
-            invoice: { select: { invoiceNumber: true, customerName: true } },
+            note: true,
+            invoice: { select: { invoiceNumber: true, customerName: true, order: { select: { orderNumber: true, customer: { select: { name: true, email: true, phone: true } } } } } },
           },
         })
       : Promise.resolve([]),
@@ -383,7 +385,7 @@ export async function globalSearch(
           },
           orderBy: { createdAt: "desc" },
           take,
-          select: { id: true, customerId: true, orderNumber: true, status: true, customer: { select: { name: true, email: true } } },
+          select: { id: true, customerId: true, orderNumber: true, status: true, customer: { select: { name: true, email: true, phone: true } } },
         })
       : Promise.resolve([]),
     permissions.invoices && referenceVariants(query).length > 0
@@ -410,7 +412,7 @@ export async function globalSearch(
           },
           orderBy: { createdAt: "desc" },
           take,
-          select: { id: true, invoiceNumber: true, status: true, customerName: true, order: { select: { orderNumber: true } } },
+          select: { id: true, invoiceNumber: true, status: true, customerName: true, order: { select: { orderNumber: true, customer: { select: { name: true, email: true, phone: true } } } } },
         })
       : Promise.resolve([]),
     permissions.payments && referenceVariants(query).length > 0
@@ -450,7 +452,8 @@ export async function globalSearch(
             status: true,
             type: true,
             reference: true,
-            invoice: { select: { invoiceNumber: true, customerName: true } },
+            note: true,
+            invoice: { select: { invoiceNumber: true, customerName: true, order: { select: { orderNumber: true, customer: { select: { name: true, email: true, phone: true } } } } } },
           },
         })
       : Promise.resolve([]),
@@ -476,13 +479,15 @@ export async function globalSearch(
       return rankResult(
         query,
         { type: "ORDER", id: row.id, title: `Order #${row.orderNumber}`, subtitle: `${row.customer.name} · ${row.status}`, href: `/orders?orderId=${encodeURIComponent(row.id)}` },
-        [row.orderNumber, row.customer.email ?? "", matchingCustomer?.email ?? "", matchingCustomer?.name ?? ""],
+        [row.orderNumber, row.customer.name ?? "", row.customer.email ?? "", row.customer.phone ?? "", matchingCustomer?.name ?? "", matchingCustomer?.email ?? "", matchingCustomer?.phone ?? ""],
       );
     }),
-    ...rankedInvoices.map((row) => rankResult(query, { type: "INVOICE", id: row.id, title: `Invoice #${row.invoiceNumber}`, subtitle: `${row.customerName} · ${row.status}`, href: `/invoices?invoiceId=${encodeURIComponent(row.id)}` }, row.invoiceNumber)),
+    ...rankedInvoices.map((row) => rankResult(query, { type: "INVOICE", id: row.id, title: `Invoice #${row.invoiceNumber}`, subtitle: `${row.customerName} · ${row.status}`, href: `/invoices?invoiceId=${encodeURIComponent(row.id)}` }, [row.invoiceNumber, row.customerName ?? "", row.order?.orderNumber ?? "", row.order?.customer?.name ?? "", row.order?.customer?.email ?? "", row.order?.customer?.phone ?? ""])),
     ...rankedPayments.map((row) => {
       const customerName = row.invoice?.customerName ?? "";
       const invoiceNumber = row.invoice?.invoiceNumber ?? "";
+      const orderNumber = row.invoice?.order?.orderNumber ?? "";
+      const customer = row.invoice?.order?.customer;
       return rankResult(query, {
         type: row.type === "REFUND" ? "REFUND" : "PAYMENT",
         id: row.id,
@@ -493,7 +498,7 @@ export async function globalSearch(
           ? `${customerName} · Invoice #${invoiceNumber} · ${row.status}`
           : row.status,
         href: `/payments?paymentId=${encodeURIComponent(row.id)}`,
-      }, [row.reference || "", row.id, invoiceNumber, customerName]);
+      }, [row.reference || "", row.id, row.note ?? "", invoiceNumber, customerName, orderNumber, customer?.name ?? "", customer?.email ?? "", customer?.phone ?? ""]);
     }),
     ...branches.map((row) => rankResult(query, { type: "BRANCH", id: row.id, title: row.name, subtitle: row.isActive ? "Active branch" : "Inactive branch", href: "/branches" }, [row.id, row.name])),
     ...services.map((row) => rankResult(query, { type: "SERVICE", id: row.id, title: row.name, subtitle: row.isActive ? "Active service" : "Inactive service", href: "/services" }, [row.id, row.name])),

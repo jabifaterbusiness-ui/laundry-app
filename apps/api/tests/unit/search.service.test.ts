@@ -279,6 +279,164 @@ describe("globalSearch", () => {
     );
   });
 
+  it("returns related orders, invoices and payments for normalized customer phone searches", async () => {
+    permissionCheck.mockImplementation(
+      async (_userId, _businessId, _role, permissionCode) =>
+        ["orders.view", "invoices.view", "payments.view"].includes(permissionCode),
+    );
+
+    orderFindMany.mockImplementation((async (args: Parameters<typeof prisma.order.findMany>[0]) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
+        ? [{
+            id: "order-phone",
+            customerId: "customer-phone",
+            orderNumber: "00042",
+            status: "RECEIVED",
+            customer: { name: "Ada Laundry", email: null, phone: "08012345678" },
+          }] as never
+        : []
+    ) as never);
+    invoiceFindMany.mockImplementation((async (args: Parameters<typeof prisma.invoice.findMany>[0]) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
+        ? [{
+            id: "invoice-phone",
+            invoiceNumber: "INV-00042",
+            status: "ISSUED",
+            customerName: "Ada Laundry",
+            order: {
+              orderNumber: "00042",
+              customer: { name: "Ada Laundry", email: null, phone: "08012345678" },
+            },
+          }] as never
+        : []
+    ) as never);
+    paymentFindMany.mockImplementation((async (args: Parameters<typeof prisma.payment.findMany>[0]) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
+        ? [{
+            id: "payment-phone",
+            amount: 12500,
+            method: "TRANSFER",
+            status: "POSTED",
+            type: "PAYMENT",
+            reference: "BANK-42",
+            note: null,
+            invoice: {
+              invoiceNumber: "INV-00042",
+              customerName: "Ada Laundry",
+              order: {
+                orderNumber: "00042",
+                customer: { name: "Ada Laundry", email: null, phone: "08012345678" },
+              },
+            },
+          }] as never
+        : []
+    ) as never);
+
+    const results = await globalSearch(
+      USER_A,
+      "STAFF",
+      BUSINESS_A,
+      BRANCH_A,
+      { q: "080 123 45678", limit: 10 },
+    );
+
+    expect(customerFindMany).not.toHaveBeenCalled();
+    expect(orderFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          expect.objectContaining({
+            customer: expect.objectContaining({ phone: { contains: "08012345678" } }),
+          }),
+        ]),
+      }),
+    }));
+    expect(invoiceFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          expect.objectContaining({
+            order: expect.objectContaining({
+              customer: expect.objectContaining({ phone: { contains: "08012345678" } }),
+            }),
+          }),
+        ]),
+      }),
+    }));
+    expect(paymentFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        OR: expect.arrayContaining([
+          expect.objectContaining({
+            invoice: expect.objectContaining({
+              is: expect.objectContaining({
+                order: expect.objectContaining({
+                  is: expect.objectContaining({
+                    customer: expect.objectContaining({
+                      is: { phone: { contains: "08012345678" } },
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        ]),
+      }),
+    }));
+    expect(results.map((result) => result.type)).toEqual(["ORDER", "INVOICE", "PAYMENT"]);
+    expect(JSON.stringify(results)).not.toContain("08012345678");
+  });
+
+  it("keeps invoice and payment candidates matched through order numbers", async () => {
+    permissionCheck.mockImplementation(
+      async (_userId, _businessId, _role, permissionCode) =>
+        ["invoices.view", "payments.view"].includes(permissionCode),
+    );
+
+    invoiceFindMany.mockImplementation((async (args: Parameters<typeof prisma.invoice.findMany>[0]) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
+        ? [{
+            id: "invoice-order-ref",
+            invoiceNumber: "INV-99999",
+            status: "ISSUED",
+            customerName: "Ada Laundry",
+            order: {
+              orderNumber: "00042",
+              customer: { name: "Ada Laundry", email: null, phone: null },
+            },
+          }] as never
+        : []
+    ) as never);
+    paymentFindMany.mockImplementation((async (args: Parameters<typeof prisma.payment.findMany>[0]) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
+        ? [{
+            id: "payment-order-ref",
+            amount: 12500,
+            method: "TRANSFER",
+            status: "POSTED",
+            type: "PAYMENT",
+            reference: "BANK-99",
+            note: "manual note for order 00042",
+            invoice: {
+              invoiceNumber: "INV-99999",
+              customerName: "Ada Laundry",
+              order: {
+                orderNumber: "00042",
+                customer: { name: "Ada Laundry", email: null, phone: null },
+              },
+            },
+          }] as never
+        : []
+    ) as never);
+
+    const results = await globalSearch(
+      USER_A,
+      "STAFF",
+      BUSINESS_A,
+      BRANCH_A,
+      { q: "00042", limit: 10 },
+    );
+
+    expect(results.map((result) => result.type)).toEqual(["INVOICE", "PAYMENT"]);
+  });
+
   it("only returns categories the user can view", async () => {
     permissionCheck.mockImplementation(
       async (_userId, _businessId, _role, permissionCode) =>
