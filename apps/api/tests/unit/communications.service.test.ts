@@ -46,7 +46,7 @@ vi.mock("../../src/modules/email/email.service.js", () => ({
 }));
 
 vi.mock("../../src/modules/invoices/providers/whatsapp.provider.js", () => ({
-  normalizeWhatsAppRecipient: (value: string) => { const digits = value.replace(/\\D/g, ""); return digits.length === 11 && digits.startsWith("0") ? "234" + digits.slice(1) : digits; },
+  normalizeWhatsAppRecipient: (value: string) => { const digits = value.replace(/\D/g, ""); return digits.length === 11 && digits.startsWith("0") ? "234" + digits.slice(1) : digits; },
   sendWhatsAppText: mocks.sendWhatsAppText,
 }));
 

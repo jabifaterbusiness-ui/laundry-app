@@ -381,6 +381,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: null,
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);
     sendWhatsAppReceiptMock.mockRejectedValue(

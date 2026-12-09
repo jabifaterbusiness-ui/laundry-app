@@ -178,10 +178,6 @@ describe("approved WhatsApp template pagination", () => {
 
   it("refuses automated template delivery when the saved customer has not opted in", async () => {
     mocks.customerFindFirst.mockResolvedValue({ id: "customer-1", phone: "2348012345678", whatsappOptIn: false });
-    const approved = page([
-      { id: "template-1", name: "order_update", language: "en", status: "APPROVED", category: "UTILITY", components: [{ type: "BODY", text: "Hello {{1}}" }] },
-    ]);
-    mocks.fetch.mockResolvedValueOnce(approved);
     await expect(sendAutomatedWhatsAppTemplate({
       businessId: "business-1", customerId: "customer-1", phone: "2348012345678",
       templateName: "order_update", language: "en", variableValues: ["Ada"],
