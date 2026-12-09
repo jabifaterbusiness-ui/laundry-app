@@ -255,9 +255,45 @@ export async function globalSearch(
               { invoice: { is: { invoiceNumber: { contains: query, mode: "insensitive" } } } },
               { invoice: { is: { customerName: { contains: query, mode: "insensitive" } } } },
               { invoice: { is: { order: { is: { orderNumber: { contains: query, mode: "insensitive" } } } } } },
-              { invoice: { is: { order: { is: { customer: { is: { name: { contains: query, mode: "insensitive" } } } } } } } },
-              { invoice: { is: { order: { is: { customer: { is: { phone: { contains: query } } } } } } } },
-              { invoice: { is: { order: { is: { customer: { is: { email: { contains: query, mode: "insensitive" } } } } } } },
+              {
+                invoice: {
+                  is: {
+                    order: {
+                      is: {
+                        customer: {
+                          is: { name: { contains: query, mode: "insensitive" } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                invoice: {
+                  is: {
+                    order: {
+                      is: {
+                        customer: {
+                          is: { phone: { contains: query } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                invoice: {
+                  is: {
+                    order: {
+                      is: {
+                        customer: {
+                          is: { email: { contains: query, mode: "insensitive" } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
             ],
           },
           orderBy: { createdAt: "desc" },
