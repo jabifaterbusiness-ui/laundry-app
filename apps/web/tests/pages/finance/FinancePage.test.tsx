@@ -639,16 +639,17 @@ describe("FinancePage", () => {
       within(section).getByLabelText("WhatsApp number"),
       "+2348012345678",
     );
-    await user.selectOptions(
-      within(section).getByLabelText("How did this recipient consent to WhatsApp statements?"),
-      "USER_WRITTEN",
+    const consentSource = within(section).getByLabelText(
+      "How did this recipient consent to WhatsApp statements?",
     );
+    await user.selectOptions(consentSource, "USER_WRITTEN");
+    await waitFor(() => expect(consentSource).toHaveValue("USER_WRITTEN"));
 
-    await user.click(
-      within(section).getByRole("button", {
-        name: "Add recipient",
-      }),
-    );
+    const addRecipientButton = within(section).getByRole("button", {
+      name: "Add recipient",
+    });
+    await waitFor(() => expect(addRecipientButton).toBeEnabled());
+    await user.click(addRecipientButton);
 
     await waitFor(() => {
       expect(
