@@ -93,6 +93,7 @@ describe("listSuspiciousActivity", () => {
       "subscription.payment.verified",
       "subscription.payment_intent.reconciled",
       "migration.analyzed",
+      "migration.imported",
     ]);
   });
 
