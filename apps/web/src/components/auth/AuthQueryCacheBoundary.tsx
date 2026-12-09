@@ -26,8 +26,12 @@ export function AuthQueryCacheBoundary({ children }: PropsWithChildren) {
     securityRole: user?.securityRole ?? null,
     permissions: [...(user?.permissions ?? [])].sort(),
     branches: [...(user?.branches ?? [])]
-      .map((branch) => branch.id)
-      .sort(),
+      .map((branch) => ({
+        id: branch.id,
+        name: branch.name,
+        isActive: branch.isActive ?? true,
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
     activeBranchId,
     offlineMode,
   });
