@@ -1,0 +1,6 @@
+# Apply after compose.production.yml when the host already runs Caddy on 80/443.
+# Caddy must already be attached to the Compose project's application network.
+# This prevents the web container from competing with Caddy for host port 80.
+services:
+  web:
+    ports: !reset []
