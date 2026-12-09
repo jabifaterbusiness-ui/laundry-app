@@ -285,8 +285,8 @@ describe("globalSearch", () => {
         ["orders.view", "invoices.view", "payments.view"].includes(permissionCode),
     );
 
-    orderFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR ?? []).includes("08012345678")
+    orderFindMany.mockImplementation((async (args) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "order-phone",
             customerId: "customer-phone",
@@ -295,9 +295,9 @@ describe("globalSearch", () => {
             customer: { name: "Ada Laundry", email: null, phone: "08012345678" },
           }] as never
         : [],
-    );
-    invoiceFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR ?? []).includes("08012345678")
+    ) as never);
+    invoiceFindMany.mockImplementation((async (args) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "invoice-phone",
             invoiceNumber: "INV-00042",
@@ -309,9 +309,9 @@ describe("globalSearch", () => {
             },
           }] as never
         : [],
-    );
-    paymentFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR ?? []).includes("08012345678")
+    ) as never);
+    paymentFindMany.mockImplementation((async (args) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "payment-phone",
             amount: 12500,
@@ -330,7 +330,7 @@ describe("globalSearch", () => {
             },
           }] as never
         : [],
-    );
+    ) as never);
 
     const results = await globalSearch(
       USER_A,
@@ -390,8 +390,8 @@ describe("globalSearch", () => {
         ["invoices.view", "payments.view"].includes(permissionCode),
     );
 
-    invoiceFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR ?? []).includes("orderNumber")
+    invoiceFindMany.mockImplementation((async (args) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
         ? [{
             id: "invoice-order-ref",
             invoiceNumber: "INV-99999",
@@ -403,9 +403,9 @@ describe("globalSearch", () => {
             },
           }] as never
         : [],
-    );
-    paymentFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR ?? []).includes("orderNumber")
+    ) as never);
+    paymentFindMany.mockImplementation((async (args) =>
+      JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
         ? [{
             id: "payment-order-ref",
             amount: 12500,
@@ -424,7 +424,7 @@ describe("globalSearch", () => {
             },
           }] as never
         : [],
-    );
+    ) as never);
 
     const results = await globalSearch(
       USER_A,
