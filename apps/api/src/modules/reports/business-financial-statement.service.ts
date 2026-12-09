@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
 
+/** A half-open reporting interval: from is inclusive and to is exclusive. */
 export interface BusinessFinancialStatementDateRange {
   from: Date;
   to: Date;
@@ -36,8 +37,8 @@ export async function getBusinessFinancialStatement(
   range: BusinessFinancialStatementDateRange,
   branchId?: string,
 ) {
-  if (range.from > range.to) {
-    throw new Error("The statement start date must be before the end date");
+  if (range.from >= range.to) {
+    throw new Error("The statement start date must be before the exclusive end boundary");
   }
 
   const [
@@ -53,7 +54,7 @@ export async function getBusinessFinancialStatement(
         status: "ISSUED",
         createdAt: {
           gte: range.from,
-          lte: range.to,
+          lt: range.to,
         },
       },
       select: {
@@ -76,7 +77,7 @@ export async function getBusinessFinancialStatement(
         status: "POSTED",
         createdAt: {
           gte: range.from,
-          lte: range.to,
+          lt: range.to,
         },
       },
       select: {
@@ -98,7 +99,7 @@ export async function getBusinessFinancialStatement(
         status: "APPROVED",
         recognizedAt: {
           gte: range.from,
-          lte: range.to,
+          lt: range.to,
         },
       },
       select: {
@@ -125,7 +126,7 @@ export async function getBusinessFinancialStatement(
             gte: range.from,
           },
           periodEnd: {
-            lte: range.to,
+            lt: range.to,
           },
         },
       },
