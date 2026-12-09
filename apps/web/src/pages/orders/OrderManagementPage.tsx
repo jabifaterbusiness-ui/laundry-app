@@ -40,9 +40,9 @@ export function OrderManagementPage() {
   });
 
   const customerQuery = useQuery({
-    queryKey: ["order-management-page-customer", businessId, activeBranchId, orderQuery.data?.customerId],
+    queryKey: ["order-management-page-customer", businessId, userId, activeBranchId, orderQuery.data?.customerId],
     queryFn: () => getCustomer(orderQuery.data!.customerId, { accessToken }),
-    enabled: Boolean(accessToken && businessId && activeBranchId && isAuthorizedForCurrentLocation && orderQuery.data?.customerId),
+    enabled: Boolean(accessToken && userId && businessId && activeBranchId && isAuthorizedForCurrentLocation && orderQuery.data?.customerId),
   });
 
   useEffect(() => {
