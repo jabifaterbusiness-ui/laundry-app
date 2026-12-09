@@ -63,6 +63,9 @@ export const createFinancialStatementRecipientSchema = z.object({
   if (value.whatsappNumber && !value.whatsappOptInSource) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["whatsappOptInSource"], message: "Record the recipient's explicit WhatsApp consent before enabling statement delivery." });
   }
+  if (!value.whatsappNumber && value.whatsappOptInSource) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["whatsappOptInSource"], message: "A WhatsApp number is required to record recipient consent." });
+  }
 });
 
 export const updateFinancialStatementRecipientSchema = z.object({
