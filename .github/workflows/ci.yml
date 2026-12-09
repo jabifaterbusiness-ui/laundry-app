@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -58,6 +58,33 @@ jobs:
             -v "$GITHUB_WORKSPACE/deploy/nginx/production.conf:/etc/nginx/conf.d/production.conf:ro" \
             -v "$GITHUB_WORKSPACE/deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" \
             nginx:1.27-alpine nginx -t
+      - name: Validate production Compose Caddy override
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > deploy/.env.production.local <<'EOF'
+          POSTGRES_USER=ci
+          POSTGRES_PASSWORD=ci
+          POSTGRES_DB=ci
+          VITE_OFFLINE_GRANT_PUBLIC_KEY=ci-public-key
+          EOF
+          trap 'rm -f deploy/.env.production.local /tmp/laundryangel-production-compose.json' EXIT
+          docker compose --env-file deploy/.env.production.local --project-name laundryangel-ci \
+            -f deploy/compose.production.yml \
+            -f deploy/compose.caddy.override.example.yml \
+            config --format json > /tmp/laundryangel-production-compose.json
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const compose = JSON.parse(fs.readFileSync("/tmp/laundryangel-production-compose.json", "utf8"));
+          const webPorts = compose.services?.web?.ports ?? [];
+          if (webPorts.length > 0) {
+            throw new Error("Caddy override must remove all host-published web ports.");
+          }
+          if (compose.services?.api?.environment?.ENABLE_BACKGROUND_SCHEDULERS !== "true") {
+            throw new Error("Production Compose must keep background schedulers enabled.");
+          }
+          console.log("Production Compose Caddy override validated.");
+          NODE
       - name: Build shared package
         run: npm run build:shared
       - name: Generate Prisma Client
@@ -102,14 +129,14 @@ jobs:
           # The test independently checks this exact disposable-cluster identity.
           docker run --rm --user root \
             --mount "type=bind,src=$CLUSTER_ROOT,dst=$CLUSTER_ROOT" \
-            --entrypoint bash postgres:16 -euc '
+            --entrypoint bash postgres:18 -euc '
               chown -R postgres:postgres "'"$CLUSTER_ROOT"'"
               runuser -u postgres -- initdb -D "'"$DATA_DIR"'" --auth-local=trust --auth-host=trust
             '
 
           docker run --detach --name "$CONTAINER" --network host --user postgres \
             --mount "type=bind,src=$CLUSTER_ROOT,dst=$CLUSTER_ROOT" \
-            --entrypoint postgres postgres:16 \
+            --entrypoint postgres postgres:18 \
             -D "$DATA_DIR" -c listen_addresses=127.0.0.1 -c "port=$PORT"
 
           ready=false
