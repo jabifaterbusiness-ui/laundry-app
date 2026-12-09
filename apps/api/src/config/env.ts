@@ -58,7 +58,10 @@ export const envSchema = z.object({
 }).superRefine((value, ctx) => {
   if (
     value.NODE_ENV === "production" &&
-    value.MIGRATION_STORAGE_KEY === "dev-only-migration-storage-key-change-me"
+    (
+      value.MIGRATION_STORAGE_KEY === "dev-only-migration-storage-key-change-me" ||
+      value.MIGRATION_STORAGE_KEY.startsWith("REPLACE_WITH_")
+    )
   ) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
