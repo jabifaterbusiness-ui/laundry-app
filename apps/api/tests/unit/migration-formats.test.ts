@@ -50,4 +50,24 @@ describe("migration format readers", () => {
     expect(parseJson("customers.json", Buffer.from(JSON.stringify([{ name: "Jane" }]))).rows).toEqual([{ name: "Jane" }]);
     expect(parseJson("customers.json", Buffer.from(JSON.stringify({ data: [{ name: "Peter" }] }))).rows).toEqual([{ name: "Peter" }]);
   });
+
+  it("rejects JSON configuration objects that do not contain customer records", () => {
+    const oauthConfiguration = {
+      web: {
+        client_id: "redacted",
+        client_secret: "redacted",
+        redirect_uris: ["https://example.test/callback"],
+      },
+    };
+
+    expect(() =>
+      parseJson("credentials.json", Buffer.from(JSON.stringify(oauthConfiguration))),
+    ).toThrow(/does not contain customer records/i);
+  });
+
+  it("rejects JSON envelopes without a data array", () => {
+    expect(() =>
+      parseJson("customers.json", Buffer.from(JSON.stringify({ customers: [{ name: "Jane" }] }))),
+    ).toThrow(/does not contain customer records/i);
+  });
 });

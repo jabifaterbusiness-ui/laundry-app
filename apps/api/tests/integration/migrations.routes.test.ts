@@ -434,6 +434,33 @@ describe("Migrations routes - permission enforcement", () => {
 
     expect(response.status).toBe(200);
     expect(importMigrationJob).toHaveBeenCalledOnce();
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "migration.imported",
+      entityType: "MigrationJob",
+      entityId: "job-1",
+      businessId: "business-1",
+      actorUserId: "user-1",
+      metadata: expect.objectContaining({
+        duplicatePolicy: "skip",
+        customersCreated: 1,
+      }),
+    }));
+  });
+
+  it("denies branch managers from importing business-wide legacy customer data", async () => {
+    authAs("BRANCH_MANAGER");
+    hasPermission.mockResolvedValue(true);
+
+    const response = await request(createApp())
+      .post("/api/v1/migrations/jobs/job-1/import")
+      .set("Authorization", "Bearer test-token")
+      .send({ duplicatePolicy: "skip", confirm: true });
+
+    expect(response.status).toBe(403);
+    expect(importMigrationJob).not.toHaveBeenCalled();
+    expect(recordAuditEvent).not.toHaveBeenCalledWith(expect.objectContaining({
+      action: "migration.imported",
+    }));
   });
 
   it("denies backup export when migrations.view is explicitly denied", async () => {
