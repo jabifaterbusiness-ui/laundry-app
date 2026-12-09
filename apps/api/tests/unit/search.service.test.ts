@@ -294,7 +294,7 @@ describe("globalSearch", () => {
             status: "RECEIVED",
             customer: { name: "Ada Laundry", email: null, phone: "08012345678" },
           }] as never
-        : [],
+        : []
     ) as never);
     invoiceFindMany.mockImplementation((async (args) =>
       JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
@@ -308,7 +308,7 @@ describe("globalSearch", () => {
               customer: { name: "Ada Laundry", email: null, phone: "08012345678" },
             },
           }] as never
-        : [],
+        : []
     ) as never);
     paymentFindMany.mockImplementation((async (args) =>
       JSON.stringify(args?.where?.OR ?? []).includes("08012345678")
@@ -329,7 +329,7 @@ describe("globalSearch", () => {
               },
             },
           }] as never
-        : [],
+        : []
     ) as never);
 
     const results = await globalSearch(
@@ -402,7 +402,7 @@ describe("globalSearch", () => {
               customer: { name: "Ada Laundry", email: null, phone: null },
             },
           }] as never
-        : [],
+        : []
     ) as never);
     paymentFindMany.mockImplementation((async (args) =>
       JSON.stringify(args?.where?.OR ?? []).includes("orderNumber")
@@ -423,7 +423,7 @@ describe("globalSearch", () => {
               },
             },
           }] as never
-        : [],
+        : []
     ) as never);
 
     const results = await globalSearch(
