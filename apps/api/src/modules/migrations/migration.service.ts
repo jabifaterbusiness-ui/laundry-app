@@ -312,16 +312,31 @@ export async function importMigrationJob(input: {
     );
   }
 
-  await prisma.migrationJob.update({
-    where: { id: job.id },
+  // Parse and validate the source before claiming the job or opening a
+  // transaction. Credential/configuration JSON and empty exports must never
+  // be reported as successful zero-customer imports.
+  const candidates = await loadCandidates(job, input.mapping);
+  if (candidates.length === 0) {
+    throw new AppError(
+      "No valid customer records were found. Select a customer-data export and verify its field mapping before importing.",
+      422,
+    );
+  }
+
+  // Claim READY atomically: two concurrent requests may both read READY,
+  // but only one may transition the job to IMPORTING.
+  const claim = await prisma.migrationJob.updateMany({
+    where: { id: job.id, businessId: input.businessId, status: "READY" },
     data: { status: "IMPORTING" },
   });
+  if (claim.count !== 1) {
+    throw new AppError(
+      "This migration job is already being imported or is no longer ready.",
+      409,
+    );
+  }
 
   try {
-    // Parse the source before opening the transaction so file I/O and
-    // CPU-heavy parsing do not hold a database transaction open.
-    const candidates = await loadCandidates(job, input.mapping);
-
     const result = await prisma.$transaction(
       async (tx) => {
         let created = 0;
