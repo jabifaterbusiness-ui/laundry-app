@@ -50,6 +50,7 @@ const SUSPICIOUS_ACTIVITY_ACTIONS = [
 
   // System
   "migration.analyzed",
+  "migration.imported",
 ] as const;
 
 export type SuspiciousActivityRecord = {
