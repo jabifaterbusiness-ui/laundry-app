@@ -36,8 +36,24 @@ export function parseCsv(name: string, buffer: Buffer, maxRows = 250_000): Tabul
 
 export function parseJson(name: string, buffer: Buffer): TabularTable {
   const value: unknown = JSON.parse(buffer.toString("utf8"));
-  const rows = Array.isArray(value) ? value : typeof value === "object" && value !== null && Array.isArray((value as { data?: unknown }).data) ? (value as { data: unknown[] }).data : [];
+  let rows: unknown[];
+  if (Array.isArray(value)) {
+    rows = value;
+  } else if (
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray((value as { data?: unknown }).data)
+  ) {
+    rows = (value as { data: unknown[] }).data;
+  } else {
+    throw new Error(
+      `JSON file does not contain customer records: ${name}. Expected an array of records or an object with a data array.`,
+    );
+  }
   const objects = rows.filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null && !Array.isArray(row));
+  if (rows.length > 0 && objects.length === 0) {
+    throw new Error(`JSON file contains no usable record objects: ${name}.`);
+  }
   const headerSet = new Set<string>();
   for (const row of objects) Object.keys(row).forEach((key) => headerSet.add(key));
   const headers = [...headerSet];
