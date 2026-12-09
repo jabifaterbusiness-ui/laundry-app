@@ -286,7 +286,7 @@ describe("globalSearch", () => {
     );
 
     orderFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR).includes("08012345678")
+      JSON.stringify(args.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "order-phone",
             customerId: "customer-phone",
@@ -297,7 +297,7 @@ describe("globalSearch", () => {
         : [],
     );
     invoiceFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR).includes("08012345678")
+      JSON.stringify(args.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "invoice-phone",
             invoiceNumber: "INV-00042",
@@ -311,7 +311,7 @@ describe("globalSearch", () => {
         : [],
     );
     paymentFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR).includes("08012345678")
+      JSON.stringify(args.where?.OR ?? []).includes("08012345678")
         ? [{
             id: "payment-phone",
             amount: 12500,
@@ -391,7 +391,7 @@ describe("globalSearch", () => {
     );
 
     invoiceFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR).includes("orderNumber")
+      JSON.stringify(args.where?.OR ?? []).includes("orderNumber")
         ? [{
             id: "invoice-order-ref",
             invoiceNumber: "INV-99999",
@@ -405,7 +405,7 @@ describe("globalSearch", () => {
         : [],
     );
     paymentFindMany.mockImplementation(async (args) =>
-      JSON.stringify(args.where?.OR).includes("orderNumber")
+      JSON.stringify(args.where?.OR ?? []).includes("orderNumber")
         ? [{
             id: "payment-order-ref",
             amount: 12500,
