@@ -51,17 +51,17 @@ export function CommunicationsPage() {
   const customersQuery = useQuery({
     queryKey: ["customers", "communications", businessId, activeBranchId, customerPage],
     queryFn: () => listCustomers({ page: customerPage, pageSize: 100, status: "active" }, { accessToken }),
-    enabled: Boolean(accessToken && businessId && activeBranchId)
+    enabled: Boolean(accessToken && businessId && activeBranchId),
   });
   const connectionQuery = useQuery({
     queryKey: ["whatsapp", "connection", businessId],
     queryFn: () => getWhatsAppConnection({ accessToken }),
-    enabled: Boolean(accessToken && businessId)
+    enabled: Boolean(accessToken && businessId),
   });
   const approvedTemplatesQuery = useQuery({
     queryKey: ["whatsapp", "templates", businessId],
     queryFn: () => getApprovedWhatsAppTemplates(accessToken),
-    enabled: Boolean(accessToken && businessId && connectionQuery.data?.connection?.status === "CONNECTED")
+    enabled: Boolean(accessToken && businessId && connectionQuery.data?.connection?.status === "CONNECTED"),
   });
   const groupsQuery = useQuery({
     queryKey: ["communications", "customer-groups", businessId, activeBranchId],
@@ -71,12 +71,12 @@ export function CommunicationsPage() {
   const rulesQuery = useQuery({
     queryKey: ["communications", "status-rules", businessId],
     queryFn: () => listStatusRules({ accessToken }),
-    enabled: Boolean(accessToken && businessId)
+    enabled: Boolean(accessToken && businessId),
   });
   const deliveriesQuery = useQuery({
     queryKey: ["communications", "deliveries", businessId, activeBranchId],
     queryFn: () => listCommunicationDeliveries({ accessToken, branchId: activeBranchId }),
-    enabled: Boolean(accessToken && businessId && activeBranchId)
+    enabled: Boolean(accessToken && businessId && activeBranchId),
   });
   useEffect(() => {
     setTitle(""); setAnnouncementMessage(""); setAnnouncementTemplateName(""); setAnnouncementTemplateLanguage("");
@@ -113,7 +113,7 @@ export function CommunicationsPage() {
   const reminderConfigQuery = useQuery({
     queryKey: ["communications", "reminder-config", businessId, activeBranchId],
     queryFn: () => getReminderConfig({ accessToken, branchId: activeBranchId }),
-    enabled: Boolean(accessToken && businessId && activeBranchId)
+    enabled: Boolean(accessToken && businessId && activeBranchId),
   });
 
   useEffect(() => {
@@ -132,7 +132,7 @@ export function CommunicationsPage() {
   const unpickedQuery = useQuery({
     queryKey: ["communications", "unpicked-orders", businessId, activeBranchId],
     queryFn: () => listUnpickedOrders({ accessToken, branchId: activeBranchId }),
-    enabled: Boolean(accessToken && businessId && activeBranchId)
+    enabled: Boolean(accessToken && businessId && activeBranchId),
   });
 
   const announcementMutation = useMutation({

@@ -72,11 +72,11 @@ export function WhatsAppInboxPanel() {
   const conversationsQuery = useQuery({
     queryKey: ["whatsapp", "conversations", businessId],
     queryFn: () => getWhatsAppConversations(accessToken),
-    enabled: Boolean(accessToken && businessId && isConnected)
+    enabled: Boolean(accessToken && businessId && isConnected),
     refetchInterval: 15000,
   });
   const conversations = conversationsQuery.data?.data ?? [];
-  const templatesQuery = useQuery({ queryKey: ["whatsapp", "approved-templates", businessId], queryFn: () => getApprovedWhatsAppTemplates(accessToken), enabled: Boolean(accessToken && businessId && isConnected) staleTime: 60000 });
+  const templatesQuery = useQuery({ queryKey: ["whatsapp", "approved-templates", businessId], queryFn: () => getApprovedWhatsAppTemplates(accessToken), enabled: Boolean(accessToken && businessId && isConnected), staleTime: 60000 });
   const templates = (templatesQuery.data?.data ?? []).filter((template) => template.headerFormat !== "IMAGE");
   const selectedTemplate = templates.find((item) => item.name === templateName && item.language === templateLanguage) ?? templates[0] ?? null;
   useEffect(() => { if (selectedTemplate) setTemplateVariables(Array(selectedTemplate.bodyVariableCount).fill("")); }, [businessId, selectedTemplate?.id, selectedTemplate?.bodyVariableCount]);
