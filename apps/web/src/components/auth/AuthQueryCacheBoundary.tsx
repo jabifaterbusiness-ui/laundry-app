@@ -1,6 +1,6 @@
 import {
   useLayoutEffect,
-  useRef,
+  useState,
   type PropsWithChildren,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,16 +32,20 @@ export function AuthQueryCacheBoundary({ children }: PropsWithChildren) {
     offlineMode,
   });
 
-  const previousContextKey = useRef(contextKey);
+  const [readyContextKey, setReadyContextKey] = useState(contextKey);
 
   useLayoutEffect(() => {
-    if (previousContextKey.current === contextKey) {
+    if (readyContextKey === contextKey) {
       return;
     }
 
-    previousContextKey.current = contextKey;
     queryClient.clear();
-  }, [contextKey, queryClient]);
+    setReadyContextKey(contextKey);
+  }, [contextKey, queryClient, readyContextKey]);
+
+  if (readyContextKey !== contextKey) {
+    return null;
+  }
 
   return <>{children}</>;
 }
