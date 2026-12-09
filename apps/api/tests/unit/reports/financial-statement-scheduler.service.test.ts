@@ -590,6 +590,7 @@ describe("financial statement scheduler", () => {
     }]);
     prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
       id: "recipient-1", whatsappNumber: "+2348012345678",
+      whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"), whatsappOptInSource: "USER_WRITTEN",
       user: { id: "owner-1", email: null, fullName: "Owner", role: "BUSINESS_OWNER", isActive: true },
     }]);
     const secret = "api_key=whatsapp-key password=whatsapp-password Authorization: Bearer whatsapp-token private-request=payload";
@@ -751,6 +752,8 @@ describe("financial statement scheduler", () => {
     prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
       id: "recipient-1",
       whatsappNumber: "+2348012345678",
+      whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"),
+      whatsappOptInSource: "USER_VERBAL",
       user: {
         id: "owner-1", email: null, fullName: "Owner",
         role: "BUSINESS_OWNER", isActive: true,
