@@ -992,8 +992,10 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                     WhatsApp number{" "}
                     <input
                       value={recipientWhatsapp}
-                      onChange={(event) =>
-                        setRecipientWhatsapp(event.target.value)
+                      onChange={(event) => {
+                        const nextNumber = event.target.value;
+                        if (nextNumber !== recipientWhatsapp) setRecipientWhatsappConsentSource("");
+                        setRecipientWhatsapp(nextNumber);
                       }
                       placeholder="+2348012345678"
                       inputMode="tel"
