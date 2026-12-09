@@ -228,3 +228,76 @@ jobs:
         run: echo "CI passed. Add the four LAUNDRYANGEL_STAGING_* GitHub environment secrets to enable automatic staging deployment."
 
 # Staging deployment is enabled after the environment secrets and restricted VPS key are configured.
+
+
+  deploy-staging:
+    name: Deploy reconciled friend-work candidate to isolated staging
+    needs: verify
+    if: >-
+      ${{ github.event_name == 'pull_request' &&
+          github.event.pull_request.head.ref == 'release/staging-friend-work-20261209' &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: laundryangel-staging
+    env:
+      STAGING_HOST: ${{ secrets.LAUNDRYANGEL_STAGING_HOST }}
+      STAGING_USER: ${{ secrets.LAUNDRYANGEL_STAGING_USER }}
+      STAGING_SSH_PRIVATE_KEY: ${{ secrets.LAUNDRYANGEL_STAGING_SSH_KEY }}
+      STAGING_KNOWN_HOSTS: ${{ secrets.LAUNDRYANGEL_STAGING_KNOWN_HOSTS }}
+    steps:
+      - name: Check staging connection configuration
+        id: connection
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in STAGING_HOST STAGING_USER STAGING_SSH_PRIVATE_KEY STAGING_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required staging connection setting is missing: $name"
+              exit 1
+            fi
+          done
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the exact CI-tested source
+        uses: actions/checkout@v4
+
+      - name: Configure verified SSH connection
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\\n' "$STAGING_SSH_PRIVATE_KEY" > "$HOME/.ssh/laundryangel_staging"
+          chmod 600 "$HOME/.ssh/laundryangel_staging"
+          printf '%s\\n' "$STAGING_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Package the exact candidate commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=tar.gz --output="/tmp/laundryangel-staging-$GITHUB_SHA.tar.gz" HEAD
+          sha256sum "/tmp/laundryangel-staging-$GITHUB_SHA.tar.gz"
+
+      - name: Deploy candidate to isolated staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="/tmp/laundryangel-staging-$GITHUB_SHA.tar.gz"
+          ssh -i "$HOME/.ssh/laundryangel_staging" \\
+            -o IdentitiesOnly=yes \\
+            -o StrictHostKeyChecking=yes \\
+            -o BatchMode=yes \\
+            "$STAGING_USER@$STAGING_HOST" "deploy $GITHUB_SHA" < "$ARCHIVE"
+
+      - name: Record staging candidate identity
+        if: success()
+        run: |
+          {
+            echo "## Isolated staging deployment"
+            echo
+            echo "- Candidate commit: `$GITHUB_SHA`"
+            echo "- Source: `friend-work` plus this staging-only workflow commit"
+            echo "- Scope: isolated staging only; production was not targeted."
+          } >> "$GITHUB_STEP_SUMMARY"
