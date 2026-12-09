@@ -114,7 +114,7 @@ function previousMonthRange(now: Date, timezone: string) {
 
 function previousDayRange(now: Date, timezone: string) {
   const current = localParts(now, timezone);
-  const currentDayStart = zonedMidnightUtc(current.year, current.month, timezone);
+  const currentDayStart = zonedMidnightUtc(current.year, current.month, timezone, current.day);
   const previousLocalDate = new Date(Date.UTC(current.year, current.month - 1, current.day - 1));
   const previousYear = previousLocalDate.getUTCFullYear();
   const previousMonth = previousLocalDate.getUTCMonth() + 1;
