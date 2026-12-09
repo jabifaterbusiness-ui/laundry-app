@@ -2720,8 +2720,10 @@ model FinancialStatementRecipient {
   userId String
   user   User   @relation("FinancialStatementRecipientUser", fields: [userId], references: [id], onDelete: Cascade)
 
-  // Explicit WhatsApp destination. Email uses the User.email address.
+  // Explicit WhatsApp destination. Consent is tied to this exact number.
   whatsappNumber String?
+  whatsappOptInAt DateTime?
+  whatsappOptInSource String?
 
   enabled Boolean @default(true)
 

@@ -289,6 +289,8 @@ export interface FinancialStatementRecipient {
   businessId: string;
   userId: string;
   whatsappNumber: string | null;
+  whatsappOptInAt: string | null;
+  whatsappOptInSource: "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE" | null;
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -356,6 +358,7 @@ export function createFinancialStatementRecipient(
   input: {
     userId: string;
     whatsappNumber?: string;
+    whatsappOptInSource?: "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE";
   },
   auth: AuthOptions,
 ): Promise<FinancialStatementRecipient> {
@@ -373,6 +376,7 @@ export function updateFinancialStatementRecipient(
   recipientId: string,
   input: {
     whatsappNumber?: string | null;
+    whatsappOptInSource?: "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE";
     enabled?: boolean;
   },
   auth: AuthOptions,

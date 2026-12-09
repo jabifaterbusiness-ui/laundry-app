@@ -1077,9 +1077,9 @@ export function SuspiciousActivityPage() {
   );
 
   const activityQuery = useQuery({
-    queryKey: ["audit", "suspicious-activity"],
+    queryKey: ["audit", "suspicious-activity", user?.businessId, user?.id, activeBranchId],
     queryFn: () => listSuspiciousActivity(accessToken ?? "", 100),
-    enabled: Boolean(accessToken && canView),
+    enabled: Boolean(accessToken && activeBranchId && canView),
   });
 
   const activities = useMemo(
@@ -1133,18 +1133,26 @@ export function SuspiciousActivityPage() {
   }, [activities, selectedDefinition]);
 
   useEffect(() => {
-    if (!user?.id || !activeBranchId) {
-      setReadState({});
-      return;
-    }
+    const nextReadState = user?.id && activeBranchId
+      ? loadSuspiciousActivityReadState(user.id, activeBranchId).lastSeenEventIds
+      : {};
+    const nextCategoryOrder = user?.id && activeBranchId
+      ? loadSuspiciousActivityCategoryOrder(user.id, activeBranchId, DEFAULT_ACTIVITY_CATEGORY_ORDER)
+      : [...DEFAULT_ACTIVITY_CATEGORY_ORDER];
+    const nextEventOrder = user?.id && activeBranchId
+      ? loadSuspiciousActivityEventOrder(user.id, activeBranchId, DEFAULT_ACTIVITY_EVENT_ORDER)
+      : [...DEFAULT_ACTIVITY_EVENT_ORDER];
 
-    setReadState(
-      loadSuspiciousActivityReadState(
-        user.id,
-        activeBranchId,
-      ).lastSeenEventIds,
-    );
-  }, [user?.id, activeBranchId]);
+    setReadState(nextReadState);
+    setCategoryOrder(nextCategoryOrder);
+    setDraftCategoryOrder(nextCategoryOrder);
+    setEventOrder(nextEventOrder);
+    setDraftEventOrder(nextEventOrder);
+    setIsCustomizingOrder(false);
+    setSelectedEventId(null);
+    setDraggingEventId(null);
+    setDragOverEventId(null);
+  }, [user?.businessId, user?.id, activeBranchId]);
 
   useEffect(() => {
     if (!draggingEventId) return;
