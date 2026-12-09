@@ -142,7 +142,7 @@ describe("#20 migration import service", () => {
   });
 
   it("refuses to import when the source contains no valid customer rows", async () => {
-    readMigrationSource.mockResolvedValue(Buffer.from("name,phone\\n"));
+    readMigrationSource.mockResolvedValue(Buffer.from("name,phone\n"));
 
     await expect(
       importMigrationJob({
