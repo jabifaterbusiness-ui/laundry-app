@@ -388,6 +388,8 @@ describe("financial statement scheduler", () => {
       {
         id: "recipient-1",
         whatsappNumber: "+2348012345678",
+        whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"),
+        whatsappOptInSource: "USER_WRITTEN",
         user: {
           id: "owner-1",
           email: "owner@example.com",
@@ -406,6 +408,8 @@ describe("financial statement scheduler", () => {
 
     expect(whatsappMock.sendWhatsAppReceipt).toHaveBeenCalledWith(
       expect.objectContaining({
+        businessId: "business-1",
+        recipientConsentVerified: true,
         to: "+2348012345678",
         image: expect.any(Buffer),
         caption:
