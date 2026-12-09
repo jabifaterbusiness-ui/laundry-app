@@ -98,19 +98,19 @@ export async function sendWhatsAppReceipt(input: SendWhatsAppReceiptInput): Prom
       throw new Error("A recorded customer or statement-recipient WhatsApp consent is required.");
     }
     if (input.customerId) {
-    const customer = await prisma.customer.findFirst({
-      where: { id: input.customerId, businessId: input.businessId },
-      select: { phone: true, whatsappOptIn: true, whatsappOptInAt: true, whatsappOptInSource: true },
-    });
-    if (!customer) {
-      throw new Error("Customer not found in this business.");
-    }
-    if (!customer.whatsappOptIn || !customer.whatsappOptInAt || !customer.whatsappOptInSource) {
-      throw new Error("This customer has not explicitly opted in with a recorded consent source and timestamp. Record their consent before sending.");
-    }
-    if (normalizeWhatsAppRecipient(customer.phone) !== normalizeWhatsAppRecipient(input.to)) {
-      throw new Error("The WhatsApp receipt destination does not match the selected customer.");
-    }
+      const customer = await prisma.customer.findFirst({
+        where: { id: input.customerId, businessId: input.businessId },
+        select: { phone: true, whatsappOptIn: true, whatsappOptInAt: true, whatsappOptInSource: true },
+      });
+      if (!customer) {
+        throw new Error("Customer not found in this business.");
+      }
+      if (!customer.whatsappOptIn || !customer.whatsappOptInAt || !customer.whatsappOptInSource) {
+        throw new Error("This customer has not explicitly opted in with a recorded consent source and timestamp. Record their consent before sending.");
+      }
+      if (normalizeWhatsAppRecipient(customer.phone) !== normalizeWhatsAppRecipient(input.to)) {
+        throw new Error("The WhatsApp receipt destination does not match the selected customer.");
+      }
     }
   }
   await assertWhatsAppServiceWindow(input.businessId, input.to);
