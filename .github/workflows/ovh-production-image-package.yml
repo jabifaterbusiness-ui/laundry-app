@@ -1,6 +1,9 @@
 name: OVH production image package
 
 on:
+  push:
+    branches:
+      - release/ovh-production-image-build-20261209
   workflow_dispatch:
 
 permissions:
