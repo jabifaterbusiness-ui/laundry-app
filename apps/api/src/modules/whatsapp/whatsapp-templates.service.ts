@@ -117,7 +117,7 @@ export async function sendApprovedWhatsAppTemplate(input: {
   if (input.requireInboundConversation !== false && !customerId) {
     throw new AppError("A saved customer with recorded WhatsApp consent is required before sending an inbox template", 422);
   }
-  if (input.requireInboundConversation === false && !customerId) {
+  if (input.requireInboundConversation === false && !customerId && !input.recipientConsentVerified) {
     throw new AppError("A saved customer with recorded WhatsApp consent is required for automated template delivery", 422);
   }
   if (input.requireInboundConversation !== false) {
