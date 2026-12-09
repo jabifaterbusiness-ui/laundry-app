@@ -115,6 +115,34 @@ describe("whatsapp.provider", () => {
     });
   });
 
+  it("requires recorded consent before sending to a business statement recipient", async () => {
+    await expect(sendWhatsAppReceipt({
+      businessId: "business-1",
+      to: "2348012345678",
+      image: IMAGE,
+    })).rejects.toThrow("recorded customer or statement-recipient WhatsApp consent");
+    expect(mocks.fetchMock).not.toHaveBeenCalled();
+    expect(mocks.inboundFindFirst).not.toHaveBeenCalled();
+  });
+
+  it("allows a statement recipient only when the scheduler confirms recorded consent", async () => {
+    mocks.inboundFindFirst.mockResolvedValue({
+      payload: { timestamp: String(Math.floor(Date.now() / 1000) - 60) },
+      receivedAt: new Date(Date.now() - 60_000),
+    });
+
+    await expect(sendWhatsAppReceipt({
+      businessId: "business-1",
+      recipientConsentVerified: true,
+      to: "2348012345678",
+      image: IMAGE,
+    })).resolves.toEqual({ id: "wamid.test-123" });
+    expect(mocks.customerFindFirst).not.toHaveBeenCalled();
+    expect(mocks.inboundFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ businessId: "business-1", phoneNumberId: "phone-number-id-123" }),
+    }));
+  });
+
   it("blocks tenant free-form text outside the 24-hour customer-service window", async () => {
     mocks.inboundFindFirst.mockResolvedValue({
       payload: { timestamp: String(Math.floor(Date.now() / 1000) - 25 * 60 * 60) },
