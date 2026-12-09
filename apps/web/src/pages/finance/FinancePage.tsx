@@ -996,7 +996,7 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                         const nextNumber = event.target.value;
                         if (nextNumber !== recipientWhatsapp) setRecipientWhatsappConsentSource("");
                         setRecipientWhatsapp(nextNumber);
-                      }
+                      }}
                       placeholder="+2348012345678"
                       inputMode="tel"
                     />
