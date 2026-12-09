@@ -639,6 +639,10 @@ describe("FinancePage", () => {
       within(section).getByLabelText("WhatsApp number"),
       "+2348012345678",
     );
+    await user.selectOptions(
+      within(section).getByLabelText("How did this recipient consent to WhatsApp statements?"),
+      "USER_WRITTEN",
+    );
 
     await user.click(
       within(section).getByRole("button", {
@@ -653,6 +657,7 @@ describe("FinancePage", () => {
         {
           userId: "user-2",
           whatsappNumber: "+2348012345678",
+          whatsappOptInSource: "USER_WRITTEN",
         },
         { accessToken: "token" },
       );
