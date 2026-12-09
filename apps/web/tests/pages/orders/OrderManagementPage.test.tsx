@@ -162,6 +162,31 @@ describe("OrderManagementPage", () => {
     await waitFor(() => expect(requestAuthorizationMock).toHaveBeenCalledTimes(2));
   });
 
+  it("does not reuse customer details when a different user opens the same order", async () => {
+    let resolveSecondCustomer!: (value: typeof customer) => void;
+    getCustomerMock
+      .mockResolvedValueOnce(customer)
+      .mockImplementationOnce(
+        () => new Promise((resolve) => { resolveSecondCustomer = resolve; }),
+      );
+
+    renderPage();
+    await screen.findByText("Aaron Daniel");
+
+    useAuthStore.setState({
+      user: { id: "user-b", businessId: "business-a" },
+    } as never);
+
+    await waitFor(() => expect(requestAuthorizationMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getCustomerMock).toHaveBeenCalledTimes(2));
+
+    expect(screen.queryByText("Aaron Daniel")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading the selected order...")).toBeInTheDocument();
+
+    resolveSecondCustomer(customer);
+    await screen.findByText("Aaron Daniel");
+  });
+
   it("does not render an order list inside the standalone workspace", async () => {
     renderPage();
     await screen.findByRole("region", { name: "Order Management" });
