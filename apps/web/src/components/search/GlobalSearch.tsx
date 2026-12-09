@@ -37,22 +37,21 @@ function groupResults(results: GlobalSearchResult[]) {
   })).filter((group) => group.results.length > 0);
 }
 
-function findExactOrderMatch(
+function findExactIdentifierMatches(
   results: GlobalSearchResult[],
   query: string,
 ) {
   const normalizedQuery = query
     .trim()
-    .replace(/^order\s*/i, "")
+    .replace(/^(order|invoice|payment|refund)\s*/i, "")
     .replace(/^#\s*/, "")
     .toUpperCase();
 
-  if (!normalizedQuery) return undefined;
+  if (!normalizedQuery) return [];
 
-  return results.find((result) => {
-    if (result.type !== "ORDER") return false;
-    const orderNumber = result.title.match(/^Order\s*#\s*(.+)$/i)?.[1];
-    return orderNumber?.trim().toUpperCase() === normalizedQuery;
+  return results.filter((result) => {
+    const identifier = result.title.match(/^(Order|Invoice|Payment|Refund)\s*#\s*(.+)$/i)?.[2];
+    return identifier?.trim().toUpperCase() === normalizedQuery;
   });
 }
 
@@ -127,7 +126,9 @@ export function GlobalSearch() {
       : [];
 
   const groups = groupResults(results);
-  const exactOrderMatch = findExactOrderMatch(results, trimmedQuery);
+  const exactIdentifierMatches = findExactIdentifierMatches(results, trimmedQuery);
+  const exactIdentifierMatch = exactIdentifierMatches.length === 1 ? exactIdentifierMatches[0] : undefined;
+  const exactIdentifierIsAmbiguous = exactIdentifierMatches.length > 1;
   const hasOrderCandidate = results.some((result) => result.type === "ORDER");
   const isOrderNumberQuery =
     /^(?:order\s*)?#?\s*[a-z0-9-]*\d[a-z0-9-]*$/i.test(
@@ -310,16 +311,14 @@ export function GlobalSearch() {
           if (pendingEnterRef.current) {
             pendingEnterRef.current = false;
 
-            const exactOrder = findExactOrderMatch(
-              nextResults,
-              requestQuery,
-            );
+            const exactMatches = findExactIdentifierMatches(nextResults, requestQuery);
+            const exactMatch = exactMatches.length === 1 ? exactMatches[0] : undefined;
             const firstNonOrder = nextResults.find(
               (result) => result.type !== "ORDER",
             );
 
-            if (exactOrder || firstNonOrder) {
-              const selected = exactOrder ?? firstNonOrder!;
+            if (exactMatch || (exactMatches.length === 0 && firstNonOrder)) {
+              const selected = exactMatch ?? firstNonOrder!;
               clearSearch();
               navigate(
                 selected.type === "ORDER"
@@ -329,9 +328,7 @@ export function GlobalSearch() {
               return;
             }
 
-            const hasOrders = nextResults.some(
-              (result) => result.type === "ORDER",
-            );
+            const hasAnyResults = nextResults.length > 0;
             const permittedQuickOperations = searchQuickOperations(
               requestQuery,
             ).filter((operation) =>
@@ -339,7 +336,7 @@ export function GlobalSearch() {
             );
 
             if (
-              !hasOrders &&
+              !hasAnyResults &&
               hasPermission(useAuthStore.getState().user, "customers.create") &&
               permittedQuickOperations.length === 0
             ) {
@@ -406,22 +403,22 @@ export function GlobalSearch() {
 
       if (error) return;
 
-      // Exact order-number lookup takes priority over broader search matches.
-      if (exactOrderMatch) {
-        selectResult(exactOrderMatch);
+      // Open an exact typed identifier only when it identifies one record.
+      // Overlapping order/invoice/payment references remain separately selectable.
+      if (exactIdentifierMatches.length > 0) {
+        if (exactIdentifierMatch) selectResult(exactIdentifierMatch);
         return;
       }
 
       const selected =
         selectableItems[activeIndex] ?? selectableItems[0];
 
-      // A partial order-number match must never open a different order.
-      // Other explicitly selectable result types and permitted quick
-      // operations remain available.
+      // A partial order-number query must not open a different order.
+      // Leave the visible results available for explicit selection.
       if (
         isOrderNumberQuery &&
         hasOrderCandidate &&
-        !exactOrderMatch &&
+        !exactIdentifierMatch &&
         selected?.kind === "result" &&
         selected.value.type === "ORDER"
       ) {
