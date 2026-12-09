@@ -89,10 +89,11 @@ function timezoneOffsetMs(date: Date, timezone: string) {
   return asUtc - date.getTime();
 }
 
-function zonedMidnightUtc(year: number, month: number, timezone: string) {
-  let guess = new Date(Date.UTC(year, month - 1, 1));
+function zonedMidnightUtc(year: number, month: number, timezone: string, day = 1) {
+  const utcMidnight = Date.UTC(year, month - 1, day);
+  let guess = new Date(utcMidnight);
   for (let i = 0; i < 3; i += 1) {
-    guess = new Date(Date.UTC(year, month - 1, 1) - timezoneOffsetMs(guess, timezone));
+    guess = new Date(utcMidnight - timezoneOffsetMs(guess, timezone));
   }
   return guess;
 }
@@ -118,7 +119,7 @@ function previousDayRange(now: Date, timezone: string) {
   const previousYear = previousLocalDate.getUTCFullYear();
   const previousMonth = previousLocalDate.getUTCMonth() + 1;
   const previousDay = previousLocalDate.getUTCDate();
-  const previousDayStart = zonedMidnightUtc(previousYear, previousMonth, timezone);
+  const previousDayStart = zonedMidnightUtc(previousYear, previousMonth, timezone, previousDay);
   return {
     from: previousDayStart,
     to: new Date(currentDayStart.getTime() - 1),
