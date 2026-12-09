@@ -1021,4 +1021,49 @@ describe("SuspiciousActivityPage", () => {
       await screen.findByRole("alert"),
     ).toHaveTextContent(/unable to load suspicious activity/i);
   });
+
+  it("keeps activity section ordering independent for each branch", async () => {
+    localStorage.setItem(
+      "laundry-app:suspicious-activity-order:manager-1:branch-2",
+      JSON.stringify(["permissions"]),
+    );
+
+    const view = renderPage();
+    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeInTheDocument();
+
+    mockBranchId = "branch-2";
+    view.rerender(
+      <QueryClientProvider client={view.queryClient}>
+        <MemoryRouter>
+          <SuspiciousActivityPage />
+          <LocationProbe />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Permissions" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 3 })[0]).toHaveTextContent("Permissions");
+    await waitFor(() => expect(mockedListSuspiciousActivity).toHaveBeenCalledTimes(2));
+  });
+
+  it("waits for an active branch before requesting branch-scoped activity", async () => {
+    mockBranchId = null;
+    mockedListSuspiciousActivity.mockResolvedValue([]);
+    const view = renderPage();
+
+    expect(mockedListSuspiciousActivity).not.toHaveBeenCalled();
+
+    mockBranchId = "branch-1";
+    view.rerender(
+      <QueryClientProvider client={view.queryClient}>
+        <MemoryRouter>
+          <SuspiciousActivityPage />
+          <LocationProbe />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(mockedListSuspiciousActivity).toHaveBeenCalledTimes(1));
+  });
+
 });
