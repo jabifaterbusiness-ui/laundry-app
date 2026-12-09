@@ -12,6 +12,13 @@ export const financialStatementConfigSchema = z.object({
   dailyMinute: z.number().int().min(0).max(59),
   dailyEmailEnabled: z.boolean(),
   dailyWhatsappEnabled: z.boolean(),
+  annualEnabled: z.boolean(),
+  annualMonth: z.number().int().min(1).max(12),
+  annualDayOfMonth: z.number().int().min(1).max(28),
+  annualHour: z.number().int().min(0).max(23),
+  annualMinute: z.number().int().min(0).max(59),
+  annualEmailEnabled: z.boolean(),
+  annualWhatsappEnabled: z.boolean(),
 }).superRefine((value, ctx) => {
   if (
     value.enabled &&
@@ -34,6 +41,14 @@ export const financialStatementConfigSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["dailyEmailEnabled"],
       message: "At least one delivery channel must be enabled when daily statements are enabled",
+    });
+  }
+
+  if (value.annualEnabled && !value.annualEmailEnabled && !value.annualWhatsappEnabled) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["annualEmailEnabled"],
+      message: "At least one delivery channel must be enabled when annual statements are enabled",
     });
   }
 });
