@@ -5,6 +5,7 @@ const prismaMock = vi.hoisted(() => ({
   migrationJob: {
     findFirst: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   customer: {
     findMany: vi.fn(),
@@ -57,6 +58,7 @@ beforeEach(() => {
   } as never);
 
   vi.mocked(prisma.migrationJob.update).mockResolvedValue({} as never);
+  vi.mocked(prisma.migrationJob.updateMany).mockResolvedValue({ count: 1 } as never);
 
   vi.mocked(prisma.customer.findMany).mockResolvedValue([]);
 
@@ -98,6 +100,10 @@ describe("#20 migration import service", () => {
       duplicatePolicy: "skip",
     });
 
+    expect(prisma.migrationJob.updateMany).toHaveBeenCalledWith({
+      where: { id: "job-1", businessId: "business-1", status: "READY" },
+      data: { status: "IMPORTING" },
+    });
     expect(prisma.$transaction).toHaveBeenCalledOnce();
 
     const transactionCall = vi.mocked(prisma.$transaction).mock.calls[0];
@@ -133,6 +139,38 @@ describe("#20 migration import service", () => {
         }),
       }),
     );
+  });
+
+  it("refuses to import when the source contains no valid customer rows", async () => {
+    readMigrationSource.mockResolvedValue(Buffer.from("name,phone\\n"));
+
+    await expect(
+      importMigrationJob({
+        businessId: "business-1",
+        userId: "user-1",
+        jobId: "job-1",
+        duplicatePolicy: "skip",
+      }),
+    ).rejects.toMatchObject({ statusCode: 422 });
+
+    expect(prisma.migrationJob.updateMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("allows only one concurrent request to claim a READY migration job", async () => {
+    vi.mocked(prisma.migrationJob.updateMany).mockResolvedValue({ count: 0 } as never);
+
+    await expect(
+      importMigrationJob({
+        businessId: "business-1",
+        userId: "user-1",
+        jobId: "job-1",
+        duplicatePolicy: "skip",
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    expect(prisma.migrationJob.updateMany).toHaveBeenCalledOnce();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("marks the job FAILED after a transaction error", async () => {
