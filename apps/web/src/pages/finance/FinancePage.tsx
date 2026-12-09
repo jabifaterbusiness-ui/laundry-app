@@ -119,6 +119,8 @@ export function FinancePage() {
   const [recipientSearch, setRecipientSearch] = useState("");
   const [selectedRecipientUserId, setSelectedRecipientUserId] = useState("");
   const [recipientWhatsapp, setRecipientWhatsapp] = useState("");
+  const [recipientWhatsappConsentSource, setRecipientWhatsappConsentSource] = useState<"USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE" | "">("");
+  const [recipientConsentSourceById, setRecipientConsentSourceById] = useState<Record<string, "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE" | "">>({});
   const [recipientMessage, setRecipientMessage] = useState("");
 
   const canViewReports = hasPermission(user, "reports.view");
@@ -318,11 +320,15 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
         );
       }
 
+      if (recipientWhatsapp && !recipientWhatsappConsentSource) {
+        throw new Error("Record the recipient's explicit WhatsApp consent before adding this number.");
+      }
+
       return createFinancialStatementRecipient(
         {
           userId: selectedRecipientUserId,
           ...(recipientWhatsapp
-            ? { whatsappNumber: recipientWhatsapp }
+            ? { whatsappNumber: recipientWhatsapp, whatsappOptInSource: recipientWhatsappConsentSource as "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE" }
             : {}),
         },
         { accessToken },
@@ -331,6 +337,7 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
     onSuccess: async () => {
       setSelectedRecipientUserId("");
       setRecipientWhatsapp("");
+      setRecipientWhatsappConsentSource("");
       setRecipientMessage("Recipient added.");
       await queryClient.invalidateQueries({
         queryKey: ["finance", "delivery-recipients"],
@@ -348,15 +355,18 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
       recipientId,
       whatsappNumber,
       enabled,
+      whatsappOptInSource,
     }: {
       recipientId: string;
       whatsappNumber?: string | null;
+      whatsappOptInSource?: "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE";
       enabled?: boolean;
     }) =>
       updateFinancialStatementRecipient(
         recipientId,
         {
           ...(whatsappNumber !== undefined ? { whatsappNumber } : {}),
+          ...(whatsappOptInSource !== undefined ? { whatsappOptInSource } : {}),
           ...(enabled !== undefined ? { enabled } : {}),
         },
         { accessToken },
@@ -990,6 +1000,19 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                     />
                   </label>
                 </p>
+                {recipientWhatsapp && (
+                  <p>
+                    <label>
+                      How did this recipient consent to WhatsApp statements?{" "}
+                      <select value={recipientWhatsappConsentSource} onChange={(event) => setRecipientWhatsappConsentSource(event.target.value as typeof recipientWhatsappConsentSource)} required>
+                        <option value="">Select consent source</option>
+                        <option value="USER_VERBAL">Verbal agreement</option>
+                        <option value="USER_WRITTEN">Written agreement</option>
+                        <option value="USER_WEBSITE">Website / online form</option>
+                      </select>
+                    </label>
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -1027,6 +1050,7 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                     <th>Email</th>
                     <th>Role</th>
                     <th>WhatsApp</th>
+                    <th>WhatsApp consent</th>
                     <th>Status</th>
                     {canManageReports && <th>Actions</th>}
                   </tr>
@@ -1043,6 +1067,20 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                         <td>{recipient.user.email}</td>
                         <td>{label(recipient.user.role)}</td>
                         <td>{recipient.whatsappNumber || "—"}</td>
+                        <td>
+                          {recipient.whatsappOptInAt && recipient.whatsappOptInSource ? "Recorded" : "Not recorded"}
+                          {canManageReports && recipient.whatsappNumber && (
+                            <div>
+                              <select aria-label={`Consent source for ${recipient.user.fullName}`} value={recipientConsentSourceById[recipient.id] ?? ""} onChange={(event) => setRecipientConsentSourceById((current) => ({ ...current, [recipient.id]: event.target.value as "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE" | "" }))}>
+                                <option value="">Select source</option>
+                                <option value="USER_VERBAL">Verbal</option>
+                                <option value="USER_WRITTEN">Written</option>
+                                <option value="USER_WEBSITE">Website</option>
+                              </select>
+                              <button type="button" disabled={updateRecipientMutation.isPending || !recipientConsentSourceById[recipient.id]} onClick={() => updateRecipientMutation.mutate({ recipientId: recipient.id, whatsappOptInSource: recipientConsentSourceById[recipient.id] as "USER_VERBAL" | "USER_WRITTEN" | "USER_WEBSITE" })}>Record consent</button>
+                            </div>
+                          )}
+                        </td>
                         <td>
                           {recipient.enabled ? "Enabled" : "Disabled"}
                         </td>
