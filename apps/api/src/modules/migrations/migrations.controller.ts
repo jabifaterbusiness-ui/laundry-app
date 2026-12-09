@@ -91,7 +91,7 @@ export async function getJob(req: Request, res: Response) {
 export async function importJob(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const input = importSchema.parse(req.body);
-const userId = req.user!.id;
+  const userId = req.user!.id;
   const jobId = req.params.id!;
   const result = await importMigrationJob({
     businessId,
