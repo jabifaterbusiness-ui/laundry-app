@@ -31,7 +31,7 @@ migrationsRouter.use(requireAuth, requireBusinessContext);
 
 migrationsRouter.post("/jobs/analyze", requireRole(...ADMIN_ROLES), requirePermission("migrations.view"), asyncHandler(analyze));
 migrationsRouter.get("/jobs/:id", requireRole(...ADMIN_ROLES), requirePermission("migrations.view"), asyncHandler(getJob));
-migrationsRouter.post("/jobs/:id/import", requireRole(...ADMIN_ROLES), requirePermission("migrations.manage"), asyncHandler(importJob));
+migrationsRouter.post("/jobs/:id/import", requireRole("BUSINESS_OWNER"), requirePermission("migrations.manage"), asyncHandler(importJob));
 migrationsRouter.post("/backup/export", requirePermission("migrations.view"), asyncHandler(exportBackup));
 migrationsRouter.post(
   "/backup/restore",
