@@ -467,19 +467,19 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
     setDeliveryHour(String(deliveryConfig.hour));
     setDeliveryMinute(String(deliveryConfig.minute));
     setDeliveryEmailEnabled(deliveryConfig.emailEnabled);
-    setDeliveryWhatsappEnabled(deliveryConfig.whatsappEnabled);
+    setDeliveryWhatsappEnabled(false);
     setDailyDeliveryEnabled(deliveryConfig.dailyEnabled);
     setDailyDeliveryHour(String(deliveryConfig.dailyHour));
     setDailyDeliveryMinute(String(deliveryConfig.dailyMinute));
     setDailyDeliveryEmailEnabled(deliveryConfig.dailyEmailEnabled);
-    setDailyDeliveryWhatsappEnabled(deliveryConfig.dailyWhatsappEnabled);
+    setDailyDeliveryWhatsappEnabled(false);
     setAnnualDeliveryEnabled(deliveryConfig.annualEnabled);
     setAnnualDeliveryMonth(String(deliveryConfig.annualMonth));
     setAnnualDeliveryDay(String(deliveryConfig.annualDayOfMonth));
     setAnnualDeliveryHour(String(deliveryConfig.annualHour));
     setAnnualDeliveryMinute(String(deliveryConfig.annualMinute));
     setAnnualDeliveryEmailEnabled(deliveryConfig.annualEmailEnabled);
-    setAnnualDeliveryWhatsappEnabled(deliveryConfig.annualWhatsappEnabled);
+    setAnnualDeliveryWhatsappEnabled(false);
   }, [deliveryConfig, deliveryConfigMutation.isPending]);
 
   if (!canViewReports && !canViewExpenses) {
@@ -618,10 +618,10 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
 
           {deliveryConfig && (
             <>
+              <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
 
                   if (
                     deliveryEnabled &&

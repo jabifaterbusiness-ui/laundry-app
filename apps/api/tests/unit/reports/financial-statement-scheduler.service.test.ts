@@ -104,7 +104,6 @@ import {
   stopFinancialStatementScheduler,
 } from "../../../src/modules/reports/financial-statement-scheduler.service.js";
 import { EmailDeliveryError } from "../../../src/modules/email/email.service.js";
-import { financialStatementConfigSchema } from "../../../src/modules/reports/financial-statement-delivery.validation.js";
 
 describe("financial statement scheduler", () => {
   const now = new Date("2026-09-01T07:59:00.000Z");
