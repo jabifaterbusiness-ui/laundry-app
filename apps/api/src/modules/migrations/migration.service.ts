@@ -312,10 +312,20 @@ export async function importMigrationJob(input: {
     );
   }
 
-  await prisma.migrationJob.update({
-    where: { id: job.id },
+  // Claim the READY job atomically. A read followed by an unconditional
+  // update allows concurrent requests to import the same source twice.
+  const claim = await prisma.migrationJob.updateMany({
+    where: {
+      id: job.id,
+      businessId: input.businessId,
+      status: "READY",
+    },
     data: { status: "IMPORTING" },
   });
+
+  if (claim.count !== 1) {
+    throw new AppError("Migration job is already being imported or is no longer ready", 409);
+  }
 
   try {
     // Parse the source before opening the transaction so file I/O and
