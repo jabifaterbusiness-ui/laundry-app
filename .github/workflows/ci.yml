@@ -172,9 +172,12 @@ jobs:
     name: Deploy reconciled friend-work candidate to isolated staging
     needs: verify
     if: >-
-      ${{ github.event_name == 'pull_request' &&
-          github.event.pull_request.head.ref == 'release/staging-friend-work-20261209' &&
-          github.event.pull_request.head.repo.full_name == github.repository }}
+      ${{ (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.ref == 'release/staging-friend-work-20261209' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            !github.event.pull_request.draft) ||
+          (github.event_name == 'workflow_dispatch' &&
+            github.ref == 'refs/heads/release/staging-friend-work-20261209') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
