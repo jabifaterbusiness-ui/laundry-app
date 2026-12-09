@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   EXPENSE_CATEGORIES,
@@ -459,7 +459,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
   const deliveryRecipients = deliveryRecipientsQuery.data ?? [];
   const recipientUsers = recipientUsersQuery.data ?? [];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!deliveryConfig || deliveryConfigMutation.isPending) {
       return;
     }
@@ -483,6 +483,29 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     setAnnualDeliveryEmailEnabled(deliveryConfig.annualEmailEnabled);
     setAnnualDeliveryWhatsappEnabled(false);
   }, [deliveryConfig, deliveryConfigMutation.isPending]);
+
+  useLayoutEffect(() => {
+    setRecipientSearch("");
+    setSelectedRecipientUserId("");
+    setRecipientWhatsapp("");
+    setRecipientWhatsappConsentSource("");
+    setRecipientConsentSourceById({});
+    setRecipientMessage("");
+    setDeliveryMessage("");
+    setActionError("");
+  }, [businessId, userId]);
+
+  useLayoutEffect(() => {
+    setNewExpenseCategory("");
+    setExpenseFilterCategory("");
+    setStatus("");
+    setDescription("");
+    setAmount("");
+    setIncurredAt(dateInputValue(new Date()));
+    setReference("");
+    setNote("");
+    setActionError("");
+  }, [businessId, userId, activeBranchId]);
 
   if (!canViewReports && !canViewExpenses) {
     return (
@@ -1027,7 +1050,9 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   type="submit"
                   disabled={
                     createRecipientMutation.isPending ||
-                    !selectedRecipientUserId
+                    recipientUsersQuery.isLoading ||
+                    !selectedRecipientUserId ||
+                    !recipientUsers.some((candidate) => candidate.id === selectedRecipientUserId)
                   }
                 >
                   {createRecipientMutation.isPending
