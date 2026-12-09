@@ -38,6 +38,8 @@ const RECIPIENT_SELECT = {
   businessId: true,
   userId: true,
   whatsappNumber: true,
+  whatsappOptInAt: true,
+  whatsappOptInSource: true,
   enabled: true,
   createdAt: true,
   updatedAt: true,
@@ -204,6 +206,9 @@ export async function createFinancialStatementRecipient(
       ...(input.whatsappNumber !== undefined
         ? { whatsappNumber: input.whatsappNumber }
         : {}),
+      ...(input.whatsappOptInSource
+        ? { whatsappOptInAt: new Date(), whatsappOptInSource: input.whatsappOptInSource }
+        : {}),
     },
     select: RECIPIENT_SELECT,
   });
@@ -241,6 +246,8 @@ export async function updateFinancialStatementRecipient(
       userId: true,
       enabled: true,
       whatsappNumber: true,
+      whatsappOptInAt: true,
+      whatsappOptInSource: true,
       user: {
         select: {
           role: true,
@@ -272,6 +279,13 @@ export async function updateFinancialStatementRecipient(
       ...(input.whatsappNumber !== undefined
         ? { whatsappNumber: input.whatsappNumber }
         : {}),
+      ...(input.whatsappNumber !== undefined && input.whatsappNumber !== existing.whatsappNumber
+        ? input.whatsappNumber && input.whatsappOptInSource
+          ? { whatsappOptInAt: new Date(), whatsappOptInSource: input.whatsappOptInSource }
+          : { whatsappOptInAt: null, whatsappOptInSource: null }
+        : input.whatsappOptInSource
+          ? { whatsappOptInAt: new Date(), whatsappOptInSource: input.whatsappOptInSource }
+          : {}),
       ...(input.enabled !== undefined
         ? { enabled: input.enabled }
         : {}),
