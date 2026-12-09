@@ -209,6 +209,8 @@ describe("financial statement recipients", () => {
       businessId: "biz-1",
       userId: "user-2",
       whatsappNumber: "+2348012345678",
+      whatsappOptInAt: expect.any(Date),
+      whatsappOptInSource: "USER_WRITTEN",
       enabled: true,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -229,6 +231,7 @@ describe("financial statement recipients", () => {
         {
           userId: "user-2",
           whatsappNumber: "+2348012345678",
+          whatsappOptInSource: "USER_WRITTEN",
         },
         "owner-1",
         "corr-1",
@@ -322,6 +325,7 @@ describe("financial statement recipients", () => {
         "recipient-1",
         {
           whatsappNumber: "+2348012345678",
+          whatsappOptInSource: "USER_VERBAL",
           enabled: false,
         },
         "owner-1",
