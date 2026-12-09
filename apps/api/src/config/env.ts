@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { z } from "zod";
 
-const envSchema = z.object({
+export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   ENABLE_BACKGROUND_SCHEDULERS: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -55,6 +55,20 @@ const envSchema = z.object({
   LIVEKIT_API_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
   PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
   PAYSTACK_BASE_URL: z.string().url().default("https://api.paystack.co"),
+}).superRefine((value, ctx) => {
+  if (
+    value.NODE_ENV === "production" &&
+    (
+      value.MIGRATION_STORAGE_KEY === "dev-only-migration-storage-key-change-me" ||
+      value.MIGRATION_STORAGE_KEY.startsWith("REPLACE_WITH_")
+    )
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["MIGRATION_STORAGE_KEY"],
+      message: "MIGRATION_STORAGE_KEY must be explicitly configured with a unique secret in production.",
+    });
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);
