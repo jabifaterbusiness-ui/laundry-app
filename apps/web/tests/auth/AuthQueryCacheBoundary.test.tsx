@@ -12,7 +12,7 @@ const userA = {
   securityRole: "BUSINESS_OWNER",
   permissions: ["reports.view"],
   branches: [{ id: "branch-a" }],
-} as never;
+};
 
 function renderBoundary() {
   const queryClient = new QueryClient();
