@@ -23,6 +23,21 @@ describe("production environment security validation", () => {
     }
   });
 
+
+  it("rejects an unfilled migration-storage placeholder in production", () => {
+    const result = envSchema.safeParse({
+      ...productionBase,
+      MIGRATION_STORAGE_KEY: "REPLACE_WITH_LONG_RANDOM_MIGRATION_STORAGE_KEY",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: ["MIGRATION_STORAGE_KEY"] }),
+      ]));
+    }
+  });
+
   it("accepts a separately configured migration-storage secret in production", () => {
     const result = envSchema.safeParse({
       ...productionBase,
