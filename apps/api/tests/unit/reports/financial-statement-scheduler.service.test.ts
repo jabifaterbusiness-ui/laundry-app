@@ -735,6 +735,37 @@ describe("financial statement scheduler", () => {
   });
 
 
+  it("does not send WhatsApp statements when the recipient has no recorded consent", async () => {
+    prismaMock.business.findMany.mockResolvedValue([{
+      ...business,
+      financialStatementConfig: {
+        id: "config-1", businessId: "business-1",
+        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
+        emailEnabled: false, whatsappEnabled: false,
+        dailyEnabled: true, dailyHour: 8, dailyMinute: 0,
+        dailyEmailEnabled: false, dailyWhatsappEnabled: true,
+        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
+        annualHour: 8, annualMinute: 0, annualEmailEnabled: false,
+        annualWhatsappEnabled: false,
+      },
+    }]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
+      id: "recipient-1",
+      whatsappNumber: "+2348012345678",
+      whatsappOptInAt: null,
+      whatsappOptInSource: null,
+      user: {
+        id: "owner-1", email: null, fullName: "Owner",
+        role: "BUSINESS_OWNER", isActive: true,
+      },
+    }]);
+
+    await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
+
+    expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
+  });
+
   it("uses the existing WhatsApp image delivery for daily statements", async () => {
     prismaMock.business.findMany.mockResolvedValue([{
       ...business,
@@ -763,6 +794,8 @@ describe("financial statement scheduler", () => {
     await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
 
     expect(whatsappMock.sendWhatsAppReceipt).toHaveBeenCalledWith(expect.objectContaining({
+      businessId: "business-1",
+      recipientConsentVerified: true,
       to: "+2348012345678",
       image: expect.any(Buffer),
       caption: "Laundry Angel — Daily Financial Statement — September 1, 2026",
