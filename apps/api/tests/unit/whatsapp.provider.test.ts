@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   fetchMock: vi.fn(),
   inboundFindFirst: vi.fn(),
   customerFindFirst: vi.fn(),
+  connectionFindUnique: vi.fn(),
 }));
 
 vi.stubGlobal("fetch", mocks.fetchMock);
@@ -24,6 +25,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     whatsAppWebhookEvent: { findFirst: mocks.inboundFindFirst },
     customer: { findFirst: mocks.customerFindFirst },
+    whatsAppBusinessConnection: { findUnique: mocks.connectionFindUnique },
   },
 }));
 vi.mock("../../src/modules/whatsapp/whatsapp-token-crypto.js", () => ({
@@ -36,7 +38,8 @@ const IMAGE = Buffer.from("fake-png");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.customerFindFirst.mockResolvedValue({ whatsappOptIn: true });
+  mocks.customerFindFirst.mockResolvedValue({ phone: "2348012345678", whatsappOptIn: true, whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"), whatsappOptInSource: "CUSTOMER_WRITTEN" });
+  mocks.connectionFindUnique.mockResolvedValue({ phoneNumberId: "phone-number-id-123", status: "CONNECTED" });
 
   mocks.fetchMock
     .mockResolvedValueOnce({
@@ -126,8 +129,8 @@ describe("whatsapp.provider", () => {
   it("blocks business-initiated WhatsApp receipts when the customer has not opted in", async () => {
     mocks.customerFindFirst.mockResolvedValue({ whatsappOptIn: false });
     await expect(sendWhatsAppReceipt({
-      businessId: "business-1", to: "2348012345678", image: IMAGE,
-    })).rejects.toThrow("has not explicitly opted in");
+      businessId: "business-1", customerId: "customer-1", to: "2348012345678", image: IMAGE,
+    })).rejects.toThrow("recorded consent");
     expect(mocks.fetchMock).not.toHaveBeenCalled();
     expect(mocks.inboundFindFirst).not.toHaveBeenCalled();
   });
@@ -135,7 +138,7 @@ describe("whatsapp.provider", () => {
   it("blocks tenant receipt images outside the 24-hour customer-service window", async () => {
     mocks.inboundFindFirst.mockResolvedValue(null);
     await expect(sendWhatsAppReceipt({
-      businessId: "business-1", to: "2348012345678", image: IMAGE,
+      businessId: "business-1", customerId: "customer-1", to: "2348012345678", image: IMAGE,
     })).rejects.toThrow("24-hour WhatsApp customer-service window is closed");
     expect(mocks.fetchMock).not.toHaveBeenCalled();
   });

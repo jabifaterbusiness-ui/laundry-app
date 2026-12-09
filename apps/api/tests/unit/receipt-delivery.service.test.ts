@@ -149,6 +149,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: "john@example.com",
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
 
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);
@@ -198,6 +201,9 @@ describe("receipt-delivery.service", () => {
         name: true,
         email: true,
         phone: true,
+        whatsappOptIn: true,
+        whatsappOptInAt: true,
+        whatsappOptInSource: true,
       },
     });
 
@@ -309,6 +315,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: "john@example.com",
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
 
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);
@@ -331,6 +340,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: null,
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
 
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);
@@ -355,6 +367,7 @@ describe("receipt-delivery.service", () => {
 
     expect(sendWhatsAppReceiptMock).toHaveBeenCalledWith({
       businessId: INPUT.businessId,
+      customerId: "customer-A",
       to: "08000000000",
       image: Buffer.from("receipt-png"),
     });
@@ -399,6 +412,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: null,
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
 
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);
@@ -445,6 +461,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: null,
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
 
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);
@@ -487,6 +506,9 @@ describe("receipt-delivery.service", () => {
       name: "John Doe",
       email: "john@example.com",
       phone: "08000000000",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
     });
 
     getCustomerReceiptMock.mockResolvedValue(RECEIPT);

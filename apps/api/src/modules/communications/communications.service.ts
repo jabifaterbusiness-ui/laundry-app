@@ -37,17 +37,39 @@ function getWhatsAppRetryPayload(input: {
 }
 const DEFAULT_READY_WHATSAPP_MESSAGE = "Hello {{customerName}}, your order {{orderNumber}} is ready for pickup. Thank you for choosing {{companyName}}.";
 
+async function disableLegacyWhatsAppRuleWithoutTemplate(rule: {
+  id: string;
+  enabled: boolean;
+  channel: string;
+  whatsappTemplateName: string | null;
+  whatsappTemplateLanguage: string | null;
+  whatsappMessage: string | null;
+  emailSubject: string | null;
+  emailMessage: string | null;
+}) {
+  if (rule.enabled && (!rule.whatsappTemplateName || !rule.whatsappTemplateLanguage)) {
+    if (rule.channel === "BOTH") {
+      return prisma.orderStatusNotificationRule.update({ where: { id: rule.id }, data: { channel: "EMAIL" } });
+    }
+    if (rule.channel === "WHATSAPP") {
+      return prisma.orderStatusNotificationRule.update({ where: { id: rule.id }, data: { enabled: false } });
+    }
+  }
+  return rule;
+}
+
 async function ensureDefaultReadyRule(businessId: string) {
-  return prisma.orderStatusNotificationRule.upsert({
+  const rule = await prisma.orderStatusNotificationRule.upsert({
     where: { businessId_status: { businessId, status: "READY_FOR_PICKUP" } },
     create: {
-      businessId, status: "READY_FOR_PICKUP", enabled: true, channel: "WHATSAPP",
+      businessId, status: "READY_FOR_PICKUP", enabled: false, channel: "WHATSAPP",
       whatsappMessage: DEFAULT_READY_WHATSAPP_MESSAGE,
       emailSubject: "Your laundry is ready for pickup",
       emailMessage: "Hello {{customerName}}, your order {{orderNumber}} is ready for pickup. Thank you for choosing {{companyName}}.",
     },
     update: {},
   });
+  return disableLegacyWhatsAppRuleWithoutTemplate(rule);
 }
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
@@ -197,7 +219,8 @@ export async function notifyOrderStatus(input: { orderId: string; businessId: st
     : await prisma.orderStatusNotificationRule.findFirst({
         where: { businessId: input.businessId, status: input.status },
       });
-  const rule = configuredRule?.enabled ? configuredRule : null;
+  const safeConfiguredRule = configuredRule ? await disableLegacyWhatsAppRuleWithoutTemplate(configuredRule) : null;
+  const rule = safeConfiguredRule?.enabled ? safeConfiguredRule : null;
   if (!rule && !input.channelOverride) return [];
   const values = {
     customerName: order.customer.name,
@@ -243,7 +266,8 @@ export async function notifyOrderStatus(input: { orderId: string; businessId: st
 
 export async function listOrderStatusRules(businessId: string) {
   await ensureDefaultReadyRule(businessId);
-  return prisma.orderStatusNotificationRule.findMany({ where: { businessId }, orderBy: { status: "asc" } });
+  const rules = await prisma.orderStatusNotificationRule.findMany({ where: { businessId }, orderBy: { status: "asc" } });
+  return Promise.all(rules.map(disableLegacyWhatsAppRuleWithoutTemplate));
 }
 export async function saveOrderStatusRule(input: {
   businessId: string; status: string; enabled: boolean; channel: "WHATSAPP" | "EMAIL" | "BOTH";
