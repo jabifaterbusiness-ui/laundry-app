@@ -223,6 +223,7 @@ export async function createFinancialStatementRecipient(
     metadata: {
       recipientUserId: recipient.userId,
       whatsappConfigured: Boolean(recipient.whatsappNumber),
+      whatsappConsentRecorded: Boolean(recipient.whatsappOptInAt && recipient.whatsappOptInSource),
     },
   });
 
@@ -304,6 +305,7 @@ export async function updateFinancialStatementRecipient(
       recipientUserId: recipient.userId,
       enabled: recipient.enabled,
       whatsappConfigured: Boolean(recipient.whatsappNumber),
+      whatsappConsentRecorded: Boolean(recipient.whatsappOptInAt && recipient.whatsappOptInSource),
     },
   });
 
