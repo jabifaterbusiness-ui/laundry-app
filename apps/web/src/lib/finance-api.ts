@@ -273,6 +273,13 @@ export interface FinancialStatementConfig {
   dailyMinute: number;
   dailyEmailEnabled: boolean;
   dailyWhatsappEnabled: boolean;
+  annualEnabled: boolean;
+  annualMonth: number;
+  annualDayOfMonth: number;
+  annualHour: number;
+  annualMinute: number;
+  annualEmailEnabled: boolean;
+  annualWhatsappEnabled: boolean;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -317,6 +324,13 @@ export function updateFinancialStatementConfig(
     dailyMinute: number;
     dailyEmailEnabled: boolean;
     dailyWhatsappEnabled: boolean;
+    annualEnabled: boolean;
+    annualMonth: number;
+    annualDayOfMonth: number;
+    annualHour: number;
+    annualMinute: number;
+    annualEmailEnabled: boolean;
+    annualWhatsappEnabled: boolean;
   },
   auth: AuthOptions,
 ): Promise<FinancialStatementConfig> {

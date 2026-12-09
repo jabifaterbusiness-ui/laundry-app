@@ -20,11 +20,13 @@ function escapeXml(value: string) {
 
 export async function renderFinancialStatementImage(input: {
   businessName: string;
+  periodTitle?: string;
   periodLabel: string;
   currencyCode: string;
   report: Awaited<ReturnType<typeof getBusinessFinancialStatement>>;
 }) {
   const { report } = input;
+  const periodTitle = input.periodTitle ?? "Monthly";
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS";
 
@@ -37,7 +39,7 @@ export async function renderFinancialStatementImage(input: {
     ${escapeXml(input.businessName)}
   </text>
   <text x="60" y="125" font-family="Arial" font-size="28" fill="#d9e2ec">
-    Monthly Financial Statement
+    ${escapeXml(periodTitle)} Financial Statement
   </text>
 
   <text x="60" y="225" font-family="Arial" font-size="30" font-weight="bold" fill="#17202a">

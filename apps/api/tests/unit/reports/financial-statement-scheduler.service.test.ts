@@ -97,6 +97,8 @@ vi.mock(
 );
 
 import {
+  processAnnualFinancialStatements,
+  processDailyFinancialStatements,
   processMonthlyFinancialStatements,
   startFinancialStatementScheduler,
   stopFinancialStatementScheduler,
@@ -654,4 +656,115 @@ describe("financial statement scheduler", () => {
 
     setIntervalSpy.mockRestore();
   });
+
+  it("delivers the previous local calendar day when the daily schedule is due", async () => {
+    prismaMock.business.findMany.mockResolvedValue([{
+      ...business,
+      financialStatementConfig: {
+        id: "config-1", businessId: "business-1",
+        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
+        emailEnabled: true, whatsappEnabled: false,
+        dailyEnabled: true, dailyHour: 8, dailyMinute: 0,
+        dailyEmailEnabled: true, dailyWhatsappEnabled: false,
+        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
+        annualHour: 8, annualMinute: 0, annualEmailEnabled: true,
+        annualWhatsappEnabled: false,
+      },
+    }]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
+      id: "recipient-1",
+      whatsappNumber: null,
+      user: {
+        id: "owner-1", email: "owner@example.com", fullName: "Owner",
+        role: "BUSINESS_OWNER", isActive: true,
+      },
+    }]);
+
+    await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
+
+    expect(generationMock.generateBusinessFinancialStatement).toHaveBeenCalledWith({
+      businessId: "business-1",
+      from: new Date("2026-08-31T23:00:00.000Z"),
+      to: new Date("2026-09-01T22:59:59.999Z"),
+    });
+    expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      subject: "Laundry Angel — Daily Financial Statement — September 1, 2026",
+    }));
+    expect(auditMock.recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "financial_statement.daily.processed",
+    }));
+  });
+
+  it("delivers the previous calendar year using the independent annual schedule", async () => {
+    prismaMock.business.findMany.mockResolvedValue([{
+      ...business,
+      financialStatementConfig: {
+        id: "config-1", businessId: "business-1",
+        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
+        emailEnabled: true, whatsappEnabled: false,
+        dailyEnabled: false, dailyHour: 8, dailyMinute: 0,
+        dailyEmailEnabled: true, dailyWhatsappEnabled: false,
+        annualEnabled: true, annualMonth: 1, annualDayOfMonth: 1,
+        annualHour: 8, annualMinute: 0, annualEmailEnabled: true,
+        annualWhatsappEnabled: false,
+      },
+    }]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
+      id: "recipient-1",
+      whatsappNumber: null,
+      user: {
+        id: "owner-1", email: "owner@example.com", fullName: "Owner",
+        role: "BUSINESS_OWNER", isActive: true,
+      },
+    }]);
+
+    await processAnnualFinancialStatements(new Date("2027-01-01T08:00:00.000Z"));
+
+    expect(generationMock.generateBusinessFinancialStatement).toHaveBeenCalledWith({
+      businessId: "business-1",
+      from: new Date("2025-12-31T23:00:00.000Z"),
+      to: new Date("2026-12-31T22:59:59.999Z"),
+    });
+    expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      subject: "Laundry Angel — Annual Financial Statement — 2026",
+    }));
+    expect(auditMock.recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "financial_statement.annual.processed",
+    }));
+  });
+
+
+  it("uses the existing WhatsApp image delivery for daily statements", async () => {
+    prismaMock.business.findMany.mockResolvedValue([{
+      ...business,
+      financialStatementConfig: {
+        id: "config-1", businessId: "business-1",
+        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
+        emailEnabled: true, whatsappEnabled: false,
+        dailyEnabled: true, dailyHour: 8, dailyMinute: 0,
+        dailyEmailEnabled: false, dailyWhatsappEnabled: true,
+        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
+        annualHour: 8, annualMinute: 0, annualEmailEnabled: true,
+        annualWhatsappEnabled: false,
+      },
+    }]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
+      id: "recipient-1",
+      whatsappNumber: "+2348012345678",
+      user: {
+        id: "owner-1", email: null, fullName: "Owner",
+        role: "BUSINESS_OWNER", isActive: true,
+      },
+    }]);
+
+    await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
+
+    expect(whatsappMock.sendWhatsAppReceipt).toHaveBeenCalledWith(expect.objectContaining({
+      to: "+2348012345678",
+      image: expect.any(Buffer),
+      caption: "Laundry Angel — Daily Financial Statement — September 1, 2026",
+    }));
+    expect(emailMock.sendEmail).not.toHaveBeenCalled();
+  });
+
 });

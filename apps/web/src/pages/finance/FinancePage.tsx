@@ -108,6 +108,14 @@ export function FinancePage() {
   const [dailyDeliveryEmailEnabled, setDailyDeliveryEmailEnabled] = useState(true);
   const [dailyDeliveryWhatsappEnabled, setDailyDeliveryWhatsappEnabled] = useState(false);
 
+  const [annualDeliveryEnabled, setAnnualDeliveryEnabled] = useState(false);
+  const [annualDeliveryMonth, setAnnualDeliveryMonth] = useState("1");
+  const [annualDeliveryDay, setAnnualDeliveryDay] = useState("1");
+  const [annualDeliveryHour, setAnnualDeliveryHour] = useState("8");
+  const [annualDeliveryMinute, setAnnualDeliveryMinute] = useState("0");
+  const [annualDeliveryEmailEnabled, setAnnualDeliveryEmailEnabled] = useState(true);
+  const [annualDeliveryWhatsappEnabled, setAnnualDeliveryWhatsappEnabled] = useState(false);
+
   const [recipientSearch, setRecipientSearch] = useState("");
   const [selectedRecipientUserId, setSelectedRecipientUserId] = useState("");
   const [recipientWhatsapp, setRecipientWhatsapp] = useState("");
@@ -228,6 +236,16 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
         );
       }
 
+      if (
+        annualDeliveryEnabled &&
+        !annualDeliveryEmailEnabled &&
+        !annualDeliveryWhatsappEnabled
+      ) {
+        throw new Error(
+          "At least one annual delivery channel must be enabled when annual statements are enabled.",
+        );
+      }
+
       return updateFinancialStatementConfig(
         {
           enabled: deliveryEnabled,
@@ -241,6 +259,13 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
           dailyMinute: Number(dailyDeliveryMinute),
           dailyEmailEnabled: dailyDeliveryEmailEnabled,
           dailyWhatsappEnabled: dailyDeliveryWhatsappEnabled,
+          annualEnabled: annualDeliveryEnabled,
+          annualMonth: Number(annualDeliveryMonth),
+          annualDayOfMonth: Number(annualDeliveryDay),
+          annualHour: Number(annualDeliveryHour),
+          annualMinute: Number(annualDeliveryMinute),
+          annualEmailEnabled: annualDeliveryEmailEnabled,
+          annualWhatsappEnabled: annualDeliveryWhatsappEnabled,
         },
         { accessToken },
       );
@@ -257,6 +282,13 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
       setDailyDeliveryMinute(String(config.dailyMinute));
       setDailyDeliveryEmailEnabled(config.dailyEmailEnabled);
       setDailyDeliveryWhatsappEnabled(config.dailyWhatsappEnabled);
+      setAnnualDeliveryEnabled(config.annualEnabled);
+      setAnnualDeliveryMonth(String(config.annualMonth));
+      setAnnualDeliveryDay(String(config.annualDayOfMonth));
+      setAnnualDeliveryHour(String(config.annualHour));
+      setAnnualDeliveryMinute(String(config.annualMinute));
+      setAnnualDeliveryEmailEnabled(config.annualEmailEnabled);
+      setAnnualDeliveryWhatsappEnabled(config.annualWhatsappEnabled);
       setDeliveryMessage("Delivery settings saved.");
       await queryClient.invalidateQueries({
         queryKey: ["finance", "delivery-config"],
@@ -431,6 +463,13 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
     setDailyDeliveryMinute(String(deliveryConfig.dailyMinute));
     setDailyDeliveryEmailEnabled(deliveryConfig.dailyEmailEnabled);
     setDailyDeliveryWhatsappEnabled(deliveryConfig.dailyWhatsappEnabled);
+    setAnnualDeliveryEnabled(deliveryConfig.annualEnabled);
+    setAnnualDeliveryMonth(String(deliveryConfig.annualMonth));
+    setAnnualDeliveryDay(String(deliveryConfig.annualDayOfMonth));
+    setAnnualDeliveryHour(String(deliveryConfig.annualHour));
+    setAnnualDeliveryMinute(String(deliveryConfig.annualMinute));
+    setAnnualDeliveryEmailEnabled(deliveryConfig.annualEmailEnabled);
+    setAnnualDeliveryWhatsappEnabled(deliveryConfig.annualWhatsappEnabled);
   }, [deliveryConfig, deliveryConfigMutation.isPending]);
 
   if (!canViewReports && !canViewExpenses) {
@@ -793,6 +832,72 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                           setDailyDeliveryWhatsappEnabled(event.target.checked)
                         }
                       />{" "}
+                      WhatsApp
+                    </label>
+                  </p>
+                </fieldset>
+
+                <hr />
+
+                <h3>Annual financial statement delivery</h3>
+                <p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={annualDeliveryEnabled}
+                      disabled={!canManageReports}
+                      onChange={(event) => setAnnualDeliveryEnabled(event.target.checked)}
+                    />{" "}
+                    Automatically send the previous calendar year’s financial statement
+                  </label>
+                </p>
+                <p>
+                  Choose the local business date and time for annual delivery.
+                  The report covers the previous calendar year across all branches.
+                </p>
+                <p>
+                  <label>
+                    <span>Annual month</span>{" "}
+                    <input aria-label="Annual month" type="number" min="1" max="12"
+                      value={annualDeliveryMonth} disabled={!canManageReports}
+                      onChange={(event) => setAnnualDeliveryMonth(event.target.value)} />
+                  </label>{" "}
+                  <label>
+                    <span>Annual day</span>{" "}
+                    <input aria-label="Annual day" type="number" min="1" max="28"
+                      value={annualDeliveryDay} disabled={!canManageReports}
+                      onChange={(event) => setAnnualDeliveryDay(event.target.value)} />
+                  </label>
+                </p>
+                <p>
+                  <label>
+                    <span>Annual hour</span>{" "}
+                    <input aria-label="Annual hour" type="number" min="0" max="23"
+                      value={annualDeliveryHour} disabled={!canManageReports}
+                      onChange={(event) => setAnnualDeliveryHour(event.target.value)} />
+                  </label>{" "}
+                  <label>
+                    <span>Annual minute</span>{" "}
+                    <input aria-label="Annual minute" type="number" min="0" max="59"
+                      value={annualDeliveryMinute} disabled={!canManageReports}
+                      onChange={(event) => setAnnualDeliveryMinute(event.target.value)} />
+                  </label>
+                </p>
+                <fieldset disabled={!canManageReports}>
+                  <legend>Annual delivery channels</legend>
+                  <p>
+                    <label>
+                      <input type="checkbox" checked={annualDeliveryEmailEnabled}
+                        aria-label="Annual Email"
+                        onChange={(event) => setAnnualDeliveryEmailEnabled(event.target.checked)} />{" "}
+                      Email
+                    </label>
+                  </p>
+                  <p>
+                    <label>
+                      <input type="checkbox" checked={annualDeliveryWhatsappEnabled}
+                        aria-label="Annual WhatsApp"
+                        onChange={(event) => setAnnualDeliveryWhatsappEnabled(event.target.checked)} />{" "}
                       WhatsApp
                     </label>
                   </p>

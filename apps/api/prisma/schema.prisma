@@ -2696,6 +2696,15 @@ model FinancialStatementConfig {
   dailyEmailEnabled    Boolean @default(true)
   dailyWhatsappEnabled Boolean @default(false)
 
+  // Annual statement delivery is independently configurable and opt-in.
+  annualEnabled         Boolean @default(false)
+  annualMonth           Int     @default(1)
+  annualDayOfMonth      Int     @default(1)
+  annualHour            Int     @default(8)
+  annualMinute          Int     @default(0)
+  annualEmailEnabled    Boolean @default(true)
+  annualWhatsappEnabled Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

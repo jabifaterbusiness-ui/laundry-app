@@ -1,0 +1,8 @@
+ALTER TABLE "financial_statement_configs"
+  ADD COLUMN "annualEnabled" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "annualMonth" INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN "annualDayOfMonth" INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN "annualHour" INTEGER NOT NULL DEFAULT 8,
+  ADD COLUMN "annualMinute" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "annualEmailEnabled" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN "annualWhatsappEnabled" BOOLEAN NOT NULL DEFAULT false;
