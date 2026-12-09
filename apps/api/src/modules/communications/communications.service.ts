@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { EmailDeliveryError, sendEmail } from "../email/email.service.js";
-import { sendWhatsAppText } from "../invoices/providers/whatsapp.provider.js";
+import { normalizeWhatsAppRecipient, sendWhatsAppText } from "../invoices/providers/whatsapp.provider.js";
 import { assertWhatsAppMessagingEnabled } from "../platform/platform-controls.middleware.js";
 import { replayPendingWhatsAppStatusEvents } from "../whatsapp/whatsapp-webhook.service.js";
 import { sendAutomatedWhatsAppTemplate } from "../whatsapp/whatsapp-templates.service.js";
@@ -91,9 +91,9 @@ async function deliverMessage(input: {
   if (input.channel === "WHATSAPP") {
     const customer = await prisma.customer.findFirst({
       where: { id: input.customerId, businessId: input.businessId },
-      select: { whatsappOptIn: true },
+      select: { whatsappOptIn: true, whatsappOptInAt: true, whatsappOptInSource: true },
     });
-    if (!customer?.whatsappOptIn) {
+    if (!customer?.whatsappOptIn || !customer.whatsappOptInAt || !customer.whatsappOptInSource) {
       return recordMissingDestination({
         businessId: input.businessId, customerId: input.customerId,
         ...(input.orderId ? { orderId: input.orderId } : {}),
@@ -102,7 +102,7 @@ async function deliverMessage(input: {
         ...(input.retryOfId ? { retryOfId: input.retryOfId } : {}),
         ...(input.retryAttempt !== undefined ? { retryAttempt: input.retryAttempt } : {}),
         retryPayload: getWhatsAppRetryPayload(input),
-        reason: "Customer has not explicitly opted in to WhatsApp messages. Record consent before sending business-initiated messages.",
+        reason: "Customer has no complete recorded WhatsApp consent (source and timestamp). Record consent before sending business-initiated messages.",
       });
     }
   }
@@ -611,15 +611,15 @@ export async function retryWhatsAppDelivery(
 
   const customer = await prisma.customer.findFirst({
     where: { id: source.customerId, businessId },
-    select: { whatsappOptIn: true, phone: true },
+    select: { whatsappOptIn: true, whatsappOptInAt: true, whatsappOptInSource: true, phone: true },
   });
-  if (!customer?.whatsappOptIn) {
+  if (!customer?.whatsappOptIn || !customer.whatsappOptInAt || !customer.whatsappOptInSource) {
     throw new AppError(
-      "Customer has not explicitly opted in to WhatsApp messages. Record consent before retrying.",
+      "Customer has no complete recorded WhatsApp consent (source and timestamp). Record consent before retrying.",
       422,
     );
   }
-  if (customer.phone !== source.destination) {
+  if (normalizeWhatsAppRecipient(customer.phone) !== normalizeWhatsAppRecipient(source.destination)) {
     throw new AppError(
       "Customer phone number has changed since this message was created. Confirm consent for the current number before retrying.",
       422,
@@ -729,7 +729,7 @@ export async function listCommunicationDeliveries(businessId: string, branchId: 
       retryOfId: true,
       retryAttempt: true,
       retryPayload: true,
-      customer: { select: { id: true, name: true, phone: true, whatsappOptIn: true } },
+      customer: { select: { id: true, name: true, phone: true, whatsappOptIn: true, whatsappOptInAt: true, whatsappOptInSource: true } },
       order: { select: { id: true, orderNumber: true } },
       campaign: { select: { id: true, title: true } },
       retries: { select: { id: true }, take: 1 },
@@ -739,7 +739,7 @@ export async function listCommunicationDeliveries(businessId: string, branchId: 
   });
 
   return deliveries.map(({ retryPayload, retries, ...delivery }) => {
-    const { phone, whatsappOptIn, ...customer } = delivery.customer;
+    const { phone, whatsappOptIn, whatsappOptInAt, whatsappOptInSource, ...customer } = delivery.customer;
     return {
       ...delivery,
       customer,
@@ -749,7 +749,9 @@ export async function listCommunicationDeliveries(businessId: string, branchId: 
         retryPayload !== null &&
         retries.length === 0 &&
         whatsappOptIn &&
-        phone === delivery.destination,
+        whatsappOptInAt !== null &&
+        whatsappOptInSource !== null &&
+        normalizeWhatsAppRecipient(phone) === normalizeWhatsAppRecipient(delivery.destination),
     };
   });
 }
