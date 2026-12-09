@@ -154,7 +154,7 @@ export function DataManagementPage() {
   const canImport =
     hasPermission(user, "migrations.view") &&
     hasPermission(user, "migrations.manage") &&
-    (securityRole === "BUSINESS_OWNER" || securityRole === "BRANCH_MANAGER");
+    securityRole === "BUSINESS_OWNER";
   const canManage = canExport || canRestore || canImport;
 
   const canViewConnections = hasPermission(user, "backups.connections.view");
@@ -806,6 +806,7 @@ export function DataManagementPage() {
           </div>
           <div id="data-management-import-panel" className="data-management-tool-content" hidden={!panelIsOpen("import")}>
             <p>Supported formats: DBF/FoxPro, CSV, JSON and Excel workbooks. ZIP backups containing these files are inspected automatically.</p>
+            <p>Customer records imported from legacy systems remain unassigned to a branch until a business owner reviews and assigns their branch access.</p>
             <label className="data-management-file-label">Choose a backup file
               <input type="file" accept=".zip,.dbf,.csv,.json,.xlsx,.xls" onChange={(e) => setMigrationFile(e.target.files?.[0] ?? null)} />
             </label>
