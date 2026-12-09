@@ -489,11 +489,15 @@ async function processPeriodForBusinesses(
     try {
       await processBusinessPeriod(business, platformConfig, periodForBusiness(type, now, business));
     } catch (error) {
-      logger.error({
+      const context = {
         errorType: safeErrorType(error),
         businessId: business.id,
-        periodType: type,
-      }, "Financial statement processing failed");
+        ...(type === "monthly" ? {} : { periodType: type }),
+      };
+      const message = type === "monthly"
+        ? "Monthly financial statement processing failed"
+        : type.charAt(0).toUpperCase() + type.slice(1) + " financial statement processing failed";
+      logger.error(context, message);
     }
   }
 }
