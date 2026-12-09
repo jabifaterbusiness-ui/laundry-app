@@ -196,6 +196,7 @@ function renderPage(
     accessToken: "token",
     user: {
       id: "user-1",
+      businessId: "business-1",
       fullName: "Business Owner",
       role: "BUSINESS_OWNER",
       permissions,
@@ -409,6 +410,32 @@ describe("FinancePage", () => {
 
     confirmSpy.mockRestore();
     promptSpy.mockRestore();
+  });
+
+  it("reloads business-wide delivery data when the authenticated business changes", async () => {
+    renderPage(["reports.view", "expenses.view", "reports.manage"]);
+
+    await waitFor(() => {
+      expect(mockedFinanceApi.getFinancialStatementConfig).toHaveBeenCalledOnce();
+      expect(mockedFinanceApi.listFinancialStatementRecipients).toHaveBeenCalledOnce();
+      expect(mockedUsersApi.listUsers).toHaveBeenCalledOnce();
+    });
+
+    useAuthStore.setState({
+      user: {
+        id: "user-2",
+        businessId: "business-2",
+        fullName: "Second Business Owner",
+        role: "BUSINESS_OWNER",
+        permissions: ["reports.view", "expenses.view", "reports.manage"],
+      },
+    } as never);
+
+    await waitFor(() => {
+      expect(mockedFinanceApi.getFinancialStatementConfig).toHaveBeenCalledTimes(2);
+      expect(mockedFinanceApi.listFinancialStatementRecipients).toHaveBeenCalledTimes(2);
+      expect(mockedUsersApi.listUsers).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("renders financial statement delivery settings and recipients", async () => {
