@@ -196,7 +196,7 @@ enabled: Boolean(accessToken && businessId && userId && canViewReports && !permi
 
   const deliveryRecipientsQuery = useQuery({
     queryKey: ["finance", "delivery-recipients", businessId, userId],
-enabled: Boolean(accessToken && canViewReports && !permissionsRefreshing),
+enabled: Boolean(accessToken && businessId && userId && canViewReports && !permissionsRefreshing),
     queryFn: () => listFinancialStatementRecipients({ accessToken }),
   });
 
