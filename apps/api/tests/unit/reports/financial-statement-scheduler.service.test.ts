@@ -684,7 +684,7 @@ describe("financial statement scheduler", () => {
     expect(generationMock.generateBusinessFinancialStatement).toHaveBeenCalledWith({
       businessId: "business-1",
       from: new Date("2026-08-31T23:00:00.000Z"),
-      to: new Date("2026-09-01T22:59:59.999Z"),
+      to: new Date("2026-09-01T23:00:00.000Z"),
     });
     expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       subject: "Laundry Angel — Daily Financial Statement — September 1, 2026",
@@ -722,7 +722,7 @@ describe("financial statement scheduler", () => {
     expect(generationMock.generateBusinessFinancialStatement).toHaveBeenCalledWith({
       businessId: "business-1",
       from: new Date("2025-12-31T23:00:00.000Z"),
-      to: new Date("2026-12-31T22:59:59.999Z"),
+      to: new Date("2026-12-31T23:00:00.000Z"),
     });
     expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       subject: "Laundry Angel — Annual Financial Statement — 2026",

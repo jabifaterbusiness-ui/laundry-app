@@ -12,8 +12,8 @@ export interface GenerateBusinessFinancialStatementInput
 export async function generateBusinessFinancialStatement(
   input: GenerateBusinessFinancialStatementInput,
 ) {
-  if (input.from > input.to) {
-    throw new Error("Financial statement start date cannot be after end date");
+  if (input.from >= input.to) {
+    throw new Error("Financial statement start date must be before the exclusive end boundary");
   }
 
   const business = await prisma.business.findUnique({

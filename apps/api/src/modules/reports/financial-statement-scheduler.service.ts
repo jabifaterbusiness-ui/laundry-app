@@ -122,7 +122,7 @@ function previousDayRange(now: Date, timezone: string) {
   const previousDayStart = zonedMidnightUtc(previousYear, previousMonth, timezone, previousDay);
   return {
     from: previousDayStart,
-    to: new Date(currentDayStart.getTime() - 1),
+    to: currentDayStart,
     year: previousYear,
     month: previousMonth,
     day: previousDay,
@@ -136,7 +136,7 @@ function previousYearRange(now: Date, timezone: string) {
   const previousYearStart = zonedMidnightUtc(previousYear, 1, timezone);
   return {
     from: previousYearStart,
-    to: new Date(currentYearStart.getTime() - 1),
+    to: currentYearStart,
     year: previousYear,
   };
 }

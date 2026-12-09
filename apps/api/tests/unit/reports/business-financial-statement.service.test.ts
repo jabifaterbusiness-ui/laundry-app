@@ -102,7 +102,7 @@ describe("getBusinessFinancialStatement", () => {
   it("consolidates revenue, refunds, expenses and payroll across all branches", async () => {
     const report = await getBusinessFinancialStatement("business-1", {
       from: new Date("2026-09-01T00:00:00Z"),
-      to: new Date("2026-09-30T23:59:59Z"),
+      to: new Date("2026-10-01T00:00:00Z"),
     });
 
     expect(report.revenue).toEqual({
@@ -136,10 +136,35 @@ describe("getBusinessFinancialStatement", () => {
     });
   });
 
+  it("uses an exclusive end boundary for every source query", async () => {
+    const from = new Date("2026-09-01T00:00:00Z");
+    const to = new Date("2026-10-01T00:00:00Z");
+
+    await getBusinessFinancialStatement("business-1", { from, to });
+
+    expect(prismaMock.invoice.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ createdAt: { gte: from, lt: to } }),
+    }));
+    expect(prismaMock.payment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ createdAt: { gte: from, lt: to } }),
+    }));
+    expect(prismaMock.expense.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ recognizedAt: { gte: from, lt: to } }),
+    }));
+    expect(prismaMock.payrollRecord.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        payrollPeriod: expect.objectContaining({
+          periodStart: { gte: from },
+          periodEnd: { lt: to },
+        }),
+      }),
+    }));
+  });
+
   it("does not apply branch filtering to the consolidated queries", async () => {
     await getBusinessFinancialStatement("business-1", {
       from: new Date("2026-09-01T00:00:00Z"),
-      to: new Date("2026-09-30T23:59:59Z"),
+      to: new Date("2026-10-01T00:00:00Z"),
     });
 
     expect(prismaMock.invoice.findMany).toHaveBeenCalledWith(
@@ -192,7 +217,7 @@ describe("getBusinessFinancialStatement", () => {
 
     const report = await getBusinessFinancialStatement("business-1", {
       from: new Date("2026-09-01T00:00:00Z"),
-      to: new Date("2026-09-30T23:59:59Z"),
+      to: new Date("2026-10-01T00:00:00Z"),
     });
 
     expect(report.expenses.total).toBe(40000);
@@ -205,8 +230,16 @@ describe("getBusinessFinancialStatement", () => {
         from: new Date("2026-10-01T00:00:00Z"),
         to: new Date("2026-09-01T00:00:00Z"),
       }),
-    ).rejects.toThrow("The statement start date must be before the end date");
+    ).rejects.toThrow("The statement start date must be before the exclusive end boundary");
 
     expect(prismaMock.invoice.findMany).not.toHaveBeenCalled();
   });
+  it("rejects an empty date range", async () => {
+    const boundary = new Date("2026-10-01T00:00:00Z");
+    await expect(
+      getBusinessFinancialStatement("business-1", { from: boundary, to: boundary }),
+    ).rejects.toThrow("The statement start date must be before the exclusive end boundary");
+    expect(prismaMock.invoice.findMany).not.toHaveBeenCalled();
+  });
+
 });

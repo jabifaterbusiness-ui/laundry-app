@@ -26,7 +26,7 @@ import { generateBusinessFinancialStatement } from "../../../src/modules/reports
 
 describe("generateBusinessFinancialStatement", () => {
   const from = new Date("2026-08-01T00:00:00.000Z");
-  const to = new Date("2026-08-31T23:59:59.999Z");
+  const to = new Date("2026-09-01T00:00:00.000Z");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -161,8 +161,17 @@ describe("generateBusinessFinancialStatement", () => {
         to: from,
       }),
     ).rejects.toThrow(
-      "Financial statement start date cannot be after end date",
+      "Financial statement start date must be before the exclusive end boundary",
     );
+
+    expect(prismaMock.business.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatement.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty date range before querying the database", async () => {
+    await expect(
+      generateBusinessFinancialStatement({ businessId: "business-1", from, to: from }),
+    ).rejects.toThrow("Financial statement start date must be before the exclusive end boundary");
 
     expect(prismaMock.business.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.financialStatement.upsert).not.toHaveBeenCalled();
