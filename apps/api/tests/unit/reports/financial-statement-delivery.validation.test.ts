@@ -27,6 +27,16 @@ describe("financial statement delivery configuration validation", () => {
     expect(financialStatementConfigSchema.parse(validConfig)).toEqual(validConfig);
   });
 
+  it("rejects monthly, daily and annual WhatsApp delivery until approved statement templates exist", () => {
+    for (const field of ["whatsappEnabled", "dailyWhatsappEnabled", "annualWhatsappEnabled"] as const) {
+      expect(financialStatementConfigSchema.safeParse({
+        ...validConfig,
+        [field]: true,
+      }).success).toBe(false);
+    }
+    expect(financialStatementConfigSchema.safeParse(validConfig).success).toBe(true);
+  });
+
   it("requires a delivery channel when annual delivery is enabled", () => {
     expect(financialStatementConfigSchema.safeParse({
       ...validConfig,

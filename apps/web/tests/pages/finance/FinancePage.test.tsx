@@ -488,7 +488,7 @@ describe("FinancePage", () => {
     expect(dailyMinute).toHaveValue(25);
   });
 
-  it("saves financial statement delivery settings with the selected schedule and channels", async () => {
+  it("saves supported statement schedules while keeping unsupported WhatsApp channels disabled", async () => {
     const user = userEvent.setup();
 
     renderPage([
@@ -524,9 +524,10 @@ describe("FinancePage", () => {
     await user.clear(minuteInput);
     await user.type(minuteInput, "30");
 
-    await user.click(await within(section).findByRole("checkbox", {
-      name: "WhatsApp",
-    }));
+    expect(await within(section).findByRole("checkbox", { name: "WhatsApp" })).toBeDisabled();
+    expect(within(section).getByRole("checkbox", { name: "Daily WhatsApp" })).toBeDisabled();
+    expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeDisabled();
+    expect(within(section).getByRole("note")).toHaveTextContent(/approved staff statement-template workflow/i);
 
     await user.click(
       within(section).getByRole("button", {
@@ -544,7 +545,7 @@ describe("FinancePage", () => {
           hour: 9,
           minute: 30,
           emailEnabled: true,
-          whatsappEnabled: true,
+          whatsappEnabled: false,
           dailyEnabled: false,
           dailyHour: 8,
           dailyMinute: 0,

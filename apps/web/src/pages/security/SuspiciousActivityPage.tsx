@@ -1177,6 +1177,20 @@ export function SuspiciousActivityPage() {
     );
   }, [eventOrder, draftEventOrder, isCustomizingOrder]);
 
+  const categoryGroups = useMemo(() => {
+    const grouped = new Map<string, ActivityDefinition[]>();
+    for (const definition of orderedDefinitions) {
+      const category = getActivityCategory(definition);
+      const entries = grouped.get(category) ?? [];
+      entries.push(definition);
+      grouped.set(category, entries);
+    }
+    const selectedOrder = isCustomizingOrder ? draftCategoryOrder : categoryOrder;
+    return selectedOrder
+      .map((category) => ({ category, definitions: grouped.get(category) ?? [] }))
+      .filter((group) => group.definitions.length > 0);
+  }, [orderedDefinitions, categoryOrder, draftCategoryOrder, isCustomizingOrder]);
+
   useEffect(() => {
     if (!user?.id || !activeBranchId) {
       setCategoryOrder([...DEFAULT_ACTIVITY_CATEGORY_ORDER]);
@@ -1207,11 +1221,30 @@ export function SuspiciousActivityPage() {
     setIsCustomizingOrder(false);
   }, [user?.id, activeBranchId]);
 
+  function moveCategory(category: string, direction: -1 | 1) {
+    setDraftCategoryOrder((current) => {
+      const index = current.indexOf(category);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return next;
+    });
+  }
+
   function moveEventToEdge(eventId: string, edge: "top" | "bottom") {
     setDraftEventOrder((current) => {
       const remaining = current.filter((id) => id !== eventId);
       return edge === "top" ? [eventId, ...remaining] : [...remaining, eventId];
     });
+    const definition = ACTIVITY_DEFINITIONS.find((item) => item.id === eventId);
+    if (definition) {
+      const category = getActivityCategory(definition);
+      setDraftCategoryOrder((current) => {
+        const remaining = current.filter((item) => item !== category);
+        return edge === "top" ? [category, ...remaining] : [...remaining, category];
+      });
+    }
   }
 
   function moveEventToPosition(sourceId: string, targetId: string) {
@@ -1223,6 +1256,21 @@ export function SuspiciousActivityPage() {
       remaining.splice(targetIndex, 0, sourceId);
       return remaining;
     });
+    const sourceDefinition = ACTIVITY_DEFINITIONS.find((item) => item.id === sourceId);
+    const targetDefinition = ACTIVITY_DEFINITIONS.find((item) => item.id === targetId);
+    if (sourceDefinition && targetDefinition) {
+      const sourceCategory = getActivityCategory(sourceDefinition);
+      const targetCategory = getActivityCategory(targetDefinition);
+      if (sourceCategory !== targetCategory) {
+        setDraftCategoryOrder((current) => {
+          const remaining = current.filter((item) => item !== sourceCategory);
+          const targetIndex = remaining.indexOf(targetCategory);
+          if (targetIndex < 0) return current;
+          remaining.splice(targetIndex, 0, sourceCategory);
+          return remaining;
+        });
+      }
+    }
   }
 
   function saveCategoryOrder() {
@@ -1446,9 +1494,34 @@ export function SuspiciousActivityPage() {
             </div>
 
             <div className="suspicious-activity-category-list">
-              <div className="suspicious-activity-event-grid">
-                {orderedDefinitions.map((definition, definitionIndex) => {
-                  const category = getActivityCategory(definition);
+              {categoryGroups.map(({ category, definitions }, categoryIndex) => (
+                <section className="suspicious-activity-category-section" key={category}>
+                  <header className="suspicious-activity-category-heading">
+                    <h3>{getCategoryLabel(category)}</h3>
+                    {isCustomizingOrder ? (
+                      <div className="suspicious-activity-category-reorder-actions">
+                        <button
+                          type="button"
+                          aria-label={`Move ${getCategoryLabel(category)} up`}
+                          disabled={categoryIndex === 0}
+                          onClick={() => moveCategory(category, -1)}
+                        >
+                          Move up
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${getCategoryLabel(category)} down`}
+                          disabled={categoryIndex === categoryGroups.length - 1}
+                          onClick={() => moveCategory(category, 1)}
+                        >
+                          Move down
+                        </button>
+                      </div>
+                    ) : null}
+                  </header>
+                  <div className="suspicious-activity-event-grid">
+                    {definitions.map((definition) => {
+                      const definitionIndex = orderedDefinitions.findIndex((item) => item.id === definition.id);
                   const activitySummary = activityCounts.get(definition.id);
                   const count = activitySummary?.count ?? 0;
                   const latestActivityId = activitySummary?.latestActivityId ?? null;
@@ -1589,8 +1662,10 @@ export function SuspiciousActivityPage() {
                       ) : null}
                     </div>
                   );
-                })}
-              </div>
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           </section>
 

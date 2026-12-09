@@ -104,6 +104,7 @@ import {
   stopFinancialStatementScheduler,
 } from "../../../src/modules/reports/financial-statement-scheduler.service.js";
 import { EmailDeliveryError } from "../../../src/modules/email/email.service.js";
+import { financialStatementConfigSchema } from "../../../src/modules/reports/financial-statement-delivery.validation.js";
 
 describe("financial statement scheduler", () => {
   const now = new Date("2026-09-01T07:59:00.000Z");
@@ -367,7 +368,7 @@ describe("financial statement scheduler", () => {
     );
   });
 
-  it("delivers WhatsApp when WhatsApp delivery is enabled", async () => {
+  it("does not attempt unsupported staff WhatsApp statement delivery", async () => {
     prismaMock.platformConfig.upsert.mockResolvedValue({
       id: "00000000-0000-4000-8000-000000000001",
       allowNewBusinessRegistration: true,
@@ -416,17 +417,8 @@ describe("financial statement scheduler", () => {
     );
 
     expect(emailMock.sendEmail).not.toHaveBeenCalled();
-
-    expect(whatsappMock.sendWhatsAppReceipt).toHaveBeenCalledWith(
-      expect.objectContaining({
-        businessId: "business-1",
-        recipientConsentVerified: true,
-        to: "+2348012345678",
-        image: expect.any(Buffer),
-        caption:
-          "Laundry Angel — Monthly Financial Statement — August 2026",
-      }),
-    );
+    expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
   });
 
   it("does not resend a delivery already marked SENT", async () => {
@@ -781,7 +773,7 @@ describe("financial statement scheduler", () => {
     expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
   });
 
-  it("uses the existing WhatsApp image delivery for daily statements", async () => {
+  it("does not attempt unsupported daily staff WhatsApp statement delivery", async () => {
     prismaMock.business.findMany.mockResolvedValue([{
       ...business,
       financialStatementConfig: {
@@ -808,13 +800,8 @@ describe("financial statement scheduler", () => {
 
     await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
 
-    expect(whatsappMock.sendWhatsAppReceipt).toHaveBeenCalledWith(expect.objectContaining({
-      businessId: "business-1",
-      recipientConsentVerified: true,
-      to: "+2348012345678",
-      image: expect.any(Buffer),
-      caption: "Laundry Angel — Daily Financial Statement — September 1, 2026",
-    }));
+    expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
     expect(emailMock.sendEmail).not.toHaveBeenCalled();
   });
 

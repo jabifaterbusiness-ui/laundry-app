@@ -255,19 +255,19 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
           hour: Number(deliveryHour),
           minute: Number(deliveryMinute),
           emailEnabled: deliveryEmailEnabled,
-          whatsappEnabled: deliveryWhatsappEnabled,
+          whatsappEnabled: false,
           dailyEnabled: dailyDeliveryEnabled,
           dailyHour: Number(dailyDeliveryHour),
           dailyMinute: Number(dailyDeliveryMinute),
           dailyEmailEnabled: dailyDeliveryEmailEnabled,
-          dailyWhatsappEnabled: dailyDeliveryWhatsappEnabled,
+          dailyWhatsappEnabled: false,
           annualEnabled: annualDeliveryEnabled,
           annualMonth: Number(annualDeliveryMonth),
           annualDayOfMonth: Number(annualDeliveryDay),
           annualHour: Number(annualDeliveryHour),
           annualMinute: Number(annualDeliveryMinute),
           annualEmailEnabled: annualDeliveryEmailEnabled,
-          annualWhatsappEnabled: annualDeliveryWhatsappEnabled,
+          annualWhatsappEnabled: false,
         },
         { accessToken },
       );
@@ -278,19 +278,19 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
       setDeliveryHour(String(config.hour));
       setDeliveryMinute(String(config.minute));
       setDeliveryEmailEnabled(config.emailEnabled);
-      setDeliveryWhatsappEnabled(config.whatsappEnabled);
+      setDeliveryWhatsappEnabled(false);
       setDailyDeliveryEnabled(config.dailyEnabled);
       setDailyDeliveryHour(String(config.dailyHour));
       setDailyDeliveryMinute(String(config.dailyMinute));
       setDailyDeliveryEmailEnabled(config.dailyEmailEnabled);
-      setDailyDeliveryWhatsappEnabled(config.dailyWhatsappEnabled);
+      setDailyDeliveryWhatsappEnabled(false);
       setAnnualDeliveryEnabled(config.annualEnabled);
       setAnnualDeliveryMonth(String(config.annualMonth));
       setAnnualDeliveryDay(String(config.annualDayOfMonth));
       setAnnualDeliveryHour(String(config.annualHour));
       setAnnualDeliveryMinute(String(config.annualMinute));
       setAnnualDeliveryEmailEnabled(config.annualEmailEnabled);
-      setAnnualDeliveryWhatsappEnabled(config.annualWhatsappEnabled);
+      setAnnualDeliveryWhatsappEnabled(false);
       setDeliveryMessage("Delivery settings saved.");
       await queryClient.invalidateQueries({
         queryKey: ["finance", "delivery-config"],
@@ -621,6 +621,7 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
+                <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
 
                   if (
                     deliveryEnabled &&
@@ -746,7 +747,8 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                     <label>
                       <input
                         type="checkbox"
-                        checked={deliveryWhatsappEnabled}
+                        checked={false}
+                        disabled
                         onChange={(event) =>
                           setDeliveryWhatsappEnabled(event.target.checked)
                         }
@@ -836,7 +838,8 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                     <label>
                       <input
                         type="checkbox"
-                        checked={dailyDeliveryWhatsappEnabled}
+                        checked={false}
+                        disabled
                         aria-label="Daily WhatsApp"
                         onChange={(event) =>
                           setDailyDeliveryWhatsappEnabled(event.target.checked)
@@ -905,7 +908,8 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
                   </p>
                   <p>
                     <label>
-                      <input type="checkbox" checked={annualDeliveryWhatsappEnabled}
+                      <input type="checkbox" checked={false}
+                        disabled
                         aria-label="Annual WhatsApp"
                         onChange={(event) => setAnnualDeliveryWhatsappEnabled(event.target.checked)} />{" "}
                       WhatsApp
@@ -938,6 +942,7 @@ enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
               Only enabled recipients receive scheduled financial statements.
               The active Business Owner must remain a recipient.
             </p>
+            <p role="note">Recording a recipient's consent does not enable statement WhatsApp delivery yet; an approved statement template is still required.</p>
 
             {canManageReports && (
               <form
