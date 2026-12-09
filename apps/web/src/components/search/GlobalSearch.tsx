@@ -44,13 +44,13 @@ function findExactIdentifierMatches(
   const normalizedQuery = query
     .trim()
     .replace(/^(order|invoice|payment|refund)\s*/i, "")
-    .replace(/^#\s*/, "")
+    .replace(/^[#·]\s*/, "")
     .toUpperCase();
 
   if (!normalizedQuery) return [];
 
   return results.filter((result) => {
-    const identifier = result.title.match(/^(Order|Invoice|Payment|Refund)\s*#\s*(.+)$/i)?.[2];
+    const identifier = result.title.match(/^(Order|Invoice|Payment|Refund)\s*(?:#|·)\s*(.+)$/i)?.[2];
     return identifier?.trim().toUpperCase() === normalizedQuery;
   });
 }
