@@ -19,6 +19,7 @@ interface DetectedTable {
   tableName?: string;
   sizeBytes: number;
   sha256: string;
+  unsupportedReason?: string;
 }
 
 export interface CustomerFieldMapping {
@@ -156,7 +157,18 @@ function parseFile(name: string, buffer: Buffer, memoBuffer?: Buffer): DetectedT
 
 function parseSource(sourceName: string, buffer: Buffer): DetectedTable[] {
   if (path.extname(sourceName).toLowerCase() !== ".zip") {
-    return parseFile(sourceName, buffer);
+    try {
+      return parseFile(sourceName, buffer);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message.includes("does not contain customer records") ||
+          error.message.includes("no usable record objects"))
+      ) {
+        throw new AppError(error.message, 422);
+      }
+      throw error;
+    }
   }
 
   const entries = readZip(buffer);
@@ -199,6 +211,36 @@ function parseSource(sourceName: string, buffer: Buffer): DetectedTable[] {
 
     if (![".csv", ".json", ".xlsx", ".xls"].includes(ext)) continue;
 
+    if (ext === ".json") {
+      try {
+        tables.push(...parseFile(entry.path, entry.data));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unsupported JSON structure";
+        if (
+          !message.includes("does not contain customer records") &&
+          !message.includes("no usable record objects")
+        ) {
+          throw error;
+        }
+        const value: unknown = JSON.parse(entry.data.toString("utf8"));
+        const headers =
+          value !== null && typeof value === "object" && !Array.isArray(value)
+            ? Object.keys(value)
+            : [];
+        tables.push({
+          fileName: entry.path,
+          format: "json",
+          rows: [],
+          headers,
+          tableName: path.basename(entry.path, ext).toUpperCase(),
+          sizeBytes: entry.data.length,
+          sha256: createHash("sha256").update(entry.data).digest("hex"),
+          unsupportedReason: message,
+        });
+      }
+      continue;
+    }
+
     tables.push(...parseFile(entry.path, entry.data));
   }
 
@@ -224,7 +266,7 @@ function analyzeTables(tables: DetectedTable[], customerMapping?: CustomerFieldM
   for (const table of tables) {
     summary.records += table.rows.length;
     if (!isCustomerTable(table)) {
-      summary.unsupported.push({ file: table.fileName, table: table.tableName ?? "unknown", rows: table.rows.length, reason: "No importer is currently registered for this entity/table. The records are preserved in the source backup and will not be silently discarded." });
+      summary.unsupported.push({ file: table.fileName, table: table.tableName ?? "unknown", rows: table.rows.length, reason: table.unsupportedReason ?? "No importer is currently registered for this entity/table. The records are preserved in the source backup and will not be silently discarded." });
       continue;
     }
     let invalid = 0;
