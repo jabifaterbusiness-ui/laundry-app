@@ -91,13 +91,27 @@ export async function getJob(req: Request, res: Response) {
 export async function importJob(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const input = importSchema.parse(req.body);
-const result = await importMigrationJob({
-  businessId,
-  userId: req.user!.id,
-  jobId: req.params.id!,
-  duplicatePolicy: input.duplicatePolicy,
-  ...(input.mapping ? { mapping: input.mapping } : {}),
-});
+  const userId = req.user!.id;
+  const jobId = req.params.id!;
+  const result = await importMigrationJob({
+    businessId,
+    userId,
+    jobId,
+    duplicatePolicy: input.duplicatePolicy,
+    ...(input.mapping ? { mapping: input.mapping } : {}),
+  });
+  await recordAuditEvent({
+    action: "migration.imported",
+    entityType: "MigrationJob",
+    entityId: jobId,
+    businessId,
+    actorUserId: userId,
+    correlationId: req.correlationId ?? null,
+    metadata: {
+      duplicatePolicy: input.duplicatePolicy,
+      ...result.imported,
+    },
+  });
   res.status(200).json(result);
 }
 
