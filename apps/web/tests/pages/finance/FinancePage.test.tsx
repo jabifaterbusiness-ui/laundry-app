@@ -59,6 +59,13 @@ const deliveryConfig = {
   dailyMinute: 0,
   dailyEmailEnabled: true,
   dailyWhatsappEnabled: false,
+  annualEnabled: false,
+  annualMonth: 1,
+  annualDayOfMonth: 1,
+  annualHour: 8,
+  annualMinute: 0,
+  annualEmailEnabled: true,
+  annualWhatsappEnabled: false,
   createdAt: "2026-09-01T08:00:00.000Z",
   updatedAt: "2026-09-01T08:00:00.000Z",
 };
@@ -424,6 +431,12 @@ describe("FinancePage", () => {
 
     expect(
       await screen.findByRole("checkbox", {
+        name: "Automatically send the previous calendar year’s financial statement",
+      }),
+    ).not.toBeChecked();
+
+    expect(
+      await screen.findByRole("checkbox", {
       name: "Email",
     }),
     ).toBeChecked();
@@ -537,6 +550,13 @@ describe("FinancePage", () => {
           dailyMinute: 0,
           dailyEmailEnabled: true,
           dailyWhatsappEnabled: false,
+          annualEnabled: false,
+          annualMonth: 1,
+          annualDayOfMonth: 1,
+          annualHour: 8,
+          annualMinute: 0,
+          annualEmailEnabled: true,
+          annualWhatsappEnabled: false,
         },
         { accessToken: "token" },
       );
