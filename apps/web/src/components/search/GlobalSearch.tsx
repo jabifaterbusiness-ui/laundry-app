@@ -128,7 +128,6 @@ export function GlobalSearch() {
   const groups = groupResults(results);
   const exactIdentifierMatches = findExactIdentifierMatches(results, trimmedQuery);
   const exactIdentifierMatch = exactIdentifierMatches.length === 1 ? exactIdentifierMatches[0] : undefined;
-  const exactIdentifierIsAmbiguous = exactIdentifierMatches.length > 1;
   const hasOrderCandidate = results.some((result) => result.type === "ORDER");
   const isOrderNumberQuery =
     /^(?:order\s*)?#?\s*[a-z0-9-]*\d[a-z0-9-]*$/i.test(
