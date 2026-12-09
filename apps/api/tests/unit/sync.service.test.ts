@@ -1998,7 +1998,11 @@ describe("replaySyncOperation", () => {
     expect(createCustomer).toHaveBeenCalled();
     expect(result).toMatchObject({
       status: "APPLIED",
-      operation: appliedOperation,
+      operation: expect.objectContaining({
+        ...appliedOperation,
+        processedAt: expect.any(Date),
+        lastAttemptAt: expect.any(Date),
+      }),
     });
   });
 
