@@ -74,6 +74,8 @@ function label(value: string): string {
 export function FinancePage() {
   const queryClient = useQueryClient();
   const { accessToken, activeBranchId, user, setUser } = useAuthStore();
+  const businessId = user?.businessId ?? null;
+  const userId = user?.id ?? null;
 
   const [from, setFrom] = useState(startOfCurrentMonth);
   const [to, setTo] = useState(() => dateInputValue(new Date()));
@@ -162,8 +164,8 @@ export function FinancePage() {
   }, [accessToken, setUser]);
 
   const statementQuery = useQuery({
-    queryKey: ["finance", "statement", activeBranchId, from, to],
-enabled: Boolean(accessToken && activeBranchId && canViewReports && !permissionsRefreshing),
+    queryKey: ["finance", "statement", businessId, userId, activeBranchId, from, to],
+enabled: Boolean(accessToken && businessId && userId && activeBranchId && canViewReports && !permissionsRefreshing),
     queryFn: () =>
       getFinancialStatement(
         { from, to },
@@ -173,8 +175,8 @@ enabled: Boolean(accessToken && activeBranchId && canViewReports && !permissions
   });
 
   const expensesQuery = useQuery({
-    queryKey: ["finance", "expenses", activeBranchId, expenseFilterCategory, status],
-enabled: Boolean(accessToken && activeBranchId && canViewExpenses && !permissionsRefreshing),
+    queryKey: ["finance", "expenses", businessId, userId, activeBranchId, expenseFilterCategory, status],
+enabled: Boolean(accessToken && businessId && userId && activeBranchId && canViewExpenses && !permissionsRefreshing),
     queryFn: () =>
       listExpenses(
         {
@@ -187,20 +189,20 @@ enabled: Boolean(accessToken && activeBranchId && canViewExpenses && !permission
   });
 
   const deliveryConfigQuery = useQuery({
-    queryKey: ["finance", "delivery-config"],
-enabled: Boolean(accessToken && canViewReports && !permissionsRefreshing),
+    queryKey: ["finance", "delivery-config", businessId, userId],
+enabled: Boolean(accessToken && businessId && userId && canViewReports && !permissionsRefreshing),
     queryFn: () => getFinancialStatementConfig({ accessToken }),
   });
 
   const deliveryRecipientsQuery = useQuery({
-    queryKey: ["finance", "delivery-recipients"],
+    queryKey: ["finance", "delivery-recipients", businessId, userId],
 enabled: Boolean(accessToken && canViewReports && !permissionsRefreshing),
     queryFn: () => listFinancialStatementRecipients({ accessToken }),
   });
 
   const recipientUsersQuery = useQuery({
-    queryKey: ["finance", "delivery-users", recipientSearch],
-enabled: Boolean(accessToken && canManageReports && !permissionsRefreshing),
+    queryKey: ["finance", "delivery-users", businessId, userId, recipientSearch],
+enabled: Boolean(accessToken && businessId && userId && canManageReports && !permissionsRefreshing),
     queryFn: () =>
       listUsers({
         accessToken: accessToken as string,
