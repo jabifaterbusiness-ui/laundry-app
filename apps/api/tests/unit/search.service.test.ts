@@ -60,6 +60,57 @@ describe("globalSearch", () => {
     inventoryMovementFindMany.mockResolvedValue([]);
   });
 
+  it("returns payment matches within the active branch and customer visibility scope", async () => {
+    paymentFindMany.mockResolvedValue([
+      {
+        id: "payment-1",
+        amount: 12500,
+        method: "TRANSFER",
+        status: "POSTED",
+        type: "PAYMENT",
+        reference: "BANK-REF-42",
+        invoice: {
+          invoiceNumber: "00042",
+          customerName: "Ada Laundry",
+        },
+      },
+    ] as never);
+
+    const results = await globalSearch(
+      USER_A,
+      "STAFF",
+      BUSINESS_A,
+      BRANCH_A,
+      { q: "BANK-REF-42", limit: 10 },
+    );
+
+    expect(paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: BUSINESS_A,
+          branchId: BRANCH_A,
+          invoice: expect.objectContaining({
+            is: expect.objectContaining({
+              branchId: BRANCH_A,
+            }),
+          }),
+          OR: expect.arrayContaining([
+            expect.objectContaining({
+              reference: { contains: "BANK-REF-42", mode: "insensitive" },
+            }),
+          ]),
+        }),
+      }),
+    );
+    expect(results).toContainEqual({
+      type: "PAYMENT",
+      id: "payment-1",
+      title: "Payment · BANK-REF-42",
+      subtitle: "Ada Laundry · Invoice #00042 · POSTED",
+      href: "/payments?paymentId=payment-1",
+    });
+  });
+
   it("returns customer, matching order, and matching invoice results together", async () => {
     customerFindMany.mockResolvedValue([
       {

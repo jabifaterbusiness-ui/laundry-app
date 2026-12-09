@@ -110,6 +110,28 @@ describe("SuspiciousActivityPage", () => {
     ).toHaveAttribute("data-activity-sort-id", "stock-adjusted");
   });
 
+  it("lets authorized users reorder activity categories and remembers the branch-specific order", async () => {
+    mockedListSuspiciousActivity.mockResolvedValue([]);
+    const { unmount } = renderPage();
+
+    await screen.findByRole("heading", { name: "Backups & Recovery" });
+    fireEvent.click(screen.getByRole("button", { name: "Customize activity order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Inventory down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save order" }));
+
+    const savedOrder = JSON.parse(
+      localStorage.getItem("laundry-app:suspicious-activity-order:manager-1:branch-1") ?? "[]",
+    ) as string[];
+    expect(savedOrder.indexOf("security")).toBe(savedOrder.indexOf("inventory") - 1);
+
+    unmount();
+    const reloaded = renderPage();
+    const headings = await reloaded.findAllByRole("heading", { level: 3 });
+    expect(headings[0]).toHaveTextContent("Backups & Recovery");
+    expect(headings[1]).toHaveTextContent("Security & Authentication");
+    expect(headings[2]).toHaveTextContent("Inventory");
+  });
+
   it("moves an individual event type directly to the top or bottom of the global list and persists the order", async () => {
     mockedListSuspiciousActivity.mockResolvedValue([]);
     renderPage();

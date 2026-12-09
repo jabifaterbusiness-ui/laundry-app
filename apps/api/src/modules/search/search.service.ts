@@ -227,15 +227,50 @@ export async function globalSearch(
           where: {
             businessId,
             branchId,
+            invoice: {
+              is: {
+                businessId,
+                branchId,
+                order: {
+                  is: {
+                    businessId,
+                    branchId,
+                    customer: {
+                      is: {
+                        businessId,
+                        OR: [
+                          { ownerBranchId: { in: customerScope.ownerBranchIds } },
+                          { id: { in: customerScope.resourceIds } },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
             OR: [
               { id: { contains: query, mode: "insensitive" } },
               { reference: { contains: query, mode: "insensitive" } },
-              ...referenceWhere(["reference"], query),
+              { note: { contains: query, mode: "insensitive" } },
+              { invoice: { is: { invoiceNumber: { contains: query, mode: "insensitive" } } } },
+              { invoice: { is: { customerName: { contains: query, mode: "insensitive" } } } },
+              { invoice: { is: { order: { is: { orderNumber: { contains: query, mode: "insensitive" } } } } } },
+              { invoice: { is: { order: { is: { customer: { is: { name: { contains: query, mode: "insensitive" } } } } } } } },
+              { invoice: { is: { order: { is: { customer: { is: { phone: { contains: query } } } } } } } },
+              { invoice: { is: { order: { is: { customer: { is: { email: { contains: query, mode: "insensitive" } } } } } } },
             ],
           },
           orderBy: { createdAt: "desc" },
           take,
-          select: { id: true, reference: true, type: true, status: true },
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            status: true,
+            type: true,
+            reference: true,
+            invoice: { select: { invoiceNumber: true, customerName: true } },
+          },
         })
       : Promise.resolve([]),
     permissions.branches
@@ -344,10 +379,43 @@ export async function globalSearch(
       : Promise.resolve([]),
     permissions.payments && referenceVariants(query).length > 0
       ? prisma.payment.findMany({
-          where: { businessId, branchId, OR: exactReferenceWhere(["reference"], query) },
+          where: {
+            businessId,
+            branchId,
+            invoice: {
+              is: {
+                businessId,
+                branchId,
+                order: {
+                  is: {
+                    businessId,
+                    branchId,
+                    customer: {
+                      is: {
+                        businessId,
+                        OR: [
+                          { ownerBranchId: { in: customerScope.ownerBranchIds } },
+                          { id: { in: customerScope.resourceIds } },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            OR: exactReferenceWhere(["reference"], query),
+          },
           orderBy: { createdAt: "desc" },
           take,
-          select: { id: true, reference: true, type: true, status: true },
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            status: true,
+            type: true,
+            reference: true,
+            invoice: { select: { invoiceNumber: true, customerName: true } },
+          },
         })
       : Promise.resolve([]),
     permissions.inventory && referenceVariants(query).length > 0
@@ -376,7 +444,7 @@ export async function globalSearch(
       );
     }),
     ...rankedInvoices.map((row) => rankResult(query, { type: "INVOICE", id: row.id, title: `Invoice #${row.invoiceNumber}`, subtitle: `${row.customerName} · ${row.status}`, href: `/invoices?invoiceId=${encodeURIComponent(row.id)}` }, row.invoiceNumber)),
-    ...rankedPayments.map((row) => rankResult(query, { type: row.type === "REFUND" ? "REFUND" : "PAYMENT", id: row.id, title: `${row.type === "REFUND" ? "Refund" : "Payment"} #${row.reference || row.id.slice(0, 8)}`, subtitle: row.status, href: `/payments?paymentId=${encodeURIComponent(row.id)}` }, [row.reference || "", row.id])),
+    ...rankedPayments.map((row) => rankResult(query, { type: row.type === "REFUND" ? "REFUND" : "PAYMENT", id: row.id, title: row.reference ? `${row.type === "REFUND" ? "Refund" : "Payment"} · ${row.reference}` : `${row.type === "REFUND" ? "Refund" : "Payment"} · ${row.method} · ₦${row.amount.toLocaleString("en-NG")}`, subtitle: `${row.invoice.customerName} · Invoice #${row.invoice.invoiceNumber} · ${row.status}`, href: `/payments?paymentId=${encodeURIComponent(row.id)}` }, [row.reference || "", row.id, row.invoice.invoiceNumber, row.invoice.customerName])),
     ...branches.map((row) => rankResult(query, { type: "BRANCH", id: row.id, title: row.name, subtitle: row.isActive ? "Active branch" : "Inactive branch", href: "/branches" }, [row.id, row.name])),
     ...services.map((row) => rankResult(query, { type: "SERVICE", id: row.id, title: row.name, subtitle: row.isActive ? "Active service" : "Inactive service", href: "/services" }, [row.id, row.name])),
     ...items.map((row) => rankResult(query, { type: "INVENTORY", id: row.id, title: row.name, subtitle: row.unit, href: "/inventory" }, [row.id, row.name])),

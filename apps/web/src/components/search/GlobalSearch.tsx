@@ -614,7 +614,7 @@ export function GlobalSearch() {
               canCreateCustomer ? (
                 <section style={{ padding: 14, borderTop: "1px solid #eee" }}>
                   <div style={{ fontWeight: 600 }}>
-                    No matching customer, order, or invoice.
+                    No matching customer, order, invoice, payment, or refund.
                   </div>
                   <button
                     type="button"

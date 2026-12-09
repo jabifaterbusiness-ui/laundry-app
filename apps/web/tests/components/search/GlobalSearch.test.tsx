@@ -474,7 +474,7 @@ describe("GlobalSearch", () => {
     );
 
     expect(
-      await screen.findByText("No matching customer, order, or invoice."),
+      await screen.findByText("No matching customer, order, invoice, payment, or refund."),
     ).toBeInTheDocument();
   });
 
@@ -638,6 +638,61 @@ describe("GlobalSearch", () => {
         name: /Jane Doe 08012345678/i,
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows payment results and opens the exact payment record", async () => {
+    mockedSearchApi.globalSearch.mockResolvedValue([{
+      type: "PAYMENT",
+      id: "payment-42",
+      title: "Payment · BANK-REF-42",
+      subtitle: "Ada Laundry · Invoice #00042 · POSTED",
+      href: "/payments?paymentId=payment-42",
+    }]);
+
+    renderSearch();
+    const input = screen.getByRole("combobox", { name: /global search/i });
+    fireEvent.change(input, { target: { value: "BANK-REF-42" } });
+
+    const payment = await screen.findByRole("option", { name: /Payment · BANK-REF-42/ });
+    expect(screen.getByText("Payments")).toBeInTheDocument();
+    fireEvent.click(payment);
+    expect(screen.getByTestId("location")).toHaveTextContent("/payments?paymentId=payment-42");
+  });
+
+  it("opens an exact payment reference with Enter even when a customer result is also present", async () => {
+    mockedSearchApi.globalSearch.mockResolvedValue([
+      { type: "CUSTOMER", id: "customer-1", title: "Bank Reference Services", subtitle: "08012345678", href: "/orders?customerId=customer-1&openAccount=1" },
+      { type: "PAYMENT", id: "payment-42", title: "Payment · BANK-REF-42", subtitle: "Ada Laundry · Invoice #00042 · POSTED", href: "/payments?paymentId=payment-42" },
+    ]);
+
+    renderSearch();
+    const input = screen.getByRole("combobox", { name: /global search/i });
+    fireEvent.change(input, { target: { value: "BANK-REF-42" } });
+    await screen.findByRole("option", { name: /Payment · BANK-REF-42/ });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/payments?paymentId=payment-42"));
+  });
+
+  it("opens an exact payment reference when Enter is pressed before search completes", async () => {
+    let resolveSearch!: (results: searchApi.GlobalSearchResult[]) => void;
+    mockedSearchApi.globalSearch.mockReturnValue(new Promise((resolve) => { resolveSearch = resolve; }));
+
+    renderSearch();
+    const input = screen.getByRole("combobox", { name: /global search/i });
+    fireEvent.change(input, { target: { value: "BANK-REF-42" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mockedSearchApi.globalSearch).toHaveBeenCalled());
+
+    resolveSearch([{
+      type: "PAYMENT",
+      id: "payment-42",
+      title: "Payment · BANK-REF-42",
+      subtitle: "Ada Laundry · Invoice #00042 · POSTED",
+      href: "/payments?paymentId=payment-42",
+    }]);
+
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/payments?paymentId=payment-42"));
   });
 
   it("opens the exact order selected from the suggestions", async () => {

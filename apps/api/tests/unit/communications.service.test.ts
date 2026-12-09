@@ -409,6 +409,28 @@ describe("listCommunicationDeliveries", () => {
     expect(result[0]?.customer).not.toHaveProperty("whatsappOptIn");
   });
 
+  it("does not advertise retries when an opt-in is missing its recorded source or timestamp", async () => {
+    mocks.communicationDeliveryFindMany.mockResolvedValue([
+      {
+        ...failedDelivery(),
+        customer: { id: CUSTOMER_ID, name: "Ada", phone: "+2348000000000", whatsappOptIn: true, whatsappOptInAt: null, whatsappOptInSource: "CUSTOMER_FORM" },
+        order: { id: ORDER_ID, orderNumber: "001" },
+        campaign: null,
+      },
+      {
+        ...failedDelivery({ id: "22222222-2222-4222-8222-222222222224" }),
+        customer: { id: CUSTOMER_ID, name: "Ada", phone: "+2348000000000", whatsappOptIn: true, whatsappOptInAt: new Date("2026-11-01T10:00:00.000Z"), whatsappOptInSource: null },
+        order: { id: ORDER_ID, orderNumber: "001" },
+        campaign: null,
+      },
+    ]);
+
+    const result = await listCommunicationDeliveries("business-1", "branch-1", "user-1");
+
+    expect(result).toHaveLength(2);
+    expect(result.every((delivery) => delivery.retryAvailable === false)).toBe(true);
+  });
+
   it("does not advertise retries when the customer opted out or the stored destination is stale", async () => {
     mocks.communicationDeliveryFindMany.mockResolvedValue([
       {
@@ -597,6 +619,43 @@ describe("retryWhatsAppDelivery", () => {
 
     expect(mocks.sendWhatsAppText).not.toHaveBeenCalled();
     expect(mocks.communicationDeliveryCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a retry when the legacy opt-in has no recorded source or timestamp", async () => {
+    mocks.customerFindFirst.mockResolvedValue({
+      whatsappOptIn: true,
+      whatsappOptInAt: null,
+      whatsappOptInSource: null,
+      phone: "+2348000000000",
+    });
+
+    await expect(
+      retryWhatsAppDelivery(DELIVERY_ID, "business-1", "branch-1", "user-1"),
+    ).rejects.toMatchObject({
+      message: "Customer has no complete recorded WhatsApp consent (source and timestamp). Record consent before retrying.",
+      statusCode: 422,
+    });
+
+    expect(mocks.sendWhatsAppText).not.toHaveBeenCalled();
+    expect(mocks.communicationDeliveryCreate).not.toHaveBeenCalled();
+  });
+
+  it("allows retry when the customer's phone number only has formatting changes", async () => {
+    mocks.customerFindFirst.mockResolvedValue({
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
+      phone: "+234 800 000 0000",
+    });
+
+    const result = await retryWhatsAppDelivery(DELIVERY_ID, "business-1", "branch-1", "user-1");
+
+    expect(mocks.sendWhatsAppText).toHaveBeenCalledWith({
+      businessId: "business-1",
+      to: "+2348000000000",
+      body: "Hello Ada, order 001 is ready.",
+    });
+    expect(result).toMatchObject({ status: "SENT", retryAttempt: 1 });
   });
 
   it("rejects a retry when the customer has not opted in", async () => {

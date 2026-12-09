@@ -115,32 +115,48 @@ describe("whatsapp.provider", () => {
     });
   });
 
-  it("requires recorded consent before sending to a business statement recipient", async () => {
+  it("requires a customer identity for business WhatsApp receipts", async () => {
     await expect(sendWhatsAppReceipt({
       businessId: "business-1",
       to: "2348012345678",
       image: IMAGE,
-    })).rejects.toThrow("recorded customer or statement-recipient WhatsApp consent");
-    expect(mocks.fetchMock).not.toHaveBeenCalled();
+    })).rejects.toThrow("customer identity and complete recorded WhatsApp consent");
+    expect(mocks.customerFindFirst).not.toHaveBeenCalled();
     expect(mocks.inboundFindFirst).not.toHaveBeenCalled();
+    expect(mocks.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("allows a statement recipient only when the scheduler confirms recorded consent", async () => {
-    mocks.inboundFindFirst.mockResolvedValue({
-      payload: { timestamp: String(Math.floor(Date.now() / 1000) - 60) },
-      receivedAt: new Date(Date.now() - 60_000),
+  it("blocks receipts when legacy opt-in has no recorded source or timestamp", async () => {
+    mocks.customerFindFirst.mockResolvedValue({
+      phone: "2348012345678",
+      whatsappOptIn: true,
+      whatsappOptInAt: null,
+      whatsappOptInSource: null,
     });
-
     await expect(sendWhatsAppReceipt({
       businessId: "business-1",
-      recipientConsentVerified: true,
+      customerId: "customer-1",
       to: "2348012345678",
       image: IMAGE,
-    })).resolves.toEqual({ id: "wamid.test-123" });
-    expect(mocks.customerFindFirst).not.toHaveBeenCalled();
-    expect(mocks.inboundFindFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ businessId: "business-1", phoneNumberId: "phone-number-id-123" }),
-    }));
+    })).rejects.toThrow("recorded consent source and timestamp");
+    expect(mocks.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a receipt destination that does not belong to the consented customer", async () => {
+    mocks.customerFindFirst.mockResolvedValue({
+      phone: "2348099999999",
+      whatsappOptIn: true,
+      whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"),
+      whatsappOptInSource: "CUSTOMER_WRITTEN",
+    });
+    await expect(sendWhatsAppReceipt({
+      businessId: "business-1",
+      customerId: "customer-1",
+      to: "2348012345678",
+      image: IMAGE,
+    })).rejects.toThrow("does not match the selected customer");
+    expect(mocks.fetchMock).not.toHaveBeenCalled();
+    expect(mocks.inboundFindFirst).not.toHaveBeenCalled();
   });
 
   it("blocks tenant free-form text outside the 24-hour customer-service window", async () => {
