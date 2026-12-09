@@ -584,7 +584,7 @@ describe("financial statement scheduler", () => {
     );
   });
 
-  it("does not expose provider failures in WhatsApp logs or persisted reasons", async () => {
+  it("never invokes the customer receipt workflow for legacy staff WhatsApp statement settings", async () => {
     prismaMock.business.findMany.mockResolvedValue([{
       ...business,
       financialStatementConfig: {
@@ -599,21 +599,13 @@ describe("financial statement scheduler", () => {
       whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"), whatsappOptInSource: "USER_WRITTEN",
       user: { id: "owner-1", email: null, fullName: "Owner", role: "BUSINESS_OWNER", isActive: true },
     }]);
-    const secret = "api_key=whatsapp-key password=whatsapp-password Authorization: Bearer whatsapp-token private-request=payload";
-    whatsappMock.sendWhatsAppReceipt.mockRejectedValue(new Error(secret));
 
     await processMonthlyFinancialStatements(new Date("2026-09-01T08:00:00.000Z"));
 
-    expect(JSON.stringify(prismaMock.financialStatementDelivery.update.mock.calls)).not.toContain(secret);
-    expect(JSON.stringify(loggerMock.error.mock.calls)).not.toContain(secret);
-    expect(JSON.stringify(prismaMock.financialStatementDelivery.update.mock.calls))
-      .toContain("Delivery failed; retry may be attempted.");
-    expect(loggerMock.error).toHaveBeenCalledWith(expect.objectContaining({
-      errorType: "Error",
-      channel: "WHATSAPP",
-      businessId: "business-1",
-      recipientId: "recipient-1",
-    }), "Financial statement delivery failed");
+    expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.update).not.toHaveBeenCalled();
+    expect(loggerMock.error).not.toHaveBeenCalled();
   });
 
   it("classifies monthly business processing failures without logging exception text", async () => {
