@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => {
     updateOfflineSyncOperation: vi.fn(),
     offlineSyncRetryDelayMs: vi.fn((attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempt - 1))),
     OFFLINE_SYNC_MAX_AUTOMATIC_AGE_MS: 48 * 60 * 60 * 1000,
-    OFFLINE_SYNC_REVIEW_REQUIRED_ERROR: "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.",
+    OFFLINE_SYNC_REVIEW_REQUIRED_ERROR: "The device clock changed or this operation's age cannot be verified safely. Review it before retrying.",
     OFFLINE_SYNC_RUNTIME_ID: "test-runtime",
     ApiError: TestApiError,
     NetworkError: TestNetworkError,

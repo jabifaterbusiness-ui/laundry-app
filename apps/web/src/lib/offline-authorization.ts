@@ -4,9 +4,9 @@ import { apiFetch } from "./api-client.js";
 
 const DB_NAME = "laundry-app-offline-authorization";
 const MAX_GRANT_SECONDS = 48 * 60 * 60;
-// Browser wall clocks and persisted timestamps are user-controlled. A
-// monotonic deadline is trusted only in the JS realm that received the
-// server-issued grant; it cannot be restored after reload or browser restart.
+// Use monotonic time while a page is alive. Across restarts, resume the
+// signed lease using its persisted clock high-water mark and fail closed on
+// material device-clock rollback.
 const monotonicExpiryByEmail = new Map<string, number>();
 const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
 
