@@ -128,7 +128,13 @@ export async function updateBusinessBranding(
 export async function getBusinessSecuritySettings(businessId: string) {
   const business = await prisma.business.findUnique({
     where: { id: businessId },
-    select: { sessionInactivityTimeoutMinutes: true },
+    select: {
+      sessionInactivityTimeoutMinutes: true,
+      staffLoginRestrictionEnabled: true,
+      staffLoginDefaultLogoutTime: true,
+      staffLoginDefaultResumeTime: true,
+      timezone: true,
+    },
   });
   if (!business) throw new AppError("Business not found", 404);
   return business;
@@ -136,20 +142,50 @@ export async function getBusinessSecuritySettings(businessId: string) {
 
 export async function updateBusinessSecuritySettings(
   businessId: string,
-  data: { sessionInactivityTimeoutMinutes: number },
+  data: {
+    sessionInactivityTimeoutMinutes?: number;
+    staffLoginRestrictionEnabled?: boolean;
+    staffLoginDefaultLogoutTime?: string;
+    staffLoginDefaultResumeTime?: string;
+  },
 ) {
   const current = await getBusinessSecuritySettings(businessId);
-  if (current.sessionInactivityTimeoutMinutes !== data.sessionInactivityTimeoutMinutes) {
-    await prisma.$transaction([
-      prisma.business.updateMany({
-        where: { id: businessId },
-        data: { sessionInactivityTimeoutMinutes: data.sessionInactivityTimeoutMinutes },
-      }),
-      prisma.sensitiveAuthorization.updateMany({
-        where: { businessId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+  const nextEnabled = data.staffLoginRestrictionEnabled ?? current.staffLoginRestrictionEnabled;
+  const nextLogout = data.staffLoginDefaultLogoutTime ?? current.staffLoginDefaultLogoutTime;
+  const nextResume = data.staffLoginDefaultResumeTime ?? current.staffLoginDefaultResumeTime;
+
+  if (nextEnabled && nextLogout === nextResume) {
+    throw new AppError("Default resume time and logout time must be different when staff login restrictions are enabled", 422);
   }
+
+  const securityTimeoutChanged =
+    data.sessionInactivityTimeoutMinutes !== undefined &&
+    current.sessionInactivityTimeoutMinutes !== data.sessionInactivityTimeoutMinutes;
+
+  await prisma.business.updateMany({
+    where: { id: businessId },
+    data: {
+      ...(data.sessionInactivityTimeoutMinutes !== undefined
+        ? { sessionInactivityTimeoutMinutes: data.sessionInactivityTimeoutMinutes }
+        : {}),
+      ...(data.staffLoginRestrictionEnabled !== undefined
+        ? { staffLoginRestrictionEnabled: data.staffLoginRestrictionEnabled }
+        : {}),
+      ...(data.staffLoginDefaultLogoutTime !== undefined
+        ? { staffLoginDefaultLogoutTime: data.staffLoginDefaultLogoutTime }
+        : {}),
+      ...(data.staffLoginDefaultResumeTime !== undefined
+        ? { staffLoginDefaultResumeTime: data.staffLoginDefaultResumeTime }
+        : {}),
+    },
+  });
+
+  if (securityTimeoutChanged) {
+    await prisma.sensitiveAuthorization.updateMany({
+      where: { businessId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   return getBusinessSecuritySettings(businessId);
 }

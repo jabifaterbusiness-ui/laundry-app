@@ -47,6 +47,20 @@ export const updateBusinessBrandingSchema = z
   })
   .strict();
 
+const businessLocalTimeSchema = z.string().regex(
+  /^([01][0-9]|2[0-3]):[0-5][0-9]$/,
+  "Time must use 24-hour HH:MM format",
+);
+
 export const updateBusinessSecuritySettingsSchema = z.object({
-  sessionInactivityTimeoutMinutes: z.number().int().min(1).max(60),
-}).strict();
+  sessionInactivityTimeoutMinutes: z.number().int().min(1).max(60).optional(),
+  staffLoginRestrictionEnabled: z.boolean().optional(),
+  staffLoginDefaultLogoutTime: businessLocalTimeSchema.optional(),
+  staffLoginDefaultResumeTime: businessLocalTimeSchema.optional(),
+}).strict().refine(
+  (value) => value.sessionInactivityTimeoutMinutes !== undefined ||
+    value.staffLoginRestrictionEnabled !== undefined ||
+    value.staffLoginDefaultLogoutTime !== undefined ||
+    value.staffLoginDefaultResumeTime !== undefined,
+  { message: "At least one security setting must be provided" },
+);
