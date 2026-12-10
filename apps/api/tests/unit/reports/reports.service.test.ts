@@ -308,6 +308,32 @@ describe("reports.service", () => {
     );
   });
 
+  it("includes payments received in the selected period even when the invoice was created earlier", async () => {
+    mocks.invoiceFindMany.mockResolvedValue([]);
+    mocks.paymentFindMany.mockResolvedValue([
+      { amount: 27500, method: "POS" },
+    ]);
+
+    const result = await getDashboardReport(
+      { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+      { from, to },
+    );
+
+    expect(result.invoices.total).toBe(0);
+    expect(result.payments.received).toBe(27500);
+    expect(result.payments.byMethod.POS).toBe(27500);
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith({
+      where: {
+        businessId: "business-1",
+        branchId: "branch-1",
+        status: "POSTED",
+        type: "PAYMENT",
+        createdAt: { gte: from, lte: to },
+      },
+      select: { amount: true, method: true },
+    });
+  });
+
   it("excludes void invoices from collection reporting", async () => {
     mocks.invoiceFindMany.mockResolvedValue([
       {
