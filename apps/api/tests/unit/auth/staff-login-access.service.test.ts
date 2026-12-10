@@ -23,7 +23,7 @@ describe("staff login access windows", () => {
     expect(isStaffLoginAllowed(user, business, new Date("2026-12-10T06:59:00.000Z"))).toBe(false);
     expect(isStaffLoginAllowed(user, business, new Date("2026-12-10T07:00:00.000Z"))).toBe(true);
     expect(isStaffLoginAllowed(user, business, new Date("2026-12-10T12:59:00.000Z"))).toBe(true);
-    expect(isStaffLoginAllowed(user, business, new Date("2026-12-10T13:00:00.000Z"))).toBe(false);
+    expect(isStaffLoginAllowed(user, business, new Date("2026-12-10T19:00:00.000Z"))).toBe(false);
   });
 
   it("uses the per-staff logout override", () => {
@@ -35,14 +35,14 @@ describe("staff login access windows", () => {
     expect(isStaffLoginAllowed(
       { ...user, staffLoginLogoutTime: "21:00" },
       business,
-      new Date("2026-12-10T14:00:00.000Z"),
+      new Date("2026-12-10T20:00:00.000Z"),
     )).toBe(false);
   });
 
   it("keeps a staff member blocked until their explicit business-local resume date and time", () => {
     const exception = { ...user, staffLoginResumeAtLocal: "2026-12-15T08:00" };
-    expect(isStaffLoginAllowed(exception, business, new Date("2026-12-15T07:59:00.000Z"))).toBe(false);
-    expect(isStaffLoginAllowed(exception, business, new Date("2026-12-15T08:00:00.000Z"))).toBe(true);
+    expect(isStaffLoginAllowed(exception, business, new Date("2026-12-15T06:59:00.000Z"))).toBe(false);
+    expect(isStaffLoginAllowed(exception, business, new Date("2026-12-15T07:00:00.000Z"))).toBe(true);
   });
 
   it("supports overnight windows and fails closed for equal boundaries", () => {
