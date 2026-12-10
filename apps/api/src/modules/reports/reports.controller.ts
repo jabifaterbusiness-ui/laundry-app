@@ -25,11 +25,15 @@ async function getBusinessLocalReportRange(req: Request, businessId: string) {
     where: { id: businessId },
     select: { timezone: true },
   });
-  return normalizeReportDateRange(
+  const normalized = normalizeReportDateRange(
     parsed,
     { from: req.query.from, to: req.query.to },
     business?.timezone ?? "Africa/Lagos",
   );
+  if (normalized.from && normalized.to && normalized.from > normalized.to) {
+    throw new AppError("The from date must be before or equal to the to date", 422);
+  }
+  return normalized;
 }
 
 function requireBranchId(req: Request): string {
