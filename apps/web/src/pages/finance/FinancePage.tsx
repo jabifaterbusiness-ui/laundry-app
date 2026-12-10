@@ -246,6 +246,16 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         );
       }
 
+      if (
+        annualDeliveryEnabled &&
+        !annualDeliveryEmailEnabled &&
+        !annualDeliveryWhatsappEnabled
+      ) {
+        throw new Error(
+          "At least one annual delivery channel must be enabled when annual statements are enabled.",
+        );
+      }
+
       return updateFinancialStatementConfig(
         {
           enabled: deliveryEnabled,
