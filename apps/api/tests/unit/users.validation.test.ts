@@ -32,5 +32,6 @@ describe("staff login exception validation", () => {
   it("rejects malformed times and resume datetimes", () => {
     expect(updateUserSchema.safeParse({ staffLoginLogoutTime: "25:00" }).success).toBe(false);
     expect(updateUserSchema.safeParse({ staffLoginResumeAtLocal: "15-12-2026 08:00" }).success).toBe(false);
+    expect(updateUserSchema.safeParse({ staffLoginResumeAtLocal: "2026-02-31T08:00" }).success).toBe(false);
   });
 });
