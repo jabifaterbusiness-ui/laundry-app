@@ -482,7 +482,7 @@ describe("FinancePage", () => {
     expect(within(ownerRow).getByText("owner@example.com")).toBeInTheDocument();
   });
 
-  it("replaces zero when entering monthly and daily delivery minutes", async () => {
+  it("replaces zero when entering monthly delivery minutes", async () => {
     const user = userEvent.setup();
 
     renderPage([
@@ -502,17 +502,10 @@ describe("FinancePage", () => {
       section as HTMLElement,
     ).findByLabelText("Minute");
 
-    const dailyMinute = await within(
-      section as HTMLElement,
-    ).findByLabelText("Daily minute");
-
     await user.click(monthlyMinute);
     await user.keyboard("5");
     expect(monthlyMinute).toHaveValue(5);
 
-    await user.click(dailyMinute);
-    await user.keyboard("25");
-    expect(dailyMinute).toHaveValue(25);
   });
 
   it("saves supported statement schedules while keeping unsupported WhatsApp channels disabled", async () => {
@@ -552,8 +545,8 @@ describe("FinancePage", () => {
     await user.type(minuteInput, "30");
 
     expect(await within(section).findByRole("checkbox", { name: "WhatsApp" })).toBeDisabled();
-    expect(within(section).getByRole("checkbox", { name: "Daily WhatsApp" })).toBeDisabled();
     expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeDisabled();
+    expect(within(section).queryByText(/Daily financial statement delivery/i)).not.toBeInTheDocument();
     expect(within(section).getByText(/WhatsApp financial-statement delivery is temporarily unavailable/i)).toHaveAttribute("role", "note");
 
     await user.click(
