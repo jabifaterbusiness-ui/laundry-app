@@ -321,11 +321,6 @@ export function updateFinancialStatementConfig(
     minute: number;
     emailEnabled: boolean;
     whatsappEnabled: boolean;
-    dailyEnabled: boolean;
-    dailyHour: number;
-    dailyMinute: number;
-    dailyEmailEnabled: boolean;
-    dailyWhatsappEnabled: boolean;
     annualEnabled: boolean;
     annualMonth: number;
     annualDayOfMonth: number;

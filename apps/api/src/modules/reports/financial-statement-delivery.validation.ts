@@ -7,11 +7,12 @@ export const financialStatementConfigSchema = z.object({
   minute: z.number().int().min(0).max(59),
   emailEnabled: z.boolean(),
   whatsappEnabled: z.boolean(),
-  dailyEnabled: z.boolean(),
-  dailyHour: z.number().int().min(0).max(23),
-  dailyMinute: z.number().int().min(0).max(59),
-  dailyEmailEnabled: z.boolean(),
-  dailyWhatsappEnabled: z.boolean(),
+  // Legacy daily fields remain stored for backwards compatibility, but are no longer part of statement scheduling.
+  dailyEnabled: z.boolean().default(false),
+  dailyHour: z.number().int().min(0).max(23).default(8),
+  dailyMinute: z.number().int().min(0).max(59).default(0),
+  dailyEmailEnabled: z.boolean().default(true),
+  dailyWhatsappEnabled: z.boolean().default(false),
   annualEnabled: z.boolean(),
   annualMonth: z.number().int().min(1).max(12),
   annualDayOfMonth: z.number().int().min(1).max(28),
@@ -22,7 +23,6 @@ export const financialStatementConfigSchema = z.object({
 }).superRefine((value, ctx) => {
   const unsupportedWhatsAppChannels = [
     ["whatsappEnabled", value.whatsappEnabled],
-    ["dailyWhatsappEnabled", value.dailyWhatsappEnabled],
     ["annualWhatsappEnabled", value.annualWhatsappEnabled],
   ] as const;
   for (const [field, enabled] of unsupportedWhatsAppChannels) {
@@ -44,18 +44,6 @@ export const financialStatementConfigSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["emailEnabled"],
       message: "At least one delivery channel must be enabled when monthly statements are enabled",
-    });
-  }
-
-  if (
-    value.dailyEnabled &&
-    !value.dailyEmailEnabled &&
-    !value.dailyWhatsappEnabled
-  ) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["dailyEmailEnabled"],
-      message: "At least one delivery channel must be enabled when daily statements are enabled",
     });
   }
 

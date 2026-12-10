@@ -265,12 +265,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           minute: Number(deliveryMinute),
           emailEnabled: deliveryEmailEnabled,
           whatsappEnabled: false,
-          // Keep legacy database fields disabled; financial statements are monthly and annual only.
-          dailyEnabled: false,
-          dailyHour: 8,
-          dailyMinute: 0,
-          dailyEmailEnabled: true,
-          dailyWhatsappEnabled: false,
           annualEnabled: annualDeliveryEnabled,
           annualMonth: Number(annualDeliveryMonth),
           annualDayOfMonth: Number(annualDeliveryDay),
