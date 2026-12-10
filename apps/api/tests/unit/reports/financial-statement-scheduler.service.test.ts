@@ -100,6 +100,7 @@ import {
   processAnnualFinancialStatements,
   processDailyFinancialStatements,
   processMonthlyFinancialStatements,
+  processScheduledFinancialStatements,
   startFinancialStatementScheduler,
   stopFinancialStatementScheduler,
 } from "../../../src/modules/reports/financial-statement-scheduler.service.js";
@@ -186,6 +187,39 @@ describe("financial statement scheduler", () => {
   afterEach(() => {
     vi.useRealTimers();
     stopFinancialStatementScheduler();
+  });
+
+  it("does not run daily financial statements from the shared scheduler", async () => {
+    prismaMock.business.findMany.mockResolvedValue([{
+      ...business,
+      financialStatementConfig: {
+        id: "config-1",
+        businessId: "business-1",
+        enabled: false,
+        dayOfMonth: 1,
+        hour: 8,
+        minute: 0,
+        emailEnabled: true,
+        whatsappEnabled: false,
+        dailyEnabled: true,
+        dailyHour: 0,
+        dailyMinute: 0,
+        dailyEmailEnabled: true,
+        dailyWhatsappEnabled: false,
+        annualEnabled: false,
+        annualMonth: 1,
+        annualDayOfMonth: 1,
+        annualHour: 8,
+        annualMinute: 0,
+        annualEmailEnabled: true,
+        annualWhatsappEnabled: false,
+      },
+    }]);
+
+    await processScheduledFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
+
+    expect(generationMock.generateBusinessFinancialStatement).not.toHaveBeenCalled();
+    expect(emailMock.sendEmail).not.toHaveBeenCalled();
   });
 
   it("scans all active businesses", async () => {
