@@ -324,7 +324,7 @@ describe("reports.service", () => {
   it("includes payments received in the selected period even when the invoice was created earlier", async () => {
     mocks.invoiceFindMany.mockResolvedValue([]);
     mocks.paymentFindMany.mockResolvedValue([
-      { amount: 27500, method: "POS" },
+      { amount: 27500, method: "POS", type: "PAYMENT" },
     ]);
 
     const result = await getDashboardReport(
@@ -343,7 +343,7 @@ describe("reports.service", () => {
         type: "PAYMENT",
         createdAt: { gte: from, lte: to },
       },
-      select: { amount: true, method: true },
+      select: { amount: true, method: true, type: true },
     });
   });
 
