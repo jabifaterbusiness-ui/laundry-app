@@ -246,6 +246,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         );
       }
 
+      // Validate the annual schedule independently from the monthly schedule.
       if (
         annualDeliveryEnabled &&
         !annualDeliveryEmailEnabled &&
