@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createManualLocalBackup, exportBackup } from "../../lib/data-management-api.js";
+import { exportBackup } from "../../lib/data-management-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
 type Frequency = "DAILY" | "WEEKLY" | "MONTHLY";
