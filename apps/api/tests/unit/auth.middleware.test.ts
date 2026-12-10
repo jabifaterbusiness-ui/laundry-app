@@ -2,16 +2,20 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock } = vi.hoisted(() => ({
+const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock, refreshTokenUpdateManyMock } = vi.hoisted(() => ({
   requireSensitiveAuthorizationMock: vi.fn(),
   userFindUniqueMock: vi.fn(),
   refreshTokenFindFirstMock: vi.fn(),
+  refreshTokenUpdateManyMock: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     user: { findUnique: userFindUniqueMock },
-    refreshToken: { findFirst: refreshTokenFindFirstMock },
+    refreshToken: {
+      findFirst: refreshTokenFindFirstMock,
+      updateMany: refreshTokenUpdateManyMock,
+    },
   },
 }));
 
@@ -167,6 +171,38 @@ describe("requireAuth middleware account validity", () => {
     vi.clearAllMocks();
     userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF" });
     refreshTokenFindFirstMock.mockResolvedValue({ id: "refresh-session-1" });
+  });
+
+  it("revokes an active session when the business-local staff logout window has closed", async () => {
+    userFindUniqueMock.mockResolvedValue({
+      isActive: true,
+      deletedAt: null,
+      businessId: "business-1",
+      securityRole: "STAFF",
+      staffLoginLogoutTime: null,
+      staffLoginResumeAtLocal: null,
+      staffLoginRestrictionExempt: false,
+      business: {
+        timezone: "Africa/Lagos",
+        staffLoginRestrictionEnabled: true,
+        staffLoginDefaultLogoutTime: "08:00",
+        staffLoginDefaultResumeTime: "08:00",
+      },
+    });
+    refreshTokenUpdateManyMock.mockResolvedValue({ count: 1 });
+    const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(refreshTokenUpdateManyMock).toHaveBeenCalledWith({
+      where: { sessionId: "session-1", userId: "user-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({
+      statusCode: 403,
+      message: "You can't login at this time. Please contact your management.",
+    }));
+    expect(refreshTokenFindFirstMock).not.toHaveBeenCalled();
   });
 
   it("accepts a valid access token only when its account is active", async () => {
