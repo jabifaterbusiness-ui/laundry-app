@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import "./ReportsPage.css";
 import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { getAnnualReport, getDashboardReport } from "../../lib/reports-api.js";
