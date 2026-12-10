@@ -24,6 +24,9 @@ const EMPTY_FORM = {
   password: "",
   role: "",
   branchIds: [] as string[],
+  staffLoginLogoutTime: "",
+  staffLoginResumeAtLocal: "",
+  staffLoginRestrictionExempt: false,
 };
 
 
@@ -153,6 +156,9 @@ export function UsersPage() {
       password: "",
       role: user.role,
       branchIds: user.branches.map((branch) => branch.id),
+      staffLoginLogoutTime: user.staffLoginLogoutTime ?? "",
+      staffLoginResumeAtLocal: user.staffLoginResumeAtLocal ?? "",
+      staffLoginRestrictionExempt: user.staffLoginRestrictionExempt,
     });
     setFormError(null);
     setFormOpen(true);
@@ -208,6 +214,11 @@ export function UsersPage() {
         password: form.password || undefined,
         role: form.role.trim(),
         branchIds: form.branchIds,
+        ...(editingUser.securityRole === "STAFF" ? {
+          staffLoginLogoutTime: form.staffLoginLogoutTime || null,
+          staffLoginResumeAtLocal: form.staffLoginResumeAtLocal || null,
+          staffLoginRestrictionExempt: form.staffLoginRestrictionExempt,
+        } : {}),
       };
       updateMutation.mutate({ userId: editingUser.id, input });
     } else {
@@ -546,6 +557,35 @@ export function UsersPage() {
               />
             </label>
             </div>
+
+            {editingUser?.securityRole === "STAFF" ? (
+              <fieldset>
+                <legend>Staff login exception</legend>
+                <p>Leave the logout time empty to use the business default. A resume date/time blocks this staff member until that business-local time.</p>
+                <label htmlFor="staff-login-logout-time">Staff daily logout time (optional)</label>
+                <input
+                  id="staff-login-logout-time"
+                  type="time"
+                  value={form.staffLoginLogoutTime}
+                  onChange={(event) => setForm((current) => ({ ...current, staffLoginLogoutTime: event.target.value }))}
+                />
+                <label htmlFor="staff-login-resume-at">Block until (business-local date and time)</label>
+                <input
+                  id="staff-login-resume-at"
+                  type="datetime-local"
+                  value={form.staffLoginResumeAtLocal}
+                  onChange={(event) => setForm((current) => ({ ...current, staffLoginResumeAtLocal: event.target.value }))}
+                />
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.staffLoginRestrictionExempt}
+                    onChange={(event) => setForm((current) => ({ ...current, staffLoginRestrictionExempt: event.target.checked }))}
+                  />
+                  Exempt this staff member from daily login restrictions
+                </label>
+              </fieldset>
+            ) : null}
 
             <fieldset>
               <legend>Branches</legend>

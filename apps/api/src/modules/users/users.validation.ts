@@ -64,6 +64,9 @@ export const updateUserSchema = z.object({
   password: passwordSchema.optional(),
   role: userRoleSchema.optional(),
   branchIds: z.array(branchIdSchema).max(100).optional(),
+  staffLoginLogoutTime: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+  staffLoginResumeAtLocal: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+  staffLoginRestrictionExempt: z.boolean().optional(),
 }).refine(
   (data) =>
     data.fullName !== undefined ||
@@ -72,6 +75,9 @@ export const updateUserSchema = z.object({
     data.username !== undefined ||
     data.password !== undefined ||
     data.role !== undefined ||
-    data.branchIds !== undefined,
+    data.branchIds !== undefined ||
+    data.staffLoginLogoutTime !== undefined ||
+    data.staffLoginResumeAtLocal !== undefined ||
+    data.staffLoginRestrictionExempt !== undefined,
   { message: "At least one field must be provided" },
 );

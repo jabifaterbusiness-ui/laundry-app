@@ -17,6 +17,9 @@ const USER_SELECT = {
   businessId: true,
   createdAt: true,
   updatedAt: true,
+  staffLoginLogoutTime: true,
+  staffLoginResumeAtLocal: true,
+  staffLoginRestrictionExempt: true,
 } as const;
 
 const BUSINESS_ROLES: Role[] = [
@@ -302,6 +305,9 @@ export async function updateUser(
     password?: string;
     role?: string;
     branchIds?: string[];
+    staffLoginLogoutTime?: string | null;
+    staffLoginResumeAtLocal?: string | null;
+    staffLoginRestrictionExempt?: boolean;
   },
   context: {
     businessId: string;
@@ -321,6 +327,23 @@ export async function updateUser(
 
   if (!current) {
     throw new AppError("User not found", 404);
+  }
+
+  const hasStaffLoginOverride =
+    input.staffLoginLogoutTime !== undefined ||
+    input.staffLoginResumeAtLocal !== undefined ||
+    input.staffLoginRestrictionExempt !== undefined;
+  if (hasStaffLoginOverride && current.securityRole !== "STAFF") {
+    throw new AppError("Login schedule exceptions can only be configured for staff accounts", 422);
+  }
+  if (input.staffLoginLogoutTime) {
+    const business = await prisma.business.findUnique({
+      where: { id: context.businessId },
+      select: { staffLoginDefaultResumeTime: true },
+    });
+    if (business?.staffLoginDefaultResumeTime === input.staffLoginLogoutTime) {
+      throw new AppError("A staff logout time must differ from the business resume time", 422);
+    }
   }
 
   if (input.role !== undefined) {
@@ -424,6 +447,15 @@ export async function updateUser(
             : {}),
           ...(passwordHash !== undefined ? { passwordHash } : {}),
           ...(input.role !== undefined ? { role: input.role.trim() } : {}),
+          ...(input.staffLoginLogoutTime !== undefined
+            ? { staffLoginLogoutTime: input.staffLoginLogoutTime }
+            : {}),
+          ...(input.staffLoginResumeAtLocal !== undefined
+            ? { staffLoginResumeAtLocal: input.staffLoginResumeAtLocal }
+            : {}),
+          ...(input.staffLoginRestrictionExempt !== undefined
+            ? { staffLoginRestrictionExempt: input.staffLoginRestrictionExempt }
+            : {}),
         },
       });
 

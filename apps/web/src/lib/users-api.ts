@@ -19,6 +19,10 @@ export interface ManagedUser {
   fullName: string;
   phone?: string | null;
   role: UserRole;
+  securityRole: "BUSINESS_OWNER" | "BRANCH_MANAGER" | "STAFF";
+  staffLoginLogoutTime: string | null;
+  staffLoginResumeAtLocal: string | null;
+  staffLoginRestrictionExempt: boolean;
   isActive: boolean;
   businessId: string;
   createdAt: string;
@@ -51,6 +55,9 @@ export interface UpdateUserInput {
   password?: string;
   role?: UserRole;
   branchIds?: string[];
+  staffLoginLogoutTime?: string | null;
+  staffLoginResumeAtLocal?: string | null;
+  staffLoginRestrictionExempt?: boolean;
 }
 
 export interface Branch {
