@@ -5,6 +5,7 @@ import { generateBusinessFinancialStatement } from "./business-financial-stateme
 import { renderFinancialStatementEmail } from "./templates/financial-statement-email.js";
 import { logger } from "../../lib/logger.js";
 import { getPlatformConfig } from "../platform/platform-config.service.js";
+import { readBusinessLogo } from "../businesses/business-branding.storage.js";
 
 type BusinessForScheduler = {
   id: string;
@@ -289,10 +290,23 @@ async function deliverOne(
   try {
     const subject = input.businessName + " — " + input.periodTitle +
       " Financial Statement — " + input.periodLabel;
+    const logoBuffer = await readBusinessLogo(businessId);
+    const logoContentId = logoBuffer ? "business-logo" : null;
     const result = await sendEmail({
       to: destination,
       subject,
-      html: renderFinancialStatementEmail(input),
+      html: renderFinancialStatementEmail({
+        ...input,
+        businessLogoContentId: logoContentId,
+      }),
+      ...(logoBuffer ? {
+        attachments: [{
+          filename: "business-logo.png",
+          content: logoBuffer,
+          contentType: "image/png",
+          contentId: logoContentId!,
+        }],
+      } : {}),
       fromName: input.businessName,
       replyTo: input.businessEmail,
       feature: "statement",

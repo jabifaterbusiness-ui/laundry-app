@@ -20,6 +20,7 @@ function escapeHtml(value: string) {
 export function renderFinancialStatementEmail(input: {
   businessName: string;
   businessLogoUrl?: string | null;
+  businessLogoContentId?: string | null;
   businessAddress?: string | null;
   businessPhone?: string | null;
   businessEmail?: string | null;
@@ -48,9 +49,11 @@ export function renderFinancialStatementEmail(input: {
     input.businessWebsite,
   ].filter((value): value is string => Boolean(value?.trim()));
   const logoUrl = input.businessLogoUrl?.trim();
-  const logo = logoUrl && /^https:\/\//i.test(logoUrl)
-    ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(input.businessName)} logo" style="display:block;max-width:132px;max-height:88px;object-fit:contain;margin:0 auto 14px">`
-    : "";
+  const logo = input.businessLogoContentId
+    ? `<img src="cid:${escapeHtml(input.businessLogoContentId)}" alt="${escapeHtml(input.businessName)} logo" style="display:block;max-width:132px;max-height:88px;object-fit:contain;margin:0 auto 14px">`
+    : logoUrl && /^https:\/\//i.test(logoUrl)
+      ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(input.businessName)} logo" style="display:block;max-width:132px;max-height:88px;object-fit:contain;margin:0 auto 14px">`
+      : "";
 
     const categoryRows = Object.entries(report.expenses.byCategory)
       .map(
