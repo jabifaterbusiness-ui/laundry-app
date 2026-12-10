@@ -6,8 +6,12 @@ import { ReportsPage } from "../../../src/pages/reports/ReportsPage.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 import { ApiError } from "../../../src/lib/api-client.js";
 import * as reportsApi from "../../../src/lib/reports-api.js";
+import * as businessesApi from "../../../src/lib/businesses-api.js";
 
 vi.mock("../../../src/lib/reports-api.js");
+vi.mock("../../../src/lib/businesses-api.js", () => ({
+  getBusinessBranding: vi.fn(),
+}));
 
 const report = {
   period: {
@@ -157,6 +161,20 @@ function renderPage() {
 describe("ReportsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(businessesApi.getBusinessBranding).mockResolvedValue({
+      id: "business-1",
+      name: "LaundryAngel Demo",
+      phone: "08000000000",
+      email: "owner@example.com",
+      website: "https://laundryangel.example",
+      address: "Minna",
+      logoUrl: null,
+      receiptPrimaryColor: "#1f7a4d",
+      receiptAccentColor: "#f59e0b",
+      receiptBackgroundColor: "#ffffff",
+      receiptTextColor: "#111827",
+      receiptHeaderStyle: "standard",
+    });
 
     useAuthStore.setState({
       user: {
@@ -181,6 +199,14 @@ describe("ReportsPage", () => {
 
     vi.mocked(reportsApi.getDashboardReport).mockResolvedValue(report);
     vi.mocked(reportsApi.getAnnualReport).mockResolvedValue(annualReport);
+  });
+
+  it("renders business identity and contact details on operational reports", async () => {
+    renderPage();
+
+    expect(await screen.findByText("LaundryAngel Demo")).toBeInTheDocument();
+    expect(screen.getByText(/Minna · 08000000000 · owner@example.com/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Print report" })).toBeInTheDocument();
   });
 
   it("loads and displays the dashboard report", async () => {

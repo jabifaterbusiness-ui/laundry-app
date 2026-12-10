@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ApiError } from "../../lib/api-client.js";
+import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
+import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { getAnnualReport, getDashboardReport } from "../../lib/reports-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
+
+function safeBrandColor(value: string | null | undefined, fallback: string) {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+}
 
 function formatMoney(value: number) {
   return `₦${value.toLocaleString()}`;
@@ -39,6 +44,35 @@ export function ReportsPage() {
   const canViewReports = hasPermission(user, "reports.view");
 
   const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
+  const [logoSrc, setLogoSrc] = useState<string | null>(null);
+
+  const businessBrandingQuery = useQuery({
+    queryKey: ["business", "branding", activeBranchId],
+    queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 5 * 60_000,
+  });
+  const branding = businessBrandingQuery.data;
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    if (!accessToken || !branding?.logoUrl) {
+      setLogoSrc(null);
+      return;
+    }
+    void apiFetchBlob("/businesses/logo", { accessToken, branchId: activeBranchId })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (cancelled) URL.revokeObjectURL(objectUrl);
+        else setLogoSrc(objectUrl);
+      })
+      .catch(() => setLogoSrc(null));
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [accessToken, activeBranchId, branding?.logoUrl]);
   const [from, setFrom] = useState(getFirstDayOfMonth);
   const [to, setTo] = useState(getToday);
   const [appliedRange, setAppliedRange] = useState<{
@@ -96,7 +130,23 @@ export function ReportsPage() {
 
   return (
     <main>
-      <h1>Reports</h1>
+      <header
+        className="reports-brand-header"
+        style={{
+          backgroundColor: safeBrandColor(branding?.receiptBackgroundColor, "#ffffff"),
+          color: safeBrandColor(branding?.receiptTextColor, "#111827"),
+          borderTop: `5px solid ${safeBrandColor(branding?.receiptPrimaryColor, "#1f7a4d")}`,
+          borderBottom: `2px solid ${safeBrandColor(branding?.receiptAccentColor, "#f59e0b")}`,
+        }}
+      >
+        {logoSrc ? <img src={logoSrc} alt={`${branding?.name ?? "Business"} logo`} className="reports-brand-logo" /> : null}
+        <div>
+          <p className="reports-brand-name">{branding?.name ?? "Business reports"}</p>
+          <h1>Reports</h1>
+          <p>{[branding?.address, branding?.phone, branding?.email, branding?.website].filter(Boolean).join(" · ")}</p>
+        </div>
+        <button type="button" onClick={() => window.print()}>Print report</button>
+      </header>
       <p>
         Business performance and operational summary for the selected branch.
       </p>
