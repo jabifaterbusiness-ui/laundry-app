@@ -663,24 +663,16 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     return;
                   }
 
-                  const day = Number(deliveryDay);
-                  const hour = Number(deliveryHour);
-                  const minute = Number(deliveryMinute);
-
-                  if (
-                    !Number.isInteger(day) ||
-                    day < 1 ||
-                    day > 28 ||
-                    !Number.isInteger(hour) ||
-                    hour < 0 ||
-                    hour > 23 ||
-                    !Number.isInteger(minute) ||
-                    minute < 0 ||
-                    minute > 59
-                  ) {
-                    setDeliveryMessage(
-                      "Enter a valid schedule: day 1–28, hour 0–23, and minute 0–59.",
-                    );
+                  try {
+                    parseScheduleInteger(deliveryDay, "Monthly day of month", 1, 28);
+                    parseScheduleInteger(deliveryHour, "Monthly hour", 0, 23);
+                    parseScheduleInteger(deliveryMinute, "Monthly minute", 0, 59);
+                    parseScheduleInteger(annualDeliveryMonth, "Annual month", 1, 12);
+                    parseScheduleInteger(annualDeliveryDay, "Annual day", 1, 28);
+                    parseScheduleInteger(annualDeliveryHour, "Annual hour", 0, 23);
+                    parseScheduleInteger(annualDeliveryMinute, "Annual minute", 0, 59);
+                  } catch (error) {
+                    setDeliveryMessage(formatDeliveryConfigError(error));
                     return;
                   }
 
