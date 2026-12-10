@@ -8,6 +8,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
       update: vi.fn(),
     },
     userBranch: { findMany: vi.fn() },
+    business: { findUnique: vi.fn() },
     refreshToken: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -57,6 +58,7 @@ import { recordAuditEvent } from "../../src/lib/audit.js";
 import {
   createPasswordResetToken,
   invalidatePasswordResetToken,
+  issueTokenPair,
   resetPassword,
   verifyPassword,
   hashPassword,
@@ -78,6 +80,8 @@ import { getEffectivePermissionCodes } from "../../src/modules/permissions/permi
 const findUniqueUser = vi.mocked(prisma.user.findUnique);
 const updateUser = vi.mocked(prisma.user.update);
 const findManyUserBranch = vi.mocked(prisma.userBranch.findMany);
+const findBusiness = vi.mocked(prisma.business.findUnique);
+const issueTokenPairMock = vi.mocked(issueTokenPair);
 const deleteRefreshTokens = vi.mocked(prisma.refreshToken.deleteMany);
 const transaction = vi.mocked(prisma.$transaction);
 const verifyPasswordMock = vi.mocked(verifyPassword);
@@ -395,6 +399,42 @@ describe("auth controller - password reset", () => {
       }),
     );
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+});
+
+describe("auth controller - staff login schedule", () => {
+  it("blocks staff login outside the business-local access window before issuing tokens", async () => {
+    findUniqueUser.mockResolvedValue({
+      ...baseUser,
+      role: "Staff",
+      securityRole: "STAFF",
+      staffLoginLogoutTime: null,
+      staffLoginResumeAtLocal: null,
+      staffLoginRestrictionExempt: false,
+    } as never);
+    findBusiness.mockResolvedValue({
+      timezone: "Africa/Lagos",
+      staffLoginRestrictionEnabled: true,
+      staffLoginDefaultLogoutTime: "08:00",
+      staffLoginDefaultResumeTime: "08:00",
+    } as never);
+    const req = {
+      body: { identifier: "staff@example.com", password: "pw" },
+      correlationId: "corr-staff-block",
+    } as unknown as Request;
+    const res = makeRes();
+
+    await expect(login(req, res)).rejects.toMatchObject({
+      statusCode: 403,
+      message: "You can't login at this time. Please contact your management.",
+    });
+
+    expect(issueTokenPairMock).not.toHaveBeenCalled();
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "user.login.blocked_by_schedule",
+      entityId: "user-1",
+      businessId: "biz-1",
+    }));
   });
 });
 
