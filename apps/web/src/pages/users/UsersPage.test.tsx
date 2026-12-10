@@ -66,6 +66,10 @@ const users: import("../../lib/users-api.js").ManagedUser[] = [
     username: "john.staff",
     fullName: "John Staff",
     role: "Laundry Supervisor",
+    securityRole: "STAFF",
+    staffLoginLogoutTime: null,
+    staffLoginResumeAtLocal: null,
+    staffLoginRestrictionExempt: false,
     isActive: true,
     businessId: "business-1",
     createdAt: "2026-09-01T00:00:00.000Z",
@@ -247,6 +251,30 @@ describe("UsersPage", () => {
 
     view.unmount();
     expect(passwordInput.value).toBe("");
+  });
+
+  it("saves staff-specific login time and resume exceptions", async () => {
+    renderUsers();
+
+    fireEvent.click(await screen.findByRole("button", { name: "John Staff" }));
+    const logout = screen.getByLabelText("Staff daily logout time (optional)");
+    const resume = screen.getByLabelText("Block until (business-local date and time)");
+
+    fireEvent.change(logout, { target: { value: "21:00" } });
+    fireEvent.change(resume, { target: { value: "2026-12-15T08:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(mockedUpdateUser).toHaveBeenCalledWith(
+        "staff-1",
+        expect.objectContaining({
+          staffLoginLogoutTime: "21:00",
+          staffLoginResumeAtLocal: "2026-12-15T08:00",
+          staffLoginRestrictionExempt: false,
+        }),
+        "token",
+      );
+    });
   });
 
   it("clears a replacement password after a failed user update", async () => {
