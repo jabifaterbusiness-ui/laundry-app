@@ -26,6 +26,9 @@ vi.mock("../../src/lib/prisma.js", () => ({
       update: vi.fn(),
       upsert: vi.fn(),
     },
+    subscriptionPayment: {
+      findFirst: vi.fn(),
+    },
     business: {
       findUnique: vi.fn(),
     },
@@ -64,6 +67,7 @@ const findUnique = vi.mocked(prisma.subscription.findUnique);
 const update = vi.mocked(prisma.subscription.update);
 const upsert = vi.mocked(prisma.subscription.upsert);
 const businessFindUnique = vi.mocked(prisma.business.findUnique);
+const subscriptionPaymentFindFirst = vi.mocked(prisma.subscriptionPayment.findFirst);
 const subscriptionPlanPriceFindMany = vi.mocked(
   prisma.subscriptionPlanPrice.findMany,
 );
@@ -81,11 +85,15 @@ describe("subscriptions routes", () => {
       status: "ACTIVE",
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
       endsAt: new Date("2027-10-01T00:00:00.000Z"),
+      createdAt: new Date("2025-02-03T00:00:00.000Z"),
     };
 
     findUnique.mockResolvedValue(subscription as never);
     businessFindUnique.mockResolvedValue({
       timezone: "Africa/Lagos",
+    } as never);
+    subscriptionPaymentFindFirst.mockResolvedValue({
+      receivedAt: new Date("2025-02-03T00:00:00.000Z"),
     } as never);
 
     const response = await request(app)
@@ -94,6 +102,16 @@ describe("subscriptions routes", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.businessId).toBe("biz-A");
+    expect(response.body.originalStartedAt).toBe("2025-02-03T00:00:00.000Z");
+    expect(subscriptionPaymentFindFirst).toHaveBeenCalledWith({
+      where: {
+        subscriptionId: "sub-1",
+        status: "SUCCESSFUL",
+        receivedAt: { not: null },
+      },
+      orderBy: { receivedAt: "asc" },
+      select: { receivedAt: true },
+    });
     expect(findUnique).toHaveBeenCalledWith({
       where: { businessId: "biz-A" },
     });

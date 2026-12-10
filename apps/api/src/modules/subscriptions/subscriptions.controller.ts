@@ -35,6 +35,7 @@ export async function getSubscription(req: Request, res: Response) {
       where: {
         subscriptionId: subscription.id,
         status: "SUCCESSFUL",
+        receivedAt: { not: null },
       },
       orderBy: { receivedAt: "asc" },
       select: { receivedAt: true },
