@@ -594,7 +594,9 @@ describe("FinancePage", () => {
 
     fireEvent.change(annualDay, { target: { value: "29" } });
     expect(annualDay).toHaveValue(29);
-    await user.click(within(section).getByRole("button", { name: "Save delivery settings" }));
+    const saveButton = within(section).getByRole("button", { name: "Save delivery settings" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    await user.click(saveButton);
 
     expect(await screen.findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
     expect(mockedFinanceApi.updateFinancialStatementConfig).not.toHaveBeenCalled();
