@@ -209,6 +209,7 @@ export async function getDashboardReport(
       select: {
         amount: true,
         method: true,
+        type: true,
       },
     }),
     prisma.expense.findMany({
@@ -270,7 +271,10 @@ export async function getDashboardReport(
     0,
   );
 
-  const grossReceived = receivedPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const grossReceived = receivedPayments.reduce(
+    (sum, payment) => sum + (payment.type === "PAYMENT" ? payment.amount : 0),
+    0,
+  );
   const receivedByMethod = {
     CASH: 0,
     POS: 0,
@@ -278,7 +282,9 @@ export async function getDashboardReport(
     PAY_FROM_ACCOUNT: 0,
   };
   for (const payment of receivedPayments) {
-    receivedByMethod[payment.method] += payment.amount;
+    if (payment.type === "PAYMENT") {
+      receivedByMethod[payment.method] += payment.amount;
+    }
   }
   const recognizedExpenseTotal = recognizedExpenses.reduce(
     (sum, expense) => sum + expense.amount,
