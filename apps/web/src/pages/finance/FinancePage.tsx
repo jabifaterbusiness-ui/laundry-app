@@ -34,6 +34,14 @@ function startOfCurrentMonth(): string {
   return dateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
 }
 
+function parseScheduleInteger(value: string, label: string, min: number, max: number): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${label} must be a whole number from ${min} to ${max}.`);
+  }
+  return parsed;
+}
+
 function formatDeliveryConfigError(error: unknown): string {
   if (error instanceof ApiError && error.status === 422 &&
     typeof error.details === "object" && error.details !== null) {
@@ -257,19 +265,27 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         );
       }
 
+      const monthlyDay = parseScheduleInteger(deliveryDay, "Monthly day of month", 1, 28);
+      const monthlyHour = parseScheduleInteger(deliveryHour, "Monthly hour", 0, 23);
+      const monthlyMinute = parseScheduleInteger(deliveryMinute, "Monthly minute", 0, 59);
+      const annualMonth = parseScheduleInteger(annualDeliveryMonth, "Annual month", 1, 12);
+      const annualDay = parseScheduleInteger(annualDeliveryDay, "Annual day", 1, 28);
+      const annualHour = parseScheduleInteger(annualDeliveryHour, "Annual hour", 0, 23);
+      const annualMinute = parseScheduleInteger(annualDeliveryMinute, "Annual minute", 0, 59);
+
       return updateFinancialStatementConfig(
         {
           enabled: deliveryEnabled,
-          dayOfMonth: Number(deliveryDay),
-          hour: Number(deliveryHour),
-          minute: Number(deliveryMinute),
+          dayOfMonth: monthlyDay,
+          hour: monthlyHour,
+          minute: monthlyMinute,
           emailEnabled: deliveryEmailEnabled,
           whatsappEnabled: false,
           annualEnabled: annualDeliveryEnabled,
-          annualMonth: Number(annualDeliveryMonth),
-          annualDayOfMonth: Number(annualDeliveryDay),
-          annualHour: Number(annualDeliveryHour),
-          annualMinute: Number(annualDeliveryMinute),
+          annualMonth,
+          annualDayOfMonth: annualDay,
+          annualHour,
+          annualMinute,
           annualEmailEnabled: annualDeliveryEmailEnabled,
           annualWhatsappEnabled: false,
         },
