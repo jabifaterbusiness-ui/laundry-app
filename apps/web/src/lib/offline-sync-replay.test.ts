@@ -138,7 +138,7 @@ describe("replayOfflineSyncQueue", () => {
   it("reviews an old operation with the server before making it replayable", async () => {
     const held = makeEntry({
       status: "CONFLICT",
-      lastError: "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.",
+      lastError: mocks.OFFLINE_SYNC_REVIEW_REQUIRED_ERROR,
     });
     mocks.getOfflineSyncOperation.mockResolvedValue(held);
     mocks.apiFetch
