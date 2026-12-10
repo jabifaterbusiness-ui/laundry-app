@@ -569,11 +569,6 @@ describe("FinancePage", () => {
           minute: 30,
           emailEnabled: true,
           whatsappEnabled: false,
-          dailyEnabled: false,
-          dailyHour: 8,
-          dailyMinute: 0,
-          dailyEmailEnabled: true,
-          dailyWhatsappEnabled: false,
           annualEnabled: false,
           annualMonth: 1,
           annualDayOfMonth: 1,
@@ -585,6 +580,24 @@ describe("FinancePage", () => {
         { accessToken: "token" },
       );
     });
+  });
+
+  it("shows a clear annual date validation message before sending invalid schedule values", async () => {
+    const user = userEvent.setup();
+    renderPage(["reports.view", "expenses.view", "reports.manage"]);
+
+    await screen.findByRole("heading", { name: "Automatic financial statement delivery" });
+    const section = screen.getByRole("heading", {
+      name: "Automatic financial statement delivery",
+    }).closest("section") as HTMLElement;
+    const annualDay = within(section).getByLabelText("Annual day");
+
+    await user.clear(annualDay);
+    await user.type(annualDay, "29");
+    await user.click(within(section).getByRole("button", { name: "Save delivery settings" }));
+
+    expect(await within(section).findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
+    expect(mockedFinanceApi.updateFinancialStatementConfig).not.toHaveBeenCalled();
   });
 
   it("shows field-specific validation details when statement scheduling is rejected", async () => {
