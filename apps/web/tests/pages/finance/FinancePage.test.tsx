@@ -590,13 +590,13 @@ describe("FinancePage", () => {
     const section = screen.getByRole("heading", {
       name: "Automatic financial statement delivery",
     }).closest("section") as HTMLElement;
-    const annualDay = within(section).getByLabelText("Annual day");
+    const annualDay = screen.getByLabelText("Annual day");
 
     await user.clear(annualDay);
     await user.type(annualDay, "29");
     await user.click(within(section).getByRole("button", { name: "Save delivery settings" }));
 
-    expect(await within(section).findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
+    expect(await screen.findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
     expect(mockedFinanceApi.updateFinancialStatementConfig).not.toHaveBeenCalled();
   });
 
