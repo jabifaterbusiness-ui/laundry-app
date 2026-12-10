@@ -44,8 +44,8 @@ describe("LoginPage", () => {
 
     expect(screen.getByText(/can be unlocked after a page reload or browser restart/i)).toBeInTheDocument();
     expect(screen.getByText(/up to 48 hours/i)).toBeInTheDocument();
-    expect(screen.getByText(/does not delete saved drafts or queued work/i)).toBeInTheDocument();
-    expect(screen.getByText(/current account, business, branch, and permissions are checked before any sync/i)).toBeInTheDocument();
+    expect(screen.getByText(/saved drafts and queued work are retained/i)).toBeInTheDocument();
+    expect(screen.getByText(/current account, business, branch, and permissions are checked before syncing/i)).toBeInTheDocument();
   });
 
   it("explains that an unverifiable grant requires sign-in without deleting saved work", async () => {

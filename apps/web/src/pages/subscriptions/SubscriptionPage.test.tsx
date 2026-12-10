@@ -318,8 +318,8 @@ describe("SubscriptionPage", () => {
 
     renderSubscription();
 
-    expect(await screen.findByText("September 1, 2026")).toBeInTheDocument();
-    expect(screen.getByText("September 30, 2026")).toBeInTheDocument();
+    expect(await screen.findAllByText("September 1, 2026")).toHaveLength(2);
+    expect(screen.getAllByText("September 30, 2026").length).toBeGreaterThan(0);
   });
 
   it("disables a plan when its authoritative price is missing", async () => {
