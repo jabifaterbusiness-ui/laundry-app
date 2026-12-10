@@ -193,6 +193,7 @@ function renderPage(
     },
   });
 
+  // Resolve the permission gate so delivery-setting queries are enabled in this page test.
   useAuthStore.setState({
     accessToken: "token",
     user: {
