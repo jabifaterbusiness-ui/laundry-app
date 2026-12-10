@@ -72,6 +72,9 @@ vi.mock("../../src/lib/prisma.js", () => ({
         endsAt: new Date("2099-01-01T00:00:00.000Z"),
       }),
     },
+    business: {
+      findUnique: vi.fn().mockResolvedValue({ timezone: "Africa/Lagos" }),
+    },
     order: {
       count: vi.fn(),
     },
@@ -428,6 +431,39 @@ describe("Reports routes - filtering and isolation", () => {
             lte: to,
           },
         },
+      }),
+    );
+  });
+
+  it("expands date-only filters to full business-local calendar days", async () => {
+    allowBranch("user-1", BRANCH_A, "biz-A");
+    mockReportData();
+
+    const res = await request(app)
+      .get("/api/v1/reports/dashboard")
+      .query({ from: "2026-09-01", to: "2026-09-07" })
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A);
+
+    expect(res.status).toBe(200);
+    expect(orderCount).toHaveBeenCalledWith({
+      where: {
+        businessId: "biz-A",
+        branchId: BRANCH_A,
+        createdAt: {
+          gte: new Date("2026-08-31T23:00:00.000Z"),
+          lte: new Date("2026-09-07T22:59:59.999Z"),
+        },
+      },
+    });
+    expect(paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          createdAt: {
+            gte: new Date("2026-08-31T23:00:00.000Z"),
+            lte: new Date("2026-09-07T22:59:59.999Z"),
+          },
+        }),
       }),
     );
   });
