@@ -17,6 +17,10 @@ export function BusinessSettingsPage() {
   const [headerStyle, setHeaderStyle] = useState("standard");
   const [agreement, setAgreement] = useState("");
   const [sessionInactivityTimeoutMinutes, setSessionInactivityTimeoutMinutes] = useState(3);
+  const [staffLoginRestrictionEnabled, setStaffLoginRestrictionEnabled] = useState(false);
+  const [staffLoginDefaultLogoutTime, setStaffLoginDefaultLogoutTime] = useState("20:00");
+  const [staffLoginDefaultResumeTime, setStaffLoginDefaultResumeTime] = useState("08:00");
+  const [businessTimeZone, setBusinessTimeZone] = useState("Africa/Lagos");
   const [savingSecurity, setSavingSecurity] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -28,13 +32,23 @@ export function BusinessSettingsPage() {
     if (!accessToken) return;
     const [result, securitySettings] = await Promise.all([
       getBusinessBranding({ accessToken }, activeBranchId),
-      apiFetch<{ sessionInactivityTimeoutMinutes: number }>("/businesses/security-settings", {
+      apiFetch<{
+        sessionInactivityTimeoutMinutes: number;
+        staffLoginRestrictionEnabled: boolean;
+        staffLoginDefaultLogoutTime: string;
+        staffLoginDefaultResumeTime: string;
+        timezone: string;
+      }>("/businesses/security-settings", {
         accessToken,
         branchId: activeBranchId,
       }),
     ]);
     setBranding(result);
     setSessionInactivityTimeoutMinutes(securitySettings.sessionInactivityTimeoutMinutes ?? 3);
+    setStaffLoginRestrictionEnabled(securitySettings.staffLoginRestrictionEnabled ?? false);
+    setStaffLoginDefaultLogoutTime(securitySettings.staffLoginDefaultLogoutTime ?? "20:00");
+    setStaffLoginDefaultResumeTime(securitySettings.staffLoginDefaultResumeTime ?? "08:00");
+    setBusinessTimeZone(securitySettings.timezone ?? "Africa/Lagos");
     setPrimary(result.receiptPrimaryColor ?? "#1f7a4d");
     setAccent(result.receiptAccentColor ?? "#f59e0b");
     setBackground(result.receiptBackgroundColor ?? "#ffffff");
@@ -134,14 +148,29 @@ export function BusinessSettingsPage() {
     setSavingSecurity(true);
     setMessage("");
     try {
-      const result = await apiFetch<{ sessionInactivityTimeoutMinutes: number }>("/businesses/security-settings", {
+      const result = await apiFetch<{
+        sessionInactivityTimeoutMinutes: number;
+        staffLoginRestrictionEnabled: boolean;
+        staffLoginDefaultLogoutTime: string;
+        staffLoginDefaultResumeTime: string;
+        timezone: string;
+      }>("/businesses/security-settings", {
         method: "PATCH",
         accessToken,
         branchId: activeBranchId,
-        body: JSON.stringify({ sessionInactivityTimeoutMinutes }),
+        body: JSON.stringify({
+          sessionInactivityTimeoutMinutes,
+          staffLoginRestrictionEnabled,
+          staffLoginDefaultLogoutTime,
+          staffLoginDefaultResumeTime,
+        }),
       });
       setSessionInactivityTimeoutMinutes(result.sessionInactivityTimeoutMinutes);
-      setMessage("Session security settings saved successfully.");
+      setStaffLoginRestrictionEnabled(result.staffLoginRestrictionEnabled);
+      setStaffLoginDefaultLogoutTime(result.staffLoginDefaultLogoutTime);
+      setStaffLoginDefaultResumeTime(result.staffLoginDefaultResumeTime);
+      setBusinessTimeZone(result.timezone);
+      setMessage("Session and staff login security settings saved successfully.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to save session security settings.");
     } finally {
@@ -359,8 +388,39 @@ export function BusinessSettingsPage() {
               onChange={(event) => setSessionInactivityTimeoutMinutes(Math.max(1, Math.min(60, Number(event.target.value) || 1)))}
             />
           </label>
+          <h3>Staff login hours</h3>
+          <p>Apply a business-local daily login window to staff accounts. Business owners and branch managers remain able to access management controls.</p>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={staffLoginRestrictionEnabled}
+              onChange={(event) => setStaffLoginRestrictionEnabled(event.target.checked)}
+            />
+            Enable staff login restrictions
+          </label>
+          <p style={{ fontSize: 13 }}>Business timezone: <strong>{businessTimeZone}</strong></p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 12 }}>
+            <label style={{ display: "grid", gap: 6, maxWidth: 220 }}>
+              Default daily logout time
+              <input
+                type="time"
+                value={staffLoginDefaultLogoutTime}
+                disabled={!staffLoginRestrictionEnabled}
+                onChange={(event) => setStaffLoginDefaultLogoutTime(event.target.value)}
+              />
+            </label>
+            <label style={{ display: "grid", gap: 6, maxWidth: 220 }}>
+              Default daily resume time
+              <input
+                type="time"
+                value={staffLoginDefaultResumeTime}
+                disabled={!staffLoginRestrictionEnabled}
+                onChange={(event) => setStaffLoginDefaultResumeTime(event.target.value)}
+              />
+            </label>
+          </div>
           <button type="button" onClick={() => void saveSecuritySettings()} disabled={savingSecurity}>
-            {savingSecurity ? "Saving…" : "Save session security"}
+            {savingSecurity ? "Saving…" : "Save security settings"}
           </button>
         </div>
 
