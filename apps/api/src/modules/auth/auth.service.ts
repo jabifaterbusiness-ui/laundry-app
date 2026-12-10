@@ -5,6 +5,7 @@ import type { Prisma, Role, User } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { config } from "../../config/index.js";
 import { AppError } from "../../middleware/error-handler.js";
+import { isStaffLoginAllowed, STAFF_LOGIN_BLOCKED_MESSAGE } from "./staff-login-access.service.js";
 
 export async function hashPassword(plain: string): Promise<string> {
   return argon2.hash(plain, { type: argon2.argon2id });
@@ -90,6 +91,21 @@ export async function rotateRefreshToken(rawToken: string) {
 
     if (!existing || existing.revokedAt || existing.expiresAt <= now || !existing.user.isActive) {
       throw new AppError("Invalid or expired refresh token", 401);
+    }
+
+    if (existing.user.securityRole === "STAFF" && existing.user.businessId) {
+      const business = await tx.business.findUnique({
+        where: { id: existing.user.businessId },
+        select: {
+          timezone: true,
+          staffLoginRestrictionEnabled: true,
+          staffLoginDefaultLogoutTime: true,
+          staffLoginDefaultResumeTime: true,
+        },
+      });
+      if (!isStaffLoginAllowed(existing.user, business, now)) {
+        throw new AppError(STAFF_LOGIN_BLOCKED_MESSAGE, 403);
+      }
     }
 
     // Claim the token with a conditional update. Concurrent refresh requests

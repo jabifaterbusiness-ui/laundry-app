@@ -17,6 +17,7 @@ import {
   verifyPassword,
 } from "./auth.service.js";
 import { issueSensitiveAuthorization, recordSensitiveActivity, revokeSensitiveAuthorizations } from "./sensitive-authorization.service.js";
+import { isStaffLoginAllowed, STAFF_LOGIN_BLOCKED_MESSAGE } from "./staff-login-access.service.js";
 
 async function branchMemberships(userId: string) {
   const memberships = await prisma.userBranch.findMany({
@@ -41,6 +42,29 @@ export async function login(req: Request, res: Response) {
 
   if (!user || !user.isActive || !(await verifyPassword(user.passwordHash, password))) {
     throw new AppError("Invalid email or password", 401);
+  }
+
+  if (user.securityRole === "STAFF" && user.businessId) {
+    const business = await prisma.business.findUnique({
+      where: { id: user.businessId },
+      select: {
+        timezone: true,
+        staffLoginRestrictionEnabled: true,
+        staffLoginDefaultLogoutTime: true,
+        staffLoginDefaultResumeTime: true,
+      },
+    });
+    if (!isStaffLoginAllowed(user, business)) {
+      await recordAuditEvent({
+        action: "user.login.blocked_by_schedule",
+        entityType: "User",
+        entityId: user.id,
+        businessId: user.businessId,
+        actorUserId: user.id,
+        correlationId: req.correlationId ?? null,
+      });
+      throw new AppError(STAFF_LOGIN_BLOCKED_MESSAGE, 403);
+    }
   }
 
   const tokens = await issueTokenPair(user);

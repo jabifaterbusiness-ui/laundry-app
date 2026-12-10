@@ -4,6 +4,7 @@ import { config } from "../../config/index.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken } from "./sensitive-authorization.service.js";
+import { isStaffLoginAllowed, STAFF_LOGIN_BLOCKED_MESSAGE } from "./staff-login-access.service.js";
 import type { Role } from "@prisma/client";
 
 interface AccessTokenPayload {
@@ -40,12 +41,42 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
-  let account: { isActive: boolean; deletedAt: Date | null; businessId: string | null; securityRole: Role } | null;
+  let account: {
+    isActive: boolean;
+    deletedAt: Date | null;
+    businessId: string | null;
+    securityRole: Role;
+    staffLoginLogoutTime: string | null;
+    staffLoginResumeAtLocal: string | null;
+    staffLoginRestrictionExempt: boolean;
+    business: {
+      timezone: string;
+      staffLoginRestrictionEnabled: boolean;
+      staffLoginDefaultLogoutTime: string;
+      staffLoginDefaultResumeTime: string;
+    } | null;
+  } | null;
 
   try {
     account = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { isActive: true, deletedAt: true, businessId: true, securityRole: true },
+      select: {
+        isActive: true,
+        deletedAt: true,
+        businessId: true,
+        securityRole: true,
+        staffLoginLogoutTime: true,
+        staffLoginResumeAtLocal: true,
+        staffLoginRestrictionExempt: true,
+        business: {
+          select: {
+            timezone: true,
+            staffLoginRestrictionEnabled: true,
+            staffLoginDefaultLogoutTime: true,
+            staffLoginDefaultResumeTime: true,
+          },
+        },
+      },
     });
   } catch (error) {
     return next(error);
@@ -53,6 +84,18 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
   if (!account || !account.isActive || account.deletedAt) {
     return next(new AppError("Invalid or expired access token", 401));
+  }
+
+  if (!isStaffLoginAllowed(account, account.business)) {
+    try {
+      await prisma.refreshToken.updateMany({
+        where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    } catch (error) {
+      return next(error);
+    }
+    return next(new AppError(STAFF_LOGIN_BLOCKED_MESSAGE, 403));
   }
 
   let activeSession: { id: string } | null;
