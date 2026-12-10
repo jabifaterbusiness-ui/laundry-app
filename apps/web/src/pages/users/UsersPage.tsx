@@ -158,7 +158,7 @@ export function UsersPage() {
       branchIds: user.branches.map((branch) => branch.id),
       staffLoginLogoutTime: user.staffLoginLogoutTime ?? "",
       staffLoginResumeAtLocal: user.staffLoginResumeAtLocal ?? "",
-      staffLoginRestrictionExempt: user.staffLoginRestrictionExempt,
+      staffLoginRestrictionExempt: user.staffLoginRestrictionExempt ?? false,
     });
     setFormError(null);
     setFormOpen(true);

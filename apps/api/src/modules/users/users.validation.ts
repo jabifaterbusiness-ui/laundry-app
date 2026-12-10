@@ -65,7 +65,17 @@ export const updateUserSchema = z.object({
   role: userRoleSchema.optional(),
   branchIds: z.array(branchIdSchema).max(100).optional(),
   staffLoginLogoutTime: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
-  staffLoginResumeAtLocal: z.string().regex(/^\d{4}-\d{2}-\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+  staffLoginResumeAtLocal: z.string().regex(/^\d{4}-\d{2}-\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/).refine((value) => {
+    const [datePart, timePart] = value.split("T");
+    const [year, month, day] = (datePart ?? "").split("-").map(Number);
+    const [hour, minute] = (timePart ?? "").split(":").map(Number);
+    const parsed = new Date(Date.UTC(year!, month! - 1, day!, hour!, minute!));
+    return parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month! - 1 &&
+      parsed.getUTCDate() === day &&
+      parsed.getUTCHours() === hour &&
+      parsed.getUTCMinutes() === minute;
+  }, "Resume date and time must be a valid business-local date and time").nullable().optional(),
   staffLoginRestrictionExempt: z.boolean().optional(),
 }).refine(
   (data) =>
