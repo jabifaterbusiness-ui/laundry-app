@@ -26,7 +26,10 @@ async function getBusinessLocalReportRange(req: Request, businessId: string) {
     select: { timezone: true },
   });
   const normalized = normalizeReportDateRange(
-    parsed,
+    {
+      ...(parsed.from !== undefined ? { from: parsed.from } : {}),
+      ...(parsed.to !== undefined ? { to: parsed.to } : {}),
+    },
     { from: req.query.from, to: req.query.to },
     business?.timezone ?? "Africa/Lagos",
   );
