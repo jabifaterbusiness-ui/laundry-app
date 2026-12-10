@@ -560,7 +560,8 @@ export async function processScheduledFinancialStatements(now = new Date()) {
   const platformConfig = await getPlatformConfig();
   if (!platformConfig.automatedNotificationsEnabled) return { businessesScanned: 0 };
   const businesses = await loadBusinesses();
-  await processPeriodForBusinesses("daily", now, businesses, platformConfig);
+  // Financial statements are scheduled monthly and annually only. Daily
+  // operational reporting is handled by the operational reports workflow.
   await processPeriodForBusinesses("monthly", now, businesses, platformConfig);
   await processPeriodForBusinesses("annual", now, businesses, platformConfig);
   return { businessesScanned: businesses.length };
@@ -578,7 +579,7 @@ export function startFinancialStatementScheduler() {
   schedulerTimer = setInterval(run, 60_000);
   schedulerTimer.unref?.();
   run();
-  logger.info("Daily, monthly and annual financial statement scheduler started.");
+  logger.info("Monthly and annual financial statement scheduler started.");
 }
 
 export function stopFinancialStatementScheduler() {
