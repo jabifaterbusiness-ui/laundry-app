@@ -36,28 +36,60 @@ describe("business session security settings", () => {
   it("loads the configured inactivity timeout for the business", async () => {
     prismaMock.business.findUnique.mockResolvedValue({
       sessionInactivityTimeoutMinutes: 8,
+      staffLoginRestrictionEnabled: true,
+      staffLoginDefaultLogoutTime: "21:00",
+      staffLoginDefaultResumeTime: "08:00",
+      timezone: "Africa/Lagos",
     });
 
     await expect(getBusinessSecuritySettings("biz-1")).resolves.toEqual({
       sessionInactivityTimeoutMinutes: 8,
+      staffLoginRestrictionEnabled: true,
+      staffLoginDefaultLogoutTime: "21:00",
+      staffLoginDefaultResumeTime: "08:00",
+      timezone: "Africa/Lagos",
     });
     expect(prismaMock.business.findUnique).toHaveBeenCalledWith({
       where: { id: "biz-1" },
-      select: { sessionInactivityTimeoutMinutes: true },
+      select: {
+        sessionInactivityTimeoutMinutes: true,
+        staffLoginRestrictionEnabled: true,
+        staffLoginDefaultLogoutTime: true,
+        staffLoginDefaultResumeTime: true,
+        timezone: true,
+      },
     });
   });
 
   it("updates the timeout and revokes active sensitive authorizations immediately", async () => {
     prismaMock.business.findUnique
-      .mockResolvedValueOnce({ sessionInactivityTimeoutMinutes: 3 })
-      .mockResolvedValueOnce({ sessionInactivityTimeoutMinutes: 6 });
+      .mockResolvedValueOnce({
+        sessionInactivityTimeoutMinutes: 3,
+        staffLoginRestrictionEnabled: false,
+        staffLoginDefaultLogoutTime: "20:00",
+        staffLoginDefaultResumeTime: "08:00",
+        timezone: "Africa/Lagos",
+      })
+      .mockResolvedValueOnce({
+        sessionInactivityTimeoutMinutes: 6,
+        staffLoginRestrictionEnabled: false,
+        staffLoginDefaultLogoutTime: "20:00",
+        staffLoginDefaultResumeTime: "08:00",
+        timezone: "Africa/Lagos",
+      });
     prismaMock.business.updateMany.mockReturnValue("business-update" as never);
     prismaMock.sensitiveAuthorization.updateMany.mockReturnValue("revoke-authorizations" as never);
     prismaMock.$transaction.mockResolvedValue([{ count: 1 }, { count: 2 }]);
 
     await expect(updateBusinessSecuritySettings("biz-1", {
       sessionInactivityTimeoutMinutes: 6,
-    })).resolves.toEqual({ sessionInactivityTimeoutMinutes: 6 });
+    })).resolves.toEqual({
+      sessionInactivityTimeoutMinutes: 6,
+      staffLoginRestrictionEnabled: false,
+      staffLoginDefaultLogoutTime: "20:00",
+      staffLoginDefaultResumeTime: "08:00",
+      timezone: "Africa/Lagos",
+    });
 
     expect(prismaMock.$transaction).toHaveBeenCalledWith([
       "business-update",
@@ -69,9 +101,33 @@ describe("business session security settings", () => {
     });
   });
 
+  it("rejects an enabled login window whose resume and logout times are identical", async () => {
+    prismaMock.business.findUnique.mockResolvedValue({
+      sessionInactivityTimeoutMinutes: 3,
+      staffLoginRestrictionEnabled: false,
+      staffLoginDefaultLogoutTime: "20:00",
+      staffLoginDefaultResumeTime: "08:00",
+      timezone: "Africa/Lagos",
+    });
+
+    await expect(updateBusinessSecuritySettings("biz-1", {
+      staffLoginRestrictionEnabled: true,
+      staffLoginDefaultLogoutTime: "08:00",
+      staffLoginDefaultResumeTime: "08:00",
+    })).rejects.toMatchObject({
+      statusCode: 422,
+      message: expect.stringContaining("must be different"),
+    });
+    expect(prismaMock.business.updateMany).not.toHaveBeenCalled();
+  });
+
   it("does not revoke active authorizations when the timeout is unchanged", async () => {
     prismaMock.business.findUnique.mockResolvedValue({
       sessionInactivityTimeoutMinutes: 3,
+      staffLoginRestrictionEnabled: false,
+      staffLoginDefaultLogoutTime: "20:00",
+      staffLoginDefaultResumeTime: "08:00",
+      timezone: "Africa/Lagos",
     });
 
     await updateBusinessSecuritySettings("biz-1", {
