@@ -195,7 +195,7 @@ export function LoginPage() {
             Unlock saved workspace offline
           </button>
           <p className="auth-help-text">
-            Offline access is allowed only while this page can verify the authorization. After a reload, restart, or uncertain expiry, reconnect and sign in online. This protects your business data. An expired or unverifiable grant does not delete saved drafts or queued work; after sign-in, current account, business, branch, and permissions are checked before any sync.
+            Offline access can be unlocked after a page reload or browser restart while the signed authorization remains valid (up to 48 hours). Keep your device clock accurate. When the authorization expires or the clock cannot be verified safely, reconnect and sign in online. Saved drafts and queued work are retained; current account, business, branch, and permissions are checked before syncing.
           </p>
         </form>
 

@@ -357,15 +357,21 @@ export async function replayOfflineSyncQueue(
       "PENDING",
       context.userId,
     );
+    const wallNow = context.now?.() ?? Date.now();
     const monotonicNow = context.monotonicNow?.() ?? performance.now();
     const unknownAge = entries.filter(
-      (entry) => entry.runtimeId !== OFFLINE_SYNC_RUNTIME_ID || entry.createdAtMonotonic === undefined,
+      (entry) => !Number.isFinite(entry.createdAt) ||
+        (entry.runtimeId !== OFFLINE_SYNC_RUNTIME_ID &&
+          wallNow + 5 * 60 * 1000 < entry.createdAt),
     );
-    const aged = entries.filter(
-      (entry) => entry.runtimeId === OFFLINE_SYNC_RUNTIME_ID &&
-        entry.createdAtMonotonic !== undefined &&
-        monotonicNow - entry.createdAtMonotonic >= OFFLINE_SYNC_MAX_AUTOMATIC_AGE_MS,
-    );
+    const aged = entries.filter((entry) => {
+      if (unknownAge.includes(entry)) return false;
+      const age = entry.runtimeId === OFFLINE_SYNC_RUNTIME_ID &&
+        entry.createdAtMonotonic !== undefined
+        ? monotonicNow - entry.createdAtMonotonic
+        : wallNow - entry.createdAt;
+      return age >= OFFLINE_SYNC_MAX_AUTOMATIC_AGE_MS;
+    });
     const reviewRequired = [...unknownAge, ...aged];
     for (const entry of reviewRequired) {
       if (entry.id === undefined) continue;
