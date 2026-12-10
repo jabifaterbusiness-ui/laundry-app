@@ -290,6 +290,7 @@ describe("SubscriptionPage", () => {
     expect(screen.getByText("Access through")).toBeInTheDocument();
   });
 
+  // The same local date is intentionally shown for the original start and the current period start.
   it("shows the final permitted date using the business timezone at the expiry boundary", async () => {
     mockedGetSubscription.mockResolvedValue({
       ...subscription,
