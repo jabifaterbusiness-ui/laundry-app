@@ -168,7 +168,7 @@ export async function getDashboardReport(
 
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
-  const [payments, refunds] = await Promise.all([
+  const [payments, refunds, receivedPayments, recognizedExpenses] = await Promise.all([
     invoiceIds.length
       ? prisma.payment.findMany({
           where: {
@@ -176,7 +176,7 @@ export async function getDashboardReport(
             branchId: scope.branchId,
             invoiceId: { in: invoiceIds },
             status: "POSTED",
-            ...buildPaymentDateWhere(range),
+            ...(range.to ? { createdAt: { lte: range.to } } : {}),
           },
           select: {
             invoiceId: true,
