@@ -192,12 +192,45 @@ export async function getDashboardReport(
         branchId: scope.branchId,
         status: "POSTED",
         type: "REFUND",
-        invoiceId: { in: invoiceIds },
         ...dateWhere,
       },
       _sum: {
         amount: true,
       },
+    }),
+    prisma.payment.findMany({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "POSTED",
+        type: "PAYMENT",
+        ...buildPaymentDateWhere(range),
+      },
+      select: {
+        amount: true,
+        method: true,
+      },
+    }),
+    prisma.expense.findMany({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "APPROVED",
+        recognizedAt: {
+          ...(range.from ? { gte: range.from } : {}),
+          ...(range.to ? { lte: range.to } : {}),
+        },
+      },
+      select: {
+        id: true,
+        category: true,
+        description: true,
+        amount: true,
+        incurredAt: true,
+        recognizedAt: true,
+        reference: true,
+      },
+      orderBy: { recognizedAt: "desc" },
     }),
   ]);
 
@@ -237,9 +270,18 @@ export async function getDashboardReport(
     0,
   );
 
-  const grossReceived = payments.reduce(
-    (sum, payment) =>
-      sum + (payment.type === "PAYMENT" ? payment.amount : 0),
+  const grossReceived = receivedPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const receivedByMethod = {
+    CASH: 0,
+    POS: 0,
+    TRANSFER: 0,
+    PAY_FROM_ACCOUNT: 0,
+  };
+  for (const payment of receivedPayments) {
+    receivedByMethod[payment.method] += payment.amount;
+  }
+  const recognizedExpenseTotal = recognizedExpenses.reduce(
+    (sum, expense) => sum + expense.amount,
     0,
   );
 
@@ -378,6 +420,11 @@ export async function getDashboardReport(
       received: grossReceived,
       refunded: refundAmount,
       netReceived: grossReceived - refundAmount,
+      byMethod: receivedByMethod,
+    },
+    expenses: {
+      total: recognizedExpenseTotal,
+      items: recognizedExpenses,
     },
 
     pickup: {
