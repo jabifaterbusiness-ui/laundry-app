@@ -160,7 +160,7 @@ export function AppShell({ children }: PropsWithChildren) {
   });
   const inboxUnreadCount = inboxQuery.data?.unreadCount ?? 0;
   const chatUnreadQuery = useQuery({
-    queryKey: ["chat-conversations"],
+    queryKey: ["chat-conversations", activeBranchId],
     queryFn: getChatConversations,
     enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view")),
     staleTime: 10_000,

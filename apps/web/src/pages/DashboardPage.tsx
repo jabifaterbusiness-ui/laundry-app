@@ -79,12 +79,14 @@ export function DashboardPage() {
         activeBranchId,
       ),
     enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 30_000,
   });
 
   const todayReportQuery = useQuery({
     queryKey: ["reports", "today", activeBranchId],
     queryFn: () => getTodaysReport({ accessToken }, activeBranchId),
     enabled: Boolean(todayReportOpen && accessToken && activeBranchId && canViewReports),
+    staleTime: 15_000,
     refetchOnWindowFocus: true,
   });
 
