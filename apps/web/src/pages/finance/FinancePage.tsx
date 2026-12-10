@@ -104,11 +104,6 @@ export function FinancePage() {
   const [deliveryWhatsappEnabled, setDeliveryWhatsappEnabled] = useState(false);
   const [deliveryMessage, setDeliveryMessage] = useState("");
 
-  const [dailyDeliveryEnabled, setDailyDeliveryEnabled] = useState(false);
-  const [dailyDeliveryHour, setDailyDeliveryHour] = useState("8");
-  const [dailyDeliveryMinute, setDailyDeliveryMinute] = useState("0");
-  const [dailyDeliveryEmailEnabled, setDailyDeliveryEmailEnabled] = useState(true);
-  const [dailyDeliveryWhatsappEnabled, setDailyDeliveryWhatsappEnabled] = useState(false);
 
   const [annualDeliveryEnabled, setAnnualDeliveryEnabled] = useState(false);
   const [annualDeliveryMonth, setAnnualDeliveryMonth] = useState("1");
@@ -230,26 +225,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         );
       }
 
-      if (
-        dailyDeliveryEnabled &&
-        !dailyDeliveryEmailEnabled &&
-        !dailyDeliveryWhatsappEnabled
-      ) {
-        throw new Error(
-          "At least one daily delivery channel must be enabled when daily statements are enabled.",
-        );
-      }
-
-      if (
-        annualDeliveryEnabled &&
-        !annualDeliveryEmailEnabled &&
-        !annualDeliveryWhatsappEnabled
-      ) {
-        throw new Error(
-          "At least one annual delivery channel must be enabled when annual statements are enabled.",
-        );
-      }
-
       return updateFinancialStatementConfig(
         {
           enabled: deliveryEnabled,
@@ -258,10 +233,11 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           minute: Number(deliveryMinute),
           emailEnabled: deliveryEmailEnabled,
           whatsappEnabled: false,
-          dailyEnabled: dailyDeliveryEnabled,
-          dailyHour: Number(dailyDeliveryHour),
-          dailyMinute: Number(dailyDeliveryMinute),
-          dailyEmailEnabled: dailyDeliveryEmailEnabled,
+          // Keep legacy database fields disabled; financial statements are monthly and annual only.
+          dailyEnabled: false,
+          dailyHour: 8,
+          dailyMinute: 0,
+          dailyEmailEnabled: true,
           dailyWhatsappEnabled: false,
           annualEnabled: annualDeliveryEnabled,
           annualMonth: Number(annualDeliveryMonth),
@@ -281,11 +257,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       setDeliveryMinute(String(config.minute));
       setDeliveryEmailEnabled(config.emailEnabled);
       setDeliveryWhatsappEnabled(false);
-      setDailyDeliveryEnabled(config.dailyEnabled);
-      setDailyDeliveryHour(String(config.dailyHour));
-      setDailyDeliveryMinute(String(config.dailyMinute));
-      setDailyDeliveryEmailEnabled(config.dailyEmailEnabled);
-      setDailyDeliveryWhatsappEnabled(false);
       setAnnualDeliveryEnabled(config.annualEnabled);
       setAnnualDeliveryMonth(String(config.annualMonth));
       setAnnualDeliveryDay(String(config.annualDayOfMonth));
@@ -470,11 +441,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     setDeliveryMinute(String(deliveryConfig.minute));
     setDeliveryEmailEnabled(deliveryConfig.emailEnabled);
     setDeliveryWhatsappEnabled(false);
-    setDailyDeliveryEnabled(deliveryConfig.dailyEnabled);
-    setDailyDeliveryHour(String(deliveryConfig.dailyHour));
-    setDailyDeliveryMinute(String(deliveryConfig.dailyMinute));
-    setDailyDeliveryEmailEnabled(deliveryConfig.dailyEmailEnabled);
-    setDailyDeliveryWhatsappEnabled(false);
     setAnnualDeliveryEnabled(deliveryConfig.annualEnabled);
     setAnnualDeliveryMonth(String(deliveryConfig.annualMonth));
     setAnnualDeliveryDay(String(deliveryConfig.annualDayOfMonth));
@@ -776,98 +742,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                         disabled
                         onChange={(event) =>
                           setDeliveryWhatsappEnabled(event.target.checked)
-                        }
-                      />{" "}
-                      WhatsApp
-                    </label>
-                  </p>
-                </fieldset>
-
-                <hr />
-
-                <h3>Daily financial statement delivery</h3>
-
-                <p>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={dailyDeliveryEnabled}
-                      disabled={!canManageReports}
-                      onChange={(event) =>
-                        setDailyDeliveryEnabled(event.target.checked)
-                      }
-                    />{" "}
-                    Automatically send the daily financial statement
-                  </label>
-                </p>
-
-                <p>
-                  The statement is generated for the previous local calendar
-                  day and delivered at the scheduled time.
-                </p>
-
-                <p>
-                  <label>
-                    <span>Daily hour</span>{" "}
-                    <input
-                      aria-label="Daily hour"
-                      type="number"
-                      min="0"
-                      max="23"
-                      value={dailyDeliveryHour}
-                      disabled={!canManageReports}
-                      onChange={(event) =>
-                        setDailyDeliveryHour(event.target.value)
-                      }
-                    />
-                  </label>{" "}
-                  <label>
-                    <span>Daily minute</span>{" "}
-                    <input
-                      aria-label="Daily minute"
-                      type="number"
-                      min="0"
-                      max="59"
-                      value={dailyDeliveryMinute}
-                      disabled={!canManageReports}
-                      onFocus={(event) => {
-                        if (event.currentTarget.value === "0") {
-                          event.currentTarget.select();
-                        }
-                      }}
-                      onChange={(event) =>
-                        setDailyDeliveryMinute(event.target.value)
-                      }
-                    />
-                  </label>
-                </p>
-
-                <fieldset disabled={!canManageReports}>
-                  <legend>Daily delivery channels</legend>
-
-                  <p>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={dailyDeliveryEmailEnabled}
-                        aria-label="Daily Email"
-                        onChange={(event) =>
-                          setDailyDeliveryEmailEnabled(event.target.checked)
-                        }
-                      />{" "}
-                      Email
-                    </label>
-                  </p>
-
-                  <p>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={false}
-                        disabled
-                        aria-label="Daily WhatsApp"
-                        onChange={(event) =>
-                          setDailyDeliveryWhatsappEnabled(event.target.checked)
                         }
                       />{" "}
                       WhatsApp
