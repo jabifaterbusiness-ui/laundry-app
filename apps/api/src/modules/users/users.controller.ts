@@ -103,7 +103,10 @@ export async function update(req: Request, res: Response) {
     ...(input.email !== undefined && { email: input.email }),
     ...(input.password !== undefined && { password: input.password }),
     ...(input.role !== undefined && { role: input.role }),
-        ...(input.branchIds !== undefined && { branchIds: input.branchIds }),
+    ...(input.branchIds !== undefined && { branchIds: input.branchIds }),
+    ...(input.staffLoginLogoutTime !== undefined && { staffLoginLogoutTime: input.staffLoginLogoutTime }),
+    ...(input.staffLoginResumeAtLocal !== undefined && { staffLoginResumeAtLocal: input.staffLoginResumeAtLocal }),
+    ...(input.staffLoginRestrictionExempt !== undefined && { staffLoginRestrictionExempt: input.staffLoginRestrictionExempt }),
   };
 
   res.status(200).json(
