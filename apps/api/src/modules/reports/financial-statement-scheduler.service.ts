@@ -10,6 +10,14 @@ type BusinessForScheduler = {
   id: string;
   name: string;
   email: string | null;
+  phone: string | null;
+  website: string | null;
+  address: string | null;
+  logoUrl: string | null;
+  receiptPrimaryColor: string | null;
+  receiptAccentColor: string | null;
+  receiptBackgroundColor: string | null;
+  receiptTextColor: string | null;
   timezone: string;
   currencyCode: string;
   financialStatementConfig: {
@@ -233,7 +241,15 @@ async function deliverOne(
   destination: string,
   input: {
     businessName: string;
+    businessLogoUrl: string | null;
+    businessAddress: string | null;
+    businessPhone: string | null;
     businessEmail: string | null;
+    businessWebsite: string | null;
+    brandPrimaryColor: string | null;
+    brandAccentColor: string | null;
+    brandBackgroundColor: string | null;
+    brandTextColor: string | null;
     periodTitle: string;
     periodLabel: string;
     currencyCode: string;
@@ -346,7 +362,15 @@ async function processBusinessPeriod(
 
   const input = {
     businessName: business.name,
+    businessLogoUrl: business.logoUrl,
+    businessAddress: business.address,
+    businessPhone: business.phone,
     businessEmail: business.email,
+    businessWebsite: business.website,
+    brandPrimaryColor: business.receiptPrimaryColor,
+    brandAccentColor: business.receiptAccentColor,
+    brandBackgroundColor: business.receiptBackgroundColor,
+    brandTextColor: business.receiptTextColor,
     periodTitle: period.title,
     periodLabel: period.label,
     currencyCode: business.currencyCode,
@@ -410,6 +434,14 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
       id: true,
       name: true,
       email: true,
+      phone: true,
+      website: true,
+      address: true,
+      logoUrl: true,
+      receiptPrimaryColor: true,
+      receiptAccentColor: true,
+      receiptBackgroundColor: true,
+      receiptTextColor: true,
       timezone: true,
       currencyCode: true,
       financialStatementConfig: {
