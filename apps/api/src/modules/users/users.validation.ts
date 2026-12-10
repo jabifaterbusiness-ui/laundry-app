@@ -65,7 +65,7 @@ export const updateUserSchema = z.object({
   role: userRoleSchema.optional(),
   branchIds: z.array(branchIdSchema).max(100).optional(),
   staffLoginLogoutTime: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
-  staffLoginResumeAtLocal: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
+  staffLoginResumeAtLocal: z.string().regex(/^\d{4}-\d{2}-\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/).nullable().optional(),
   staffLoginRestrictionExempt: z.boolean().optional(),
 }).refine(
   (data) =>
