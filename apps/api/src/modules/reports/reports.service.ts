@@ -28,10 +28,8 @@ function buildDateWhere(
   };
 }
 
-function buildPaymentEndWhere(range: ReportsDateRange) {
-  return range.to
-    ? { createdAt: { lte: range.to } }
-    : {};
+function buildPaymentDateWhere(range: ReportsDateRange) {
+  return buildDateWhere(range);
 }
 
 const MONTHS: [
@@ -178,7 +176,7 @@ export async function getDashboardReport(
             branchId: scope.branchId,
             invoiceId: { in: invoiceIds },
             status: "POSTED",
-            ...buildPaymentEndWhere(range),
+            ...buildPaymentDateWhere(range),
           },
           select: {
             invoiceId: true,
