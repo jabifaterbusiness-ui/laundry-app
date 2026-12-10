@@ -271,6 +271,25 @@ describe("SubscriptionPage", () => {
     expect(mockedGetSubscriptionPaymentOptions).toHaveBeenCalledWith("token");
   });
 
+  it("separates the original subscription start from a future renewal period", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      originalStartedAt: "2025-01-01T00:00:00.000Z",
+      startsAt: "2030-12-16T23:00:00.000Z",
+      endsAt: "2030-12-23T23:00:00.000Z",
+      businessTimezone: "Africa/Lagos",
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByText("January 1, 2025")).toBeInTheDocument();
+    expect(screen.getByText("Original subscription start")).toBeInTheDocument();
+    expect(screen.getByText("December 17, 2030")).toBeInTheDocument();
+    expect(screen.getByText("Next paid period starts")).toBeInTheDocument();
+    expect(screen.getByText("December 24, 2030")).toBeInTheDocument();
+    expect(screen.getByText("Access through")).toBeInTheDocument();
+  });
+
   it("shows the final permitted date using the business timezone at the expiry boundary", async () => {
     mockedGetSubscription.mockResolvedValue({
       ...subscription,

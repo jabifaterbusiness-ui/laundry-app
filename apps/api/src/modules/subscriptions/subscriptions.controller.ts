@@ -25,16 +25,25 @@ export async function getSubscription(req: Request, res: Response) {
     return;
   }
 
-  const [subscription, business] = await Promise.all([
-    getBusinessSubscription(req.user.businessId),
+  const subscription = await getBusinessSubscription(req.user.businessId);
+  const [business, firstSuccessfulPayment] = await Promise.all([
     prisma.business.findUnique({
       where: { id: req.user.businessId },
       select: { timezone: true },
+    }),
+    prisma.subscriptionPayment.findFirst({
+      where: {
+        subscriptionId: subscription.id,
+        status: "SUCCESSFUL",
+      },
+      orderBy: { receivedAt: "asc" },
+      select: { receivedAt: true },
     }),
   ]);
 
   res.status(200).json({
     ...subscription,
+    originalStartedAt: firstSuccessfulPayment?.receivedAt ?? subscription.createdAt,
     businessTimezone: business?.timezone ?? "Africa/Lagos",
   });
 }

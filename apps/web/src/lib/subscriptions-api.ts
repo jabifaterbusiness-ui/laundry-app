@@ -15,6 +15,7 @@ export interface Subscription {
   status: SubscriptionStatus;
   startsAt: string;
   endsAt: string;
+  originalStartedAt?: string;
   businessTimezone?: string;
   createdAt: string;
   updatedAt: string;
