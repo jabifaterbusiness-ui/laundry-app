@@ -117,6 +117,11 @@ model Business {
   // own historical snapshot, so later changes do not affect old invoices.
   defaultCustomerAgreement String @default("Customer agrees to the laundry service terms and conditions.")
 
+  // Daily business-local login window for staff accounts.
+  staffLoginRestrictionEnabled Boolean @default(false)
+  staffLoginDefaultLogoutTime String @default("20:00")
+  staffLoginDefaultResumeTime String @default("08:00")
+
   // Idle period before sensitive actions require password reauthorization.
   sessionInactivityTimeoutMinutes Int @default(3)
 
@@ -300,6 +305,12 @@ model User {
   securityRole Role      @default(STAFF)
   isActive     Boolean   @default(true)
   deletedAt    DateTime?
+
+  // Optional per-staff overrides; local datetime is interpreted in the
+  // owning business timezone. Owners and branch managers are not restricted.
+  staffLoginLogoutTime       String?
+  staffLoginResumeAtLocal    String?
+  staffLoginRestrictionExempt Boolean @default(false)
 
   // Nullable because PLATFORM_ADMIN is not tied to a single business.
   // Every BUSINESS_OWNER / BRANCH_MANAGER / STAFF user MUST have a
