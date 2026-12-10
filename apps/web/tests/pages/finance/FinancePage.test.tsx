@@ -592,8 +592,8 @@ describe("FinancePage", () => {
     }).closest("section") as HTMLElement;
     const annualDay = await screen.findByLabelText("Annual day");
 
-    await user.clear(annualDay);
-    await user.type(annualDay, "29");
+    fireEvent.change(annualDay, { target: { value: "29" } });
+    expect(annualDay).toHaveValue(29);
     await user.click(within(section).getByRole("button", { name: "Save delivery settings" }));
 
     expect(await screen.findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
