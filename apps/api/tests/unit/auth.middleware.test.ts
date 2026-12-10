@@ -176,7 +176,23 @@ describe("requireAuth middleware account validity", () => {
 
     expect(userFindUniqueMock).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { isActive: true, deletedAt: true, businessId: true, securityRole: true },
+      select: {
+        isActive: true,
+        deletedAt: true,
+        businessId: true,
+        securityRole: true,
+        staffLoginLogoutTime: true,
+        staffLoginResumeAtLocal: true,
+        staffLoginRestrictionExempt: true,
+        business: {
+          select: {
+            timezone: true,
+            staffLoginRestrictionEnabled: true,
+            staffLoginDefaultLogoutTime: true,
+            staffLoginDefaultResumeTime: true,
+          },
+        },
+      },
     });
     expect(refreshTokenFindFirstMock).toHaveBeenCalledWith({
       where: {
