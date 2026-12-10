@@ -51,6 +51,9 @@ const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMo
       renderFinancialStatementEmail: vi.fn(),
       renderFinancialStatementImage: vi.fn(),
     },
+    logoMock: {
+      readBusinessLogo: vi.fn(),
+    },
   }));
 
 vi.mock("../../../src/lib/prisma.js", () => ({
