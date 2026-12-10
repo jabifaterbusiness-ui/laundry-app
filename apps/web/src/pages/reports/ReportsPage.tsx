@@ -350,6 +350,36 @@ export function ReportsPage() {
             <p><small>Actual payments collected against invoices</small></p>
             <p>Refunds Issued: {formatMoney(report.payments.refunded)}</p>
             <p>Net Payments Retained: {formatMoney(report.payments.netReceived)}</p>
+            <h3>Payments by method</h3>
+            <ul>
+              <li>Cash: {formatMoney(report.payments.byMethod.CASH)}</li>
+              <li>POS: {formatMoney(report.payments.byMethod.POS)}</li>
+              <li>Bank transfer: {formatMoney(report.payments.byMethod.TRANSFER)}</li>
+              <li>Customer account: {formatMoney(report.payments.byMethod.PAY_FROM_ACCOUNT)}</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="expenses-report-heading">
+            <h2 id="expenses-report-heading">Recognized expenses</h2>
+            <p>Total approved expenses: {formatMoney(report.expenses.total)}</p>
+            {report.expenses.items.length === 0 ? (
+              <p>No approved expenses were recognized in this period.</p>
+            ) : (
+              <table>
+                <thead><tr><th>Expense</th><th>Category</th><th>Incurred</th><th>Amount</th><th>Reference</th></tr></thead>
+                <tbody>
+                  {report.expenses.items.map((expense) => (
+                    <tr key={expense.id}>
+                      <td>{expense.description}</td>
+                      <td>{expense.category}</td>
+                      <td>{formatDate(expense.incurredAt)}</td>
+                      <td>{formatMoney(expense.amount)}</td>
+                      <td>{expense.reference || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
 
           <section aria-labelledby="customers-report-heading">
