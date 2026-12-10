@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { BusinessSettingsPage } from "./BusinessSettingsPage.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { apiFetch, apiFetchBlob } from "../../lib/api-client.js";
@@ -110,11 +111,20 @@ describe("BusinessSettingsPage", () => {
   });
 
   it("shows and saves business-local staff login restriction defaults", async () => {
-    const user = await import("@testing-library/user-event").then((module) => module.default.setup());
+    const user = userEvent.setup();
+    mockedApiFetch.mockImplementation(((requestPath: string) => requestPath === "/businesses/security-settings"
+      ? Promise.resolve({
+          sessionInactivityTimeoutMinutes: 3,
+          staffLoginRestrictionEnabled: false,
+          staffLoginDefaultLogoutTime: "20:00",
+          staffLoginDefaultResumeTime: "08:00",
+          timezone: "Africa/Lagos",
+        })
+      : Promise.resolve(branding)) as never);
     render(<BusinessSettingsPage />);
 
     expect(await screen.findByLabelText("Enable staff login restrictions")).not.toBeChecked();
-    expect(screen.getByText("Business timezone:")).toBeInTheDocument();
+    expect(screen.getByText(/Business timezone:/)).toBeInTheDocument();
     const enabled = screen.getByLabelText("Enable staff login restrictions");
     await user.click(enabled);
     fireEvent.change(screen.getByLabelText("Default daily logout time"), { target: { value: "21:00" } });
