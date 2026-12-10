@@ -54,6 +54,24 @@ const report = {
     received: 90000,
     refunded: 5000,
     netReceived: 85000,
+    byMethod: {
+      CASH: 50000,
+      POS: 15000,
+      TRANSFER: 20000,
+      PAY_FROM_ACCOUNT: 5000,
+    },
+  },
+  expenses: {
+    total: 25000,
+    items: [{
+      id: "expense-1",
+      category: "RENT",
+      description: "Shop rent",
+      amount: 25000,
+      incurredAt: "2026-09-03T00:00:00.000Z",
+      recognizedAt: "2026-09-04T00:00:00.000Z",
+      reference: "RENT-001",
+    }],
   },
   pickup: {
     pickedUpCount: 8,
@@ -176,6 +194,12 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Actual payments collected against invoices")).toBeInTheDocument();
     expect(screen.getByText("Refunds Issued: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Net Payments Retained: ₦85,000")).toBeInTheDocument();
+    expect(screen.getByText("Cash: ₦50,000")).toBeInTheDocument();
+    expect(screen.getByText("POS: ₦15,000")).toBeInTheDocument();
+    expect(screen.getByText("Bank transfer: ₦20,000")).toBeInTheDocument();
+    expect(screen.getByText("Total approved expenses: ₦25,000")).toBeInTheDocument();
+    expect(screen.getByText("Shop rent")).toBeInTheDocument();
+    expect(screen.getByText("RENT-001")).toBeInTheDocument();
     expect(screen.getByText("Active customers: 24")).toBeInTheDocument();
     expect(screen.getByText("Stock items: 8")).toBeInTheDocument();
     expect(screen.getByText("Movements: 17")).toBeInTheDocument();
