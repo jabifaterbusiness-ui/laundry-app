@@ -163,7 +163,8 @@ export function AppShell({ children }: PropsWithChildren) {
     queryKey: ["chat-conversations"],
     queryFn: getChatConversations,
     enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view")),
-    refetchInterval: 3_000,
+    staleTime: 10_000,
+    refetchInterval: 15_000,
   });
   const chatUnreadCount = chatUnreadQuery.data?.data.reduce((total, conversation) => total + conversation.unreadCount, 0) ?? 0;
   const appMode = useWorkstationModeStore((state) => state.mode);
