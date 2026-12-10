@@ -67,6 +67,7 @@ export interface DashboardReport {
       incurredAt: string;
       recognizedAt: string | null;
       reference: string | null;
+      note: string | null;
     }>;
   };
   pickup: {
@@ -82,6 +83,7 @@ export interface DashboardReport {
     movements: number;
   };
   managementInsights: string[];
+  managementRecommendations: string[];
 }
 
 interface AuthOptions {

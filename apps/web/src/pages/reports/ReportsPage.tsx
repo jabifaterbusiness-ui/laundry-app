@@ -332,7 +332,17 @@ export function ReportsPage() {
               </div>
             ))}
 
-            <h3>Management insights</h3>
+            <h3>Management recommendations</h3>
+          {report.managementRecommendations.length === 0 ? (
+            <p>No additional actions are indicated by this period's report data.</p>
+          ) : (
+            <ul>
+              {report.managementRecommendations.map((recommendation) => (
+                <li key={recommendation}>{recommendation}</li>
+              ))}
+            </ul>
+          )}
+          <h3>Management insights</h3>
             <ul>
               {annualReportQuery.data.managementInsights.map((insight) => (
                 <li key={insight}>{insight}</li>
@@ -417,7 +427,7 @@ export function ReportsPage() {
               <p>No approved expenses were recognized in this period.</p>
             ) : (
               <table>
-                <thead><tr><th>Expense</th><th>Category</th><th>Incurred</th><th>Amount</th><th>Reference</th></tr></thead>
+                <thead><tr><th>Expense</th><th>Category</th><th>Incurred</th><th>Amount</th><th>Reference</th><th>Notes</th></tr></thead>
                 <tbody>
                   {report.expenses.items.map((expense) => (
                     <tr key={expense.id}>
@@ -426,6 +436,7 @@ export function ReportsPage() {
                       <td>{formatDate(expense.incurredAt)}</td>
                       <td>{formatMoney(expense.amount)}</td>
                       <td>{expense.reference || "—"}</td>
+                      <td>{expense.note || "—"}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -203,6 +203,7 @@ describe("reports.service", () => {
         incurredAt: from,
         recognizedAt: from,
         reference: "RENT-001",
+        note: "Receipt ref: RENT-001",
       },
     ]);
 
@@ -293,6 +294,7 @@ describe("reports.service", () => {
         incurredAt: from,
         recognizedAt: from,
         reference: "RENT-001",
+        note: "Receipt ref: RENT-001",
       }],
     });
 

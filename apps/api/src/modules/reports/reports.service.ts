@@ -230,6 +230,7 @@ export async function getDashboardReport(
         incurredAt: true,
         recognizedAt: true,
         reference: true,
+        note: true,
       },
       orderBy: { recognizedAt: "desc" },
     }),
@@ -384,6 +385,21 @@ export async function getDashboardReport(
   const collectionRate =
     invoiced > 0 ? (collected / invoiced) * 100 : 0;
 
+  const managementRecommendations = [
+    ...(outstanding > 0
+      ? ["Follow up on outstanding customer balances and agree payment dates for overdue invoices."]
+      : []),
+    ...(unpickedGarments.length > 0
+      ? ["Contact customers with unpicked garments and arrange collection or delivery."]
+      : []),
+    ...(refundAmount > 0
+      ? ["Review the recorded refunds and their reasons to identify preventable service issues."]
+      : []),
+    ...(recognizedExpenseTotal > 0
+      ? ["Review the itemized approved expenses and supporting references before the next budget cycle."]
+      : []),
+  ];
+
   const managementInsights = [
     outstanding > 0
       ? `Unpaid customer balances total ₦${outstanding.toLocaleString()}.`
@@ -449,6 +465,7 @@ export async function getDashboardReport(
     },
 
     managementInsights,
+    managementRecommendations,
   };
 }
 

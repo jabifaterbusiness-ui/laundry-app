@@ -75,6 +75,7 @@ const report = {
       incurredAt: "2026-09-03T00:00:00.000Z",
       recognizedAt: "2026-09-04T00:00:00.000Z",
       reference: "RENT-001",
+      note: "Receipt ref: RENT-001",
     }],
   },
   pickup: {
@@ -92,6 +93,9 @@ const report = {
     stockItems: 8,
     movements: 17,
   },
+  managementRecommendations: [
+    "Follow up on outstanding customer balances and agree payment dates for overdue invoices.",
+  ],
 };
 
 const annualReport = {
