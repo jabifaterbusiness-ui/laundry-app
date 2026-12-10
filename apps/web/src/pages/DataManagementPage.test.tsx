@@ -103,7 +103,7 @@ describe("DataManagementPage backup workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: /Create local backup/ }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Encrypted backup download started",
+      "Success — encrypted local backup",
     );
     expect(mockedExport).toHaveBeenCalledWith({ accessToken: "access-token" });
     expect(clickSpy).toHaveBeenCalled();
