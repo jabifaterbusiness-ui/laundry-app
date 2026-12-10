@@ -75,7 +75,13 @@ describe("BusinessSettingsPage", () => {
   it("saves the business inactivity timeout", async () => {
     mockedApiFetch.mockImplementation(((path: string) => {
       if (path === "/businesses/security-settings") {
-        return Promise.resolve({ sessionInactivityTimeoutMinutes: 7 });
+        return Promise.resolve({
+          sessionInactivityTimeoutMinutes: 7,
+          staffLoginRestrictionEnabled: true,
+          staffLoginDefaultLogoutTime: "21:00",
+          staffLoginDefaultResumeTime: "08:00",
+          timezone: "Africa/Lagos",
+        });
       }
       return Promise.resolve(branding);
     }) as never);
@@ -83,7 +89,7 @@ describe("BusinessSettingsPage", () => {
     render(<BusinessSettingsPage />);
     const timeoutInput = await screen.findByLabelText("Inactivity timeout (minutes)");
     fireEvent.change(timeoutInput, { target: { value: "7" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save session security" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save security settings" }));
 
     await waitFor(() => {
       expect(mockedApiFetch).toHaveBeenCalledWith(
@@ -92,7 +98,39 @@ describe("BusinessSettingsPage", () => {
           method: "PATCH",
           accessToken: "token",
           branchId: "branch-1",
-          body: JSON.stringify({ sessionInactivityTimeoutMinutes: 7 }),
+          body: JSON.stringify({
+            sessionInactivityTimeoutMinutes: 7,
+            staffLoginRestrictionEnabled: false,
+            staffLoginDefaultLogoutTime: "20:00",
+            staffLoginDefaultResumeTime: "08:00",
+          }),
+        }),
+      );
+    });
+  });
+
+  it("shows and saves business-local staff login restriction defaults", async () => {
+    const user = await import("@testing-library/user-event").then((module) => module.default.setup());
+    render(<BusinessSettingsPage />);
+
+    expect(await screen.findByLabelText("Enable staff login restrictions")).not.toBeChecked();
+    expect(screen.getByText("Business timezone:")).toBeInTheDocument();
+    const enabled = screen.getByLabelText("Enable staff login restrictions");
+    await user.click(enabled);
+    fireEvent.change(screen.getByLabelText("Default daily logout time"), { target: { value: "21:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save security settings" }));
+
+    await waitFor(() => {
+      expect(mockedApiFetch).toHaveBeenCalledWith(
+        "/businesses/security-settings",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({
+            sessionInactivityTimeoutMinutes: 3,
+            staffLoginRestrictionEnabled: true,
+            staffLoginDefaultLogoutTime: "21:00",
+            staffLoginDefaultResumeTime: "08:00",
+          }),
         }),
       );
     });
