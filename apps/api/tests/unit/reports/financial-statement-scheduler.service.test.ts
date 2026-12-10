@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMock, templateMock } =
+const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMock, templateMock, logoMock } =
   vi.hoisted(() => ({
     prismaMock: {
       platformConfig: {
@@ -84,6 +84,11 @@ vi.mock(
 vi.mock(
   "../../../src/modules/invoices/providers/whatsapp.provider.js",
   () => whatsappMock,
+);
+
+vi.mock(
+  "../../../src/modules/businesses/business-branding.storage.js",
+  () => logoMock,
 );
 
 vi.mock(
@@ -179,6 +184,7 @@ describe("financial statement scheduler", () => {
     emailMock.sendEmail.mockResolvedValue({ status: "SUBMITTED", id: "email-1" });
     whatsappMock.sendWhatsAppReceipt.mockResolvedValue({ id: "whatsapp-1" });
     templateMock.renderFinancialStatementEmail.mockReturnValue("<html>statement</html>");
+    logoMock.readBusinessLogo.mockResolvedValue(null);
     templateMock.renderFinancialStatementImage.mockResolvedValue(
       Buffer.from("statement"),
     );
@@ -399,6 +405,39 @@ describe("financial statement scheduler", () => {
         }),
       }),
     );
+  });
+
+  it("attaches the uploaded business logo inline for statement email clients", async () => {
+    prismaMock.business.findMany.mockResolvedValue([business]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([
+      {
+        id: "recipient-1",
+        whatsappNumber: null,
+        user: {
+          id: "owner-1",
+          email: "owner@example.com",
+          fullName: "Owner",
+          role: "BUSINESS_OWNER",
+          isActive: true,
+        },
+      },
+    ]);
+    const logo = Buffer.from("business-logo-image");
+    logoMock.readBusinessLogo.mockResolvedValue(logo);
+
+    await processMonthlyFinancialStatements(
+      new Date("2026-09-01T08:00:00.000Z"),
+    );
+
+    expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      attachments: [{
+        filename: "business-logo.png",
+        content: logo,
+        contentType: "image/png",
+        contentId: "business-logo",
+      }],
+      html: "<html>statement</html>",
+    }));
   });
 
   it("does not attempt unsupported staff WhatsApp statement delivery", async () => {
