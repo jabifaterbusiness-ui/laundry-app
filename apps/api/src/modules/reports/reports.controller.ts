@@ -1,10 +1,12 @@
 import type { Request, Response } from "express";
+import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { reportDateRangeSchema } from "./reports.validation.js";
 import { getDashboardReport, getTodaysReport } from "./reports.service.js";
 import { getFinancialStatement } from "./financial-statement.service.js";
 import { getAnnualReport } from "./annual-report.service.js";
 import { annualReportYearSchema } from "./reports.validation.js";
+import { normalizeReportDateRange } from "./report-date-range.js";
 
 function requireBusinessId(req: Request): string {
   if (!req.user?.businessId) {
@@ -15,6 +17,19 @@ function requireBusinessId(req: Request): string {
   }
 
   return req.user.businessId;
+}
+
+async function getBusinessLocalReportRange(req: Request, businessId: string) {
+  const parsed = reportDateRangeSchema.parse(req.query);
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { timezone: true },
+  });
+  return normalizeReportDateRange(
+    parsed,
+    { from: req.query.from, to: req.query.to },
+    business?.timezone ?? "Africa/Lagos",
+  );
 }
 
 function requireBranchId(req: Request): string {
@@ -31,7 +46,7 @@ function requireBranchId(req: Request): string {
 export async function dashboard(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const branchId = requireBranchId(req);
-  const range = reportDateRangeSchema.parse(req.query);
+  const range = await getBusinessLocalReportRange(req, businessId);
 
   const report = await getDashboardReport(
     {
@@ -64,7 +79,7 @@ export async function todaysReport(req: Request, res: Response) {
 export async function collectionStatement(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const branchId = requireBranchId(req);
-  const range = reportDateRangeSchema.parse(req.query);
+  const range = await getBusinessLocalReportRange(req, businessId);
 
   const report = await getDashboardReport(
     { businessId, branchId, userId: req.user!.id },
@@ -85,7 +100,7 @@ export async function collectionStatement(req: Request, res: Response) {
 export async function financialStatement(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const branchId = requireBranchId(req);
-  const range = reportDateRangeSchema.parse(req.query);
+  const range = await getBusinessLocalReportRange(req, businessId);
 
   if (!range.from || !range.to) {
     throw new AppError(

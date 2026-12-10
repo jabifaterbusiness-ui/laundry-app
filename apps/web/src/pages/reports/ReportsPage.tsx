@@ -17,14 +17,19 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString();
 }
 
+function toDateInputValue(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function getToday() {
-  return new Date().toISOString().slice(0, 10);
+  return toDateInputValue(new Date());
 }
 
 function getFirstDayOfMonth() {
   const date = new Date();
   date.setDate(1);
-  return date.toISOString().slice(0, 10);
+  return toDateInputValue(date);
 }
 
 export function ReportsPage() {
@@ -53,6 +58,7 @@ export function ReportsPage() {
         canViewReports &&
         /^\d{4}$/.test(annualYear),
     ),
+    staleTime: 60_000,
   });
 
   const reportQuery = useQuery({
@@ -67,6 +73,7 @@ export function ReportsPage() {
         activeBranchId,
       ),
     enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 30_000,
   });
 
   function applyDateRange(event: React.FormEvent<HTMLFormElement>) {
