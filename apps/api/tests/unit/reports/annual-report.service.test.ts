@@ -38,6 +38,7 @@ describe("getAnnualReport", () => {
     mocks.businessFindUnique.mockResolvedValue({
       id: "business-1",
       currencyCode: "NGN",
+      timezone: "Africa/Lagos",
     });
 
     mocks.invoiceFindMany.mockResolvedValue([
@@ -146,6 +147,8 @@ describe("getAnnualReport", () => {
     });
 
     expect(report.period.year).toBe(2026);
+    expect(report.period.from).toEqual(new Date("2025-12-31T23:00:00.000Z"));
+    expect(report.period.to).toEqual(new Date("2026-12-31T23:00:00.000Z"));
     expect(report.revenue.netRevenue).toBe(95000);
     expect(report.expenses.total).toBe(50000);
     expect(report.profitOrLoss.amount).toBe(45000);

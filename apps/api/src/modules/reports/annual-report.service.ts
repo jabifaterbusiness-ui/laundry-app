@@ -2,6 +2,7 @@ import { prisma } from "../../lib/prisma.js";
 import {
   getBusinessFinancialStatement,
 } from "./business-financial-statement.service.js";
+import { localMidnightAsUtc } from "./report-date-range.js";
 
 export interface AnnualReportInput {
   businessId: string;
@@ -44,20 +45,25 @@ function emptyMonth(month: string) {
 export async function getAnnualReport(input: AnnualReportInput) {
   const { businessId, branchId, year } = input;
 
-  const from = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
-  const to = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+  const calendarYearStart = new Date(Date.UTC(year, 0, 1));
+  const nextCalendarYearStart = new Date(Date.UTC(year + 1, 0, 1));
 
   const business = await prisma.business.findUnique({
     where: { id: businessId },
     select: {
       id: true,
       currencyCode: true,
+      timezone: true,
     },
   });
 
   if (!business) {
     throw new Error("Business not found");
   }
+
+  const timeZone = business.timezone || "Africa/Lagos";
+  const from = localMidnightAsUtc(calendarYearStart, timeZone);
+  const to = localMidnightAsUtc(nextCalendarYearStart, timeZone);
 
   const report = await getBusinessFinancialStatement(businessId, {
     from,
@@ -70,7 +76,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
       branchId,
       status: "ISSUED",
       createdAt: {
-        lte: to,
+        lt: to,
       },
     },
     select: {
@@ -98,7 +104,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
             },
             status: "POSTED",
             createdAt: {
-              lte: to,
+              lt: to,
             },
           },
           select: {
