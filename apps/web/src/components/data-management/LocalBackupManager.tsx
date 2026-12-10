@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { exportBackup } from "../../lib/data-management-api.js";
+import { createManualLocalBackup, exportBackup } from "../../lib/data-management-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
 type Frequency = "DAILY" | "WEEKLY" | "MONTHLY";
@@ -261,20 +261,13 @@ export function LocalBackupManager() {
     setError(null);
     setMessage(null);
     try {
-      const blob = await exportBackup({ accessToken });
-      let fileName: string;
-      if (folderHandle) {
-        const permission = await folderHandle.requestPermission?.({ mode: "readwrite" });
-        if (permission === "denied") throw new Error("Folder access was denied. Choose the folder again and grant permission.");
-        fileName = await writeBackupToFolder(folderHandle, blob);
-        setMessage(`Encrypted local backup saved to “${folderHandle.name}”.`);
-      } else {
-        fileName = downloadBackup(blob);
-        setMessage("Encrypted backup download started. Choose a folder on supported browsers to remember a local destination.");
-      }
-      setHistory((current) => [{ id: `local-history-${Date.now()}`, fileName, savedAt: new Date().toISOString(), trigger: "MANUAL" as const }, ...current].slice(0, 20));
+      const result = await createManualLocalBackup(businessId, { accessToken });
+      setHistory(readHistory(historyKey));
+      setMessage(`Success — encrypted local backup “${result.fileName}” was created in ${result.destination}.`);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Local backup could not be created.");
+      setError(reason instanceof Error
+        ? `Backup failed: ${reason.message}`
+        : "Backup failed: local backup could not be created.");
     } finally {
       setBusy(false);
     }

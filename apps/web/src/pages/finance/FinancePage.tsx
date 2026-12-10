@@ -34,6 +34,27 @@ function startOfCurrentMonth(): string {
   return dateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
 }
 
+function formatDeliveryConfigError(error: unknown): string {
+  if (error instanceof ApiError && error.status === 422 &&
+    typeof error.details === "object" && error.details !== null) {
+    const details = error.details as {
+      fieldErrors?: Record<string, unknown>;
+      formErrors?: unknown[];
+    };
+    const issues = [
+      ...Object.entries(details.fieldErrors ?? {}).flatMap(([field, messages]) =>
+        Array.isArray(messages)
+          ? messages.filter((message): message is string => typeof message === "string")
+            .map((message) => `${field}: ${message}`)
+          : [],
+      ),
+      ...(details.formErrors ?? []).filter((message): message is string => typeof message === "string"),
+    ];
+    if (issues.length > 0) return `Validation failed — ${issues.join("; ")}`;
+  }
+  return error instanceof Error ? error.message : "Failed to save delivery settings.";
+}
+
 function formatMoney(amount: number): string {
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
@@ -270,11 +291,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       });
     },
     onError: (error) => {
-      setDeliveryMessage(
-        error instanceof Error
-          ? error.message
-          : "Failed to save delivery settings.",
-      );
+      setDeliveryMessage(formatDeliveryConfigError(error));
     },
   });
 

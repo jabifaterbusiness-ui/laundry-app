@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as financeApi from "../../../src/lib/finance-api.js";
 import * as usersApi from "../../../src/lib/users-api.js";
 import { FinancePage } from "../../../src/pages/finance/FinancePage.js";
+import { ApiError } from "../../../src/lib/api-client.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 
 vi.mock("../../../src/lib/finance-api.js", async () => {
@@ -582,6 +583,38 @@ describe("FinancePage", () => {
         { accessToken: "token" },
       );
     });
+  });
+
+  it("shows field-specific validation details when statement scheduling is rejected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(financeApi.updateFinancialStatementConfig).mockRejectedValueOnce(
+      new ApiError("Validation failed", 422, {
+        fieldErrors: { annualDayOfMonth: ["Choose a valid annual day."] },
+        formErrors: [],
+      }),
+    );
+
+    renderPage([
+      "reports.view",
+      "expenses.view",
+      "reports.manage",
+    ]);
+
+    await screen.findByRole("heading", {
+      name: "Automatic financial statement delivery",
+    });
+    const section = screen.getByRole("heading", {
+      name: "Automatic financial statement delivery",
+    }).closest("section");
+    expect(section).not.toBeNull();
+
+    await user.click(within(section as HTMLElement).getByRole("button", {
+      name: "Save delivery settings",
+    }));
+
+    expect(await within(section as HTMLElement).findByText(
+      /Validation failed — annualDayOfMonth: Choose a valid annual day\./,
+    )).toBeInTheDocument();
   });
 
   it("blocks saving enabled delivery when no channel is selected", async () => {
