@@ -70,7 +70,9 @@
   .cloud-backup-progress-banner,
   .global-inbox-popup-backdrop,
   .session-warning-backdrop,
-  .reports-brand-header button {
+  .reports-brand-header button,
+  .page-container form,
+  .page-container button {
     display: none !important;
   }
 
