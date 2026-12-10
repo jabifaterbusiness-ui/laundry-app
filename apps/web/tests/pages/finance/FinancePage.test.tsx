@@ -590,7 +590,7 @@ describe("FinancePage", () => {
     const section = screen.getByRole("heading", {
       name: "Automatic financial statement delivery",
     }).closest("section") as HTMLElement;
-    const annualDay = screen.getByLabelText("Annual day");
+    const annualDay = await screen.findByLabelText("Annual day");
 
     await user.clear(annualDay);
     await user.type(annualDay, "29");
