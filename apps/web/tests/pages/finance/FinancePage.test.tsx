@@ -203,6 +203,7 @@ function renderPage(
       permissions,
     },
     activeBranchId: "branch-1",
+    permissionsRefreshing: false,
   });
 
   return render(
@@ -603,6 +604,7 @@ describe("FinancePage", () => {
     await screen.findByRole("heading", {
       name: "Automatic financial statement delivery",
     });
+    await screen.findByRole("button", { name: "Save delivery settings" });
     const section = screen.getByRole("heading", {
       name: "Automatic financial statement delivery",
     }).closest("section");

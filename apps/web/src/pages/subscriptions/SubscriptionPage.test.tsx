@@ -276,7 +276,7 @@ describe("SubscriptionPage", () => {
       ...subscription,
       originalStartedAt: "2025-01-01T00:00:00.000Z",
       startsAt: "2030-12-16T23:00:00.000Z",
-      endsAt: "2030-12-23T23:00:00.000Z",
+      endsAt: "2030-12-24T23:00:00.000Z",
       businessTimezone: "Africa/Lagos",
     });
 
