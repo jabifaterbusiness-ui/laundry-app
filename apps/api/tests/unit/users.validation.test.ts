@@ -19,3 +19,18 @@ describe("user phone validation", () => {
     expect(updateUserSchema.safeParse({ phone: "" }).success).toBe(true);
   });
 });
+
+describe("staff login exception validation", () => {
+  it("accepts a per-staff logout override and a business-local resume datetime", () => {
+    expect(updateUserSchema.safeParse({
+      staffLoginLogoutTime: "21:00",
+      staffLoginResumeAtLocal: "2026-12-15T08:00",
+      staffLoginRestrictionExempt: false,
+    }).success).toBe(true);
+  });
+
+  it("rejects malformed times and resume datetimes", () => {
+    expect(updateUserSchema.safeParse({ staffLoginLogoutTime: "25:00" }).success).toBe(false);
+    expect(updateUserSchema.safeParse({ staffLoginResumeAtLocal: "15-12-2026 08:00" }).success).toBe(false);
+  });
+});
