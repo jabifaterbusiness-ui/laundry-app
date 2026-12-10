@@ -296,11 +296,24 @@ describe("reports.service", () => {
       }],
     });
 
+    expect(mocks.paymentFindMany).toHaveBeenCalledTimes(2);
     expect(mocks.paymentFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           businessId: "business-1",
           branchId: "branch-1",
+          invoiceId: { in: ["invoice-1", "invoice-2"] },
+          status: "POSTED",
+          createdAt: { lte: to },
+        }),
+      }),
+    );
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: "business-1",
+          branchId: "branch-1",
+          type: "PAYMENT",
           status: "POSTED",
           createdAt: { gte: from, lte: to },
         }),
