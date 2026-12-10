@@ -260,6 +260,17 @@ describe("reports.service", () => {
       refunded: 25000,
       netReceived: 425000,
     });
+
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: "business-1",
+          branchId: "branch-1",
+          status: "POSTED",
+          createdAt: { gte: from, lte: to },
+        }),
+      }),
+    );
   });
 
   it("excludes void invoices from collection reporting", async () => {
