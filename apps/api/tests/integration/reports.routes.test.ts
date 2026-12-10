@@ -76,9 +76,6 @@ vi.mock("../../src/lib/prisma.js", () => ({
       findFirst: vi.fn().mockResolvedValue({ id: "biz-A" }),
       findUnique: vi.fn().mockResolvedValue({ timezone: "Africa/Lagos" }),
     },
-    business: {
-      findUnique: vi.fn().mockResolvedValue({ timezone: "Africa/Lagos" }),
-    },
     order: {
       count: vi.fn(),
     },
