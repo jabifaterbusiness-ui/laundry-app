@@ -162,7 +162,7 @@ export async function updateBusinessSecuritySettings(
     data.sessionInactivityTimeoutMinutes !== undefined &&
     current.sessionInactivityTimeoutMinutes !== data.sessionInactivityTimeoutMinutes;
 
-  await prisma.business.updateMany({
+  const businessUpdate = prisma.business.updateMany({
     where: { id: businessId },
     data: {
       ...(data.sessionInactivityTimeoutMinutes !== undefined
@@ -181,10 +181,15 @@ export async function updateBusinessSecuritySettings(
   });
 
   if (securityTimeoutChanged) {
-    await prisma.sensitiveAuthorization.updateMany({
-      where: { businessId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await prisma.$transaction([
+      businessUpdate,
+      prisma.sensitiveAuthorization.updateMany({
+        where: { businessId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+  } else {
+    await businessUpdate;
   }
 
   return getBusinessSecuritySettings(businessId);
