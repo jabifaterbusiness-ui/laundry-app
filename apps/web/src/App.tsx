@@ -1,5 +1,13 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
+import { RequireAuth } from "./routes/RequireAuth.js";
+import { ChatAlertManager } from "./components/chat/ChatAlertManager.js";
+import { AppShell } from "./components/layout/AppShell.js";
+import { OfflineSyncManager } from "./components/offline-sync/OfflineSyncManager.js";
+import { OfflineSubscriptionPaymentManager } from "./components/offline-sync/OfflineSubscriptionPaymentManager.js";
+import { SensitiveAuthorizationManager } from "./components/auth/SensitiveAuthorizationManager.js";
+import { SensitiveAuthorizationProvider } from "./components/auth/SensitiveAuthorizationProvider.js";
+
 const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage.js").then((module) => ({ default: module.ForgotPasswordPage })));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage.js").then((module) => ({ default: module.LoginPage })));
 const BusinessRegistrationPage = lazy(() => import("./pages/auth/BusinessRegistrationPage.js").then((module) => ({ default: module.BusinessRegistrationPage })));
@@ -10,7 +18,6 @@ const CustomersPage = lazy(() => import("./pages/customers/CustomersPage.js").th
 const CustomerGroupsPage = lazy(() => import("./pages/customers/CustomerGroupsPage.js").then((module) => ({ default: module.CustomerGroupsPage })));
 const CustomerDetailsPage = lazy(() => import("./pages/customers/CustomerDetailsPage.js").then((module) => ({ default: module.CustomerDetailsPage })));
 const CustomerWorkstationPage = lazy(() => import("./pages/customers/CustomerWorkstationPage.js").then((module) => ({ default: module.CustomerWorkstationPage })));
-import { RequireAuth } from "./routes/RequireAuth.js";
 const DataManagementPage = lazy(() => import("./pages/DataManagementPage.js").then((module) => ({ default: module.DataManagementPage })));
 const ServicesPage = lazy(() => import("./pages/services/ServicesPage.js").then((module) => ({ default: module.ServicesPage })));
 const ColorsPage = lazy(() => import("./pages/colors/ColorsPage.js").then((module) => ({ default: module.ColorsPage })));
@@ -35,12 +42,7 @@ const HelpCentrePage = lazy(() => import("./pages/help/HelpCentrePage.js").then(
 const InboxPage = lazy(() => import("./pages/inbox/InboxPage.js").then((module) => ({ default: module.InboxPage })));
 const CommunicationsPage = lazy(() => import("./pages/communications/CommunicationsPage.js").then((module) => ({ default: module.CommunicationsPage })));
 const ChatPage = lazy(() => import("./pages/chat/ChatPage.js").then((module) => ({ default: module.ChatPage })));
-import { ChatAlertManager } from "./components/chat/ChatAlertManager.js";
-import { AppShell } from "./components/layout/AppShell.js";
-import { OfflineSyncManager } from "./components/offline-sync/OfflineSyncManager.js";
-import { OfflineSubscriptionPaymentManager } from "./components/offline-sync/OfflineSubscriptionPaymentManager.js";
-import { SensitiveAuthorizationManager } from "./components/auth/SensitiveAuthorizationManager.js";
-import { SensitiveAuthorizationProvider } from "./components/auth/SensitiveAuthorizationProvider.js";
+
 
 function AuthenticatedLayout() {
   return (
