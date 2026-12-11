@@ -368,14 +368,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         result.submitted > 0
           ? "Business-wide financial statement submitted to " + result.submitted + " recipient(s)." + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
           : result.failed > 0
-            ? result.failed + " financial statement email delivery attempt(s) could not be submitted."
+            ? result.failed + " financial statement delivery attempt(s) could not be submitted."
             : result.recipients === 0
-              ? "No enabled financial statement recipients have an email address."
-              : "No new email was submitted. The recipients may already have this statement or its retry policy may prevent another attempt.",
+              ? "No enabled recipients have an email address or a consented WhatsApp number."
+              : "No new delivery was submitted. The recipients may already have this statement or its retry policy may prevent another attempt.",
       );
     },
     onError: (error) => {
-      setStatementDeliveryMessage(error instanceof ApiError ? error.message : "The financial statement could not be emailed.");
+      setStatementDeliveryMessage(error instanceof ApiError ? error.message : "The financial statement could not be delivered.");
     },
   });
 
@@ -681,7 +681,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           >
             Download financial statement
           </button>
-          <p role="note">Instant email sends the business-wide statement to enabled recipients across all branches. The statement shown above remains scoped to the selected branch.</p>
+          <p role="note">Instant delivery sends the business-wide statement to enabled recipients through the configured email and consented WhatsApp channels across all branches. The statement shown above remains scoped to the selected branch.</p>
           {canManageReports && (
             <button
               type="button"
@@ -691,7 +691,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 sendStatementNowMutation.mutate();
               }}
             >
-              {sendStatementNowMutation.isPending ? "Sending…" : "Email financial statement now"}
+              {sendStatementNowMutation.isPending ? "Sending…" : "Send financial statement now"}
             </button>
           )}
           {statementDeliveryMessage && <p role="status">{statementDeliveryMessage}</p>}
