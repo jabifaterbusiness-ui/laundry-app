@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
+import { localMidnightAsUtc } from "./reports.service.js";
 import {
   getBusinessFinancialStatement,
 } from "./business-financial-statement.service.js";
@@ -24,8 +25,11 @@ const MONTHS = [
   "December",
 ];
 
-function monthKey(date: Date) {
-  return date.getUTCMonth();
+function monthKey(date: Date, timeZone: string) {
+  const month = new Intl.DateTimeFormat("en-US", { timeZone, month: "numeric" })
+    .formatToParts(date)
+    .find((part) => part.type === "month")?.value;
+  return Number(month) - 1;
 }
 
 function emptyMonth(month: string) {
@@ -44,14 +48,12 @@ function emptyMonth(month: string) {
 export async function getAnnualReport(input: AnnualReportInput) {
   const { businessId, branchId, year } = input;
 
-  const from = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
-  const to = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
-
   const business = await prisma.business.findUnique({
     where: { id: businessId },
     select: {
       id: true,
       currencyCode: true,
+      timezone: true,
     },
   });
 
@@ -59,10 +61,11 @@ export async function getAnnualReport(input: AnnualReportInput) {
     throw new Error("Business not found");
   }
 
-  const report = await getBusinessFinancialStatement(businessId, {
-    from,
-    to,
-  }, branchId);
+  const timeZone = business.timezone ?? "Africa/Lagos";
+  const from = localMidnightAsUtc(new Date(Date.UTC(year, 0, 1)), timeZone);
+  const to = localMidnightAsUtc(new Date(Date.UTC(year + 1, 0, 1)), timeZone);
+
+  const report = await getBusinessFinancialStatement(businessId, { from, to }, branchId);
 
   const outstandingInvoices = await prisma.invoice.findMany({
     where: {
@@ -98,7 +101,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
             },
             status: "POSTED",
             createdAt: {
-              lte: to,
+              lt: to,
             },
           },
           select: {
@@ -175,21 +178,21 @@ export async function getAnnualReport(input: AnnualReportInput) {
   const monthly = MONTHS.map((month) => emptyMonth(month));
 
   for (const invoice of report.detail.invoices) {
-    monthly[monthKey(new Date(invoice.createdAt))]!.grossRevenue +=
+    monthly[monthKey(new Date(invoice.createdAt), timeZone)]!.grossRevenue +=
       invoice.amount;
   }
 
   for (const refund of report.detail.refunds) {
-    monthly[monthKey(new Date(refund.createdAt))]!.refunds += refund.amount;
+    monthly[monthKey(new Date(refund.createdAt), timeZone)]!.refunds += refund.amount;
   }
 
   for (const expense of report.detail.recognizedExpenses) {
-    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt))]!
+    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt), timeZone)]!
       .explicitExpenses += expense.amount;
   }
 
   for (const payroll of report.detail.finalizedPayroll) {
-    monthly[monthKey(new Date(payroll.periodStart))]!.salaryExpense +=
+    monthly[monthKey(new Date(payroll.periodStart), timeZone)]!.salaryExpense +=
       payroll.grossPay;
   }
 
@@ -226,8 +229,9 @@ export async function getAnnualReport(input: AnnualReportInput) {
 
   for (const invoice of outstanding) {
     const date = new Date(invoice.date);
-    const invoiceYear = String(date.getUTCFullYear());
-    const invoiceMonth = MONTHS[date.getUTCMonth()]!;
+    const dateParts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric" }).formatToParts(date);
+    const invoiceYear = dateParts.find((part) => part.type === "year")?.value ?? String(year);
+    const invoiceMonth = MONTHS[Number(dateParts.find((part) => part.type === "month")?.value) - 1]!;
 
     outstandingByYearMonth[invoiceYear] ??= {};
     outstandingByYearMonth[invoiceYear][invoiceMonth] ??= {
@@ -304,7 +308,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
     period: {
       year,
       from,
-      to,
+      to: new Date(to.getTime() - 1),
     },
     currencyCode: business.currencyCode,
     revenue: report.revenue,
