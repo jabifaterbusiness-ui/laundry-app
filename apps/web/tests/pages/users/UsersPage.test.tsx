@@ -158,7 +158,7 @@ describe("UsersPage", () => {
   });
 
   it("configures business, branch and individual staff access windows", async () => {
-    mockAuthState.user.permissions = ["users.view", "users.update", "users.manage"];
+    mockAuthState.user.permissions = ["users.view", "users.update", "users.manage_permissions"];
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Staff access windows" })).toBeInTheDocument();
