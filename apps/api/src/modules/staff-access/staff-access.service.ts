@@ -40,7 +40,7 @@ export async function getStaffAccessDecision(input: {
 }) {
   if (!input.businessId) return { allowed: true as const };
   const now = input.now ?? new Date();
-  const [business, user, branch] = await Promise.all([
+  const [business, user, userBranch, branch] = await Promise.all([
     prisma.business.findUnique({
       where: { id: input.businessId },
       select: {
@@ -54,12 +54,19 @@ export async function getStaffAccessDecision(input: {
     prisma.user.findFirst({
       where: { id: input.userId, businessId: input.businessId },
       select: {
-        staffAccessWindowEnabled: true,
-        staffAccessStartTime: true,
-        staffAccessEndTime: true,
         staffAccessBlockedUntil: true,
       },
     }),
+    input.branchId
+      ? prisma.userBranch.findUnique({
+          where: { userId_branchId: { userId: input.userId, branchId: input.branchId } },
+          select: {
+            staffAccessWindowEnabled: true,
+            staffAccessStartTime: true,
+            staffAccessEndTime: true,
+          },
+        })
+      : Promise.resolve(null),
     input.branchId
       ? prisma.branch.findFirst({
           where: { id: input.branchId, businessId: input.businessId, isActive: true },
@@ -87,17 +94,17 @@ export async function getStaffAccessDecision(input: {
   }
 
   const enabled =
-    user.staffAccessWindowEnabled ??
+    userBranch?.staffAccessWindowEnabled ??
     branch?.staffAccessWindowEnabled ??
     business.staffAccessWindowEnabled;
   if (!enabled) return { allowed: true as const };
 
   const startTime =
-    user.staffAccessStartTime ??
+    userBranch?.staffAccessStartTime ??
     branch?.staffAccessStartTime ??
     business.staffAccessStartTime;
   const endTime =
-    user.staffAccessEndTime ??
+    userBranch?.staffAccessEndTime ??
     branch?.staffAccessEndTime ??
     business.staffAccessEndTime;
   const start = minutes(startTime);
@@ -153,25 +160,32 @@ export async function getStaffAccessPolicy(businessId: string, branchId: string)
         staffAccessEndTime: true,
       },
     }),
-    prisma.user.findMany({
+    prisma.userBranch.findMany({
       where: {
-        businessId,
-        isActive: true,
-        deletedAt: null,
-        branches: { some: { branchId } },
+        branchId,
+        user: { businessId, isActive: true, deletedAt: null },
       },
       select: {
-        id: true,
-        fullName: true,
-        email: true,
-        role: true,
         staffAccessWindowEnabled: true,
         staffAccessStartTime: true,
         staffAccessEndTime: true,
-        staffAccessBlockedUntil: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            staffAccessBlockedUntil: true,
+          },
+        },
       },
-      orderBy: { fullName: "asc" },
-    }),
+      orderBy: { user: { fullName: "asc" } },
+    }).then((memberships) => memberships.map((membership) => ({
+      ...membership.user,
+      staffAccessWindowEnabled: membership.staffAccessWindowEnabled,
+      staffAccessStartTime: membership.staffAccessStartTime,
+      staffAccessEndTime: membership.staffAccessEndTime,
+    }))),
   ]);
 
   if (!business) throw new AppError("Business not found", 404);
@@ -214,14 +228,13 @@ export async function updateStaffAccessPolicy(
 
   const staffIds = input.staff.map((entry) => entry.userId);
   const matchingStaff = staffIds.length
-    ? await prisma.user.findMany({
+    ? await prisma.userBranch.findMany({
         where: {
-          id: { in: staffIds },
-          businessId,
-          isActive: true,
-          branches: { some: { branchId } },
+          branchId,
+          userId: { in: staffIds },
+          user: { businessId, isActive: true, deletedAt: null },
         },
-        select: { id: true },
+        select: { userId: true },
       })
     : [];
   if (matchingStaff.length !== staffIds.length) {
@@ -245,17 +258,20 @@ export async function updateStaffAccessPolicy(
         staffAccessEndTime: input.branch.endTime,
       },
     }),
-    ...input.staff.map((entry) =>
-      prisma.user.update({
-        where: { id: entry.userId },
+    ...input.staff.flatMap((entry) => [
+      prisma.userBranch.update({
+        where: { userId_branchId: { userId: entry.userId, branchId } },
         data: {
           staffAccessWindowEnabled: entry.enabled,
           staffAccessStartTime: entry.startTime,
           staffAccessEndTime: entry.endTime,
-          staffAccessBlockedUntil: entry.blockedUntil,
         },
       }),
-    ),
+      prisma.user.update({
+        where: { id: entry.userId },
+        data: { staffAccessBlockedUntil: entry.blockedUntil },
+      }),
+    ]),
   ]);
 
   await recordAuditEvent({
