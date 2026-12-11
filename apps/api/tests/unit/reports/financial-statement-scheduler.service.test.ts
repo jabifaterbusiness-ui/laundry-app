@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMock, templateMock, brandingMock } =
+const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMock, staffReportMock, templateMock, brandingMock } =
   vi.hoisted(() => ({
     prismaMock: {
       platformConfig: {
@@ -51,6 +51,9 @@ const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMo
     whatsappMock: {
       sendWhatsAppReceipt: vi.fn(),
     },
+    staffReportMock: {
+      sendStaffReportWhatsApp: vi.fn(),
+    },
     templateMock: {
       renderFinancialStatementEmail: vi.fn(),
       renderFinancialStatementImage: vi.fn(),
@@ -94,6 +97,8 @@ vi.mock(
 );
 
 vi.mock("../../../src/modules/businesses/business-branding.storage.js", () => brandingMock);
+
+vi.mock("../../../src/modules/reports/staff-report-whatsapp-delivery.service.js", () => staffReportMock);
 
 vi.mock(
   "../../../src/modules/reports/templates/financial-statement-email.js",
@@ -192,6 +197,8 @@ describe("financial statement scheduler", () => {
     });
     emailMock.sendEmail.mockResolvedValue({ status: "SUBMITTED", id: "email-1" });
     whatsappMock.sendWhatsAppReceipt.mockResolvedValue({ id: "whatsapp-1" });
+    staffReportMock.sendStaffReportWhatsApp.mockResolvedValue({ providerMessageId: "whatsapp-statement-1" });
+    prismaMock.whatsAppBusinessConnection.findUnique.mockResolvedValue(null);
     templateMock.renderFinancialStatementEmail.mockReturnValue("<html>statement</html>");
     templateMock.renderFinancialStatementImage.mockResolvedValue(
       Buffer.from("statement"),
@@ -201,6 +208,43 @@ describe("financial statement scheduler", () => {
   afterEach(() => {
     vi.useRealTimers();
     stopFinancialStatementScheduler();
+  });
+
+  it("delivers a custom-period financial statement to a consented WhatsApp recipient using the approved staff template", async () => {
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([
+      {
+        id: "recipient-wa",
+        whatsappNumber: "+2348012345678",
+        whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"),
+        whatsappOptInSource: "USER_WRITTEN",
+        user: { id: "staff-1", email: null, isActive: true },
+      },
+    ]);
+    prismaMock.whatsAppBusinessConnection.findUnique.mockResolvedValue({
+      status: "CONNECTED",
+      staffReportTemplateName: "laundry_staff_report",
+      staffReportTemplateLanguage: "en",
+    });
+
+    const result = await sendCustomFinancialStatementNow({
+      businessId: "business-1",
+      from: "2026-08-01",
+      to: "2026-08-31",
+      actorUserId: "owner-1",
+      correlationId: "corr-wa",
+    });
+
+    expect(result).toMatchObject({ recipients: 1, submitted: 1, failed: 0 });
+    expect(staffReportMock.sendStaffReportWhatsApp).toHaveBeenCalledWith(expect.objectContaining({
+      businessId: "business-1",
+      phone: "+2348012345678",
+      templateName: "laundry_staff_report",
+      language: "en",
+      consentRecorded: true,
+    }));
+    expect(prismaMock.financialStatementDelivery.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "SENT", providerMessageId: "whatsapp-statement-1" }),
+    }));
   });
 
   it("emails a custom-period financial statement to enabled recipients using the business timezone", async () => {
