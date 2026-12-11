@@ -25,16 +25,22 @@ const MONTHS = [
   "December",
 ];
 
-function monthKey(date: Date, timeZone: string) {
-  const month = new Intl.DateTimeFormat("en-US", {
+function localYearMonth(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
+    year: "numeric",
     month: "numeric",
-  }).formatToParts(date).find((part) => part.type === "month")?.value;
-  const index = Number(month) - 1;
-  if (!Number.isInteger(index) || index < 0 || index > 11) {
+  }).formatToParts(date);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const monthIndex = Number(parts.find((part) => part.type === "month")?.value) - 1;
+  if (!Number.isInteger(year) || !Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
     throw new Error("Unable to determine the report month in the business timezone");
   }
-  return index;
+  return { year, monthIndex };
+}
+
+function monthKey(date: Date, timeZone: string) {
+  return localYearMonth(date, timeZone).monthIndex;
 }
 
 function emptyMonth(month: string) {
@@ -240,8 +246,9 @@ export async function getAnnualReport(input: AnnualReportInput) {
 
   for (const invoice of outstanding) {
     const date = new Date(invoice.date);
-    const invoiceYear = String(date.getUTCFullYear());
-    const invoiceMonth = MONTHS[date.getUTCMonth()]!;
+    const localDate = localYearMonth(date, timeZone);
+    const invoiceYear = String(localDate.year);
+    const invoiceMonth = MONTHS[localDate.monthIndex]!;
 
     outstandingByYearMonth[invoiceYear] ??= {};
     outstandingByYearMonth[invoiceYear][invoiceMonth] ??= {
