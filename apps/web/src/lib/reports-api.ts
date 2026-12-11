@@ -171,6 +171,7 @@ export interface AnnualReport {
     profitOrLoss: number;
   }>;
   managementInsights: string[];
+  managementRecommendations: string[];
 }
 
 export async function getAnnualReport(
