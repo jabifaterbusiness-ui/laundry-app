@@ -267,7 +267,15 @@ describe("reports.service", () => {
       total: 70000,
       items: [{ id: "expense-1", description: "Detergent", category: "INVENTORY", incurredAt: new Date("2026-09-08T10:00:00.000Z"), amount: 70000, reference: "SUP-77", note: "Bulk detergent" }],
     });
-    expect(mocks.expenseFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ businessId: "business-1", branchId: "branch-1", status: "APPROVED" }) }));
+    expect(mocks.paymentFindMany).toHaveBeenNthCalledWith(2, {
+      where: { businessId: "business-1", branchId: "branch-1", status: "POSTED", createdAt: { gte: from, lte: to } },
+      select: { amount: true, type: true, method: true },
+    });
+    expect(mocks.expenseFindMany).toHaveBeenCalledWith({
+      where: { businessId: "business-1", branchId: "branch-1", status: "APPROVED", recognizedAt: { not: null, gte: from, lte: to } },
+      select: { id: true, description: true, category: true, incurredAt: true, amount: true, reference: true, note: true },
+      orderBy: { recognizedAt: "desc" },
+    });
   });
 
   it("excludes void invoices from collection reporting", async () => {

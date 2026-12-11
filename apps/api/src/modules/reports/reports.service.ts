@@ -188,7 +188,12 @@ export async function getDashboardReport(
       select: { amount: true, type: true, method: true },
     }),
     prisma.expense.findMany({
-      where: { businessId: scope.businessId, branchId: scope.branchId, status: "APPROVED", ...buildDateWhere(range, "recognizedAt") },
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "APPROVED",
+        recognizedAt: { not: null, ...(range.from ? { gte: range.from } : {}), ...(range.to ? { lte: range.to } : {}) },
+      },
       select: { id: true, description: true, category: true, incurredAt: true, amount: true, reference: true, note: true },
       orderBy: { recognizedAt: "desc" },
     }),
