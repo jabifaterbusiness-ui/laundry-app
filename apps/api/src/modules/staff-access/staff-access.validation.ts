@@ -47,7 +47,7 @@ export const staffAccessPolicyUpdateSchema = z.object({
     startTime: nullableTimeSchema,
     endTime: nullableTimeSchema,
     blockedUntil: z.coerce.date().nullable(),
-  })).max(500),
+  }).superRefine((value, ctx) => validateWindow(value, ctx, []))).max(500),
 });
 
 export type StaffAccessPolicyUpdateInput = z.infer<typeof staffAccessPolicyUpdateSchema>;
