@@ -13,6 +13,8 @@ export function StaffAccessSessionManager() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const clearSession = useAuthStore((state) => state.clearSession);
+  const user = useAuthStore((state) => state.user);
+  const setActiveBranch = useAuthStore((state) => state.setActiveBranch);
 
   const accessStatusQuery = useQuery({
     queryKey: ["staff-access-session", activeBranchId],
@@ -30,9 +32,13 @@ export function StaffAccessSessionManager() {
       error.message.toLowerCase().includes("staff access")
     ) {
       window.alert(error.message);
-      if (error.status === 401) clearSession();
+      if (error.status === 401 || (user?.branches.length ?? 0) <= 1) {
+        clearSession();
+      } else {
+        setActiveBranch(null);
+      }
     }
-  }, [accessStatusQuery.error, clearSession]);
+  }, [accessStatusQuery.error, clearSession, setActiveBranch, user?.branches.length]);
 
   return null;
 }
