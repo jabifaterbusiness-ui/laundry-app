@@ -65,14 +65,17 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
     throw new AppError("You do not have access to this branch", 403);
   }
 
-  const accessDecision = evaluateStaffAccessDecision({
-    business: membership.branch.business,
-    user: membership.user,
-    branch: membership.branch,
-    userBranch: membership,
-  });
+  const accessDecision =
+    membership.user.securityRole === "BUSINESS_OWNER"
+      ? { allowed: true as const }
+      : evaluateStaffAccessDecision({
+          business: membership.branch.business,
+          user: membership.user,
+          branch: membership.branch,
+          userBranch: membership,
+        });
   if (!accessDecision.allowed) {
-    return next(new AppError(accessDecision.message, 403));
+    throw new AppError(accessDecision.message, 403);
   }
 
   req.branchId = branchId;
