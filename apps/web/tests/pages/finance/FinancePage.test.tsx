@@ -32,6 +32,21 @@ vi.mock("../../../src/lib/finance-api.js", async () => {
   };
 });
 
+vi.mock("../../../src/lib/businesses-api.js", () => ({
+  getBusinessBranding: vi.fn().mockResolvedValue({
+    name: "Test Laundry",
+    address: "1 Test Street",
+    phone: "+2348000000000",
+    email: "owner@example.com",
+    website: null,
+    logoUrl: null,
+    receiptPrimaryColor: "#17324d",
+    receiptAccentColor: "#16a085",
+    receiptBackgroundColor: "#f2f5f9",
+    receiptTextColor: "#17202a",
+  }),
+}));
+
 vi.mock("../../../src/lib/users-api.js", async () => {
   const actual = await vi.importActual<
     typeof import("../../../src/lib/users-api.js")
@@ -274,6 +289,15 @@ describe("FinancePage", () => {
     expect(profitArticle).not.toBeNull();
     expect(profitArticle).toHaveTextContent("₦90,000.00");
     expect(profitArticle).toHaveTextContent("Profit");
+  });
+
+  it("renders the financial statement with business branding and a PDF print action", async () => {
+    renderFinancePage();
+
+    expect(await screen.findByRole("heading", { name: "Financial Statements" })).toBeInTheDocument();
+    expect(screen.getByText("Test Laundry")).toBeInTheDocument();
+    expect(screen.getByText(/1 Test Street/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Print / Save PDF" })).toBeInTheDocument();
   });
 
   it("creates an expense with management permission", async () => {
