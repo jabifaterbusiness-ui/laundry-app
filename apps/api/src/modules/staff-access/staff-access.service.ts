@@ -130,6 +130,18 @@ export async function getStaffAccessDecision(input: {
 }) {
   if (!input.businessId) return { allowed: true as const };
   const now = input.now ?? new Date();
+
+  // Login and refresh happen before a branch is selected. Enforce only the
+  // temporary management block here; daily schedules are branch-aware and
+  // must be checked after branch membership is resolved.
+  if (!input.branchId) {
+    const user = await prisma.user.findFirst({
+      where: { id: input.userId },
+      select: { staffAccessBlockedUntil: true, securityRole: true },
+    });
+    return evaluateStaffAccessDecision({ business: null, user, now });
+  }
+
   const [business, user, userBranch, branch] = await Promise.all([
     prisma.business.findUnique({
       where: { id: input.businessId },
@@ -144,26 +156,22 @@ export async function getStaffAccessDecision(input: {
       where: { id: input.userId },
       select: { staffAccessBlockedUntil: true, securityRole: true },
     }),
-    input.branchId
-      ? prisma.userBranch.findUnique({
-          where: { userId_branchId: { userId: input.userId, branchId: input.branchId } },
-          select: {
-            staffAccessWindowEnabled: true,
-            staffAccessStartTime: true,
-            staffAccessEndTime: true,
-          },
-        })
-      : Promise.resolve(null),
-    input.branchId
-      ? prisma.branch.findFirst({
-          where: { id: input.branchId, businessId: input.businessId, isActive: true },
-          select: {
-            staffAccessWindowEnabled: true,
-            staffAccessStartTime: true,
-            staffAccessEndTime: true,
-          },
-        })
-      : Promise.resolve(null),
+    prisma.userBranch.findUnique({
+      where: { userId_branchId: { userId: input.userId, branchId: input.branchId } },
+      select: {
+        staffAccessWindowEnabled: true,
+        staffAccessStartTime: true,
+        staffAccessEndTime: true,
+      },
+    }),
+    prisma.branch.findFirst({
+      where: { id: input.branchId, businessId: input.businessId, isActive: true },
+      select: {
+        staffAccessWindowEnabled: true,
+        staffAccessStartTime: true,
+        staffAccessEndTime: true,
+      },
+    }),
   ]);
 
   return evaluateStaffAccessDecision({ business, user, userBranch, branch, now });
