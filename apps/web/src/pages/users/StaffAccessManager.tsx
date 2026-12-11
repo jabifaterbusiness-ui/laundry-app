@@ -202,7 +202,7 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
             <div>
               <label htmlFor="staff-access-branch">Branch {scope === "USER" ? "(optional)" : ""}</label>
               <select id="staff-access-branch" value={branchId} onChange={(event) => setBranchId(event.target.value)}>
-                <option value="">All assigned branches</option>
+                <option value="">{scope === "USER" ? "All assigned branches" : "Select a branch"}</option>
                 {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
               </select>
             </div>
