@@ -42,6 +42,7 @@ describe("staff access window policy", () => {
     const result = await getStaffAccessDecision({
       userId: "user-1",
       businessId: "business-1",
+      branchId: "branch-1",
       now: new Date("2026-12-11T18:30:00.000Z"),
     });
 
@@ -52,6 +53,7 @@ describe("staff access window policy", () => {
     const result = await getStaffAccessDecision({
       userId: "user-1",
       businessId: "business-1",
+      branchId: "branch-1",
       now: new Date("2026-12-11T19:00:00.000Z"),
     });
 
@@ -159,6 +161,7 @@ describe("staff access window policy", () => {
     const result = await getStaffAccessDecision({
       userId: "user-1",
       businessId: "business-1",
+      branchId: "branch-1",
       now: new Date("2026-12-14T08:00:00.000Z"),
     });
 
