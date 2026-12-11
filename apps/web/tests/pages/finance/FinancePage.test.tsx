@@ -313,6 +313,19 @@ describe("FinancePage", () => {
     expect(profitArticle).toHaveTextContent("Profit");
   });
 
+  it("shows the annual financial statement within Finance", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Annual financial statement" })).toBeInTheDocument();
+    expect(await screen.findByText("Gross revenue")).toBeInTheDocument();
+    expect(screen.getByText("Collection rate: 80.0%")).toBeInTheDocument();
+    expect(screen.getByText("Collection performance was 80.0%.")).toBeInTheDocument();
+    expect(mockedReportsApi.getAnnualReport).toHaveBeenCalledWith(
+      new Date().getFullYear(),
+      { accessToken: "token" },
+      "branch-1",
+    );
+  });
   it("applies annual and monthly statement period presets to the statement query", async () => {
     const user = userEvent.setup();
     renderPage();
