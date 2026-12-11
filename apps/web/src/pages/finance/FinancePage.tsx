@@ -7,6 +7,7 @@ import {
   approveExpense,
   createExpense,
   getFinancialStatement,
+  sendFinancialStatementNow,
   listExpenses,
   recognizeExpense,
   rejectExpense,
@@ -170,6 +171,7 @@ export function FinancePage() {
   const [deliveryEmailEnabled, setDeliveryEmailEnabled] = useState(true);
   const [deliveryWhatsappEnabled, setDeliveryWhatsappEnabled] = useState(false);
   const [deliveryMessage, setDeliveryMessage] = useState("");
+  const [statementDeliveryMessage, setStatementDeliveryMessage] = useState("");
 
   const [annualDeliveryEnabled, setAnnualDeliveryEnabled] = useState(false);
   const [annualDeliveryMonth, setAnnualDeliveryMonth] = useState("1");
@@ -356,6 +358,24 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           ? error.message
           : "Failed to save delivery settings.",
       );
+    },
+  });
+
+  const sendStatementNowMutation = useMutation({
+    mutationFn: () => sendFinancialStatementNow({ from, to }, { accessToken }),
+    onSuccess: (result) => {
+      setStatementDeliveryMessage(
+        result.submitted > 0
+          ? "Business-wide financial statement submitted to " + result.submitted + " recipient(s)." + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
+          : result.failed > 0
+            ? result.failed + " financial statement email delivery attempt(s) could not be submitted."
+            : result.recipients === 0
+              ? "No enabled financial statement recipients have an email address."
+              : "No new email was submitted. The recipients may already have this statement or its retry policy may prevent another attempt.",
+      );
+    },
+    onError: (error) => {
+      setStatementDeliveryMessage(error instanceof ApiError ? error.message : "The financial statement could not be emailed.");
     },
   });
 
@@ -661,6 +681,20 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           >
             Download financial statement
           </button>
+          <p role="note">Instant email sends the business-wide statement to enabled recipients across all branches. The statement shown above remains scoped to the selected branch.</p>
+          {canManageReports && (
+            <button
+              type="button"
+              disabled={sendStatementNowMutation.isPending || !from || !to || from > to}
+              onClick={() => {
+                setStatementDeliveryMessage("");
+                sendStatementNowMutation.mutate();
+              }}
+            >
+              {sendStatementNowMutation.isPending ? "Sending…" : "Email financial statement now"}
+            </button>
+          )}
+          {statementDeliveryMessage && <p role="status">{statementDeliveryMessage}</p>}
         </section>
       )}
 

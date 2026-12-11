@@ -5,6 +5,7 @@ import {
   financialStatementConfigSchema,
   financialStatementRecipientIdParamSchema,
   updateFinancialStatementRecipientSchema,
+  sendCustomFinancialStatementNowSchema,
 } from "./financial-statement-delivery.validation.js";
 import {
   createFinancialStatementRecipient,
@@ -14,6 +15,7 @@ import {
   updateFinancialStatementConfig,
   updateFinancialStatementRecipient,
 } from "./financial-statement-delivery.service.js";
+import { sendCustomFinancialStatementNow } from "./financial-statement-scheduler.service.js";
 
 function requireBusinessId(req: Request) {
   if (!req.user?.businessId) {
@@ -115,4 +117,17 @@ export async function removeStatementRecipient(
       requestActor.correlationId,
     ),
   );
+}
+
+export async function sendStatementNow(req: Request, res: Response) {
+  const businessId = requireBusinessId(req);
+  const requestActor = actor(req);
+  const input = sendCustomFinancialStatementNowSchema.parse(req.body);
+  res.status(200).json(await sendCustomFinancialStatementNow({
+    businessId,
+    from: input.from,
+    to: input.to,
+    actorUserId: requestActor.actorUserId,
+    correlationId: requestActor.correlationId,
+  }));
 }

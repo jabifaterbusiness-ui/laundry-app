@@ -104,3 +104,8 @@ export type CreateFinancialStatementRecipientInput = z.infer<
 export type UpdateFinancialStatementRecipientInput = z.infer<
   typeof updateFinancialStatementRecipientSchema
 >;
+
+export const sendCustomFinancialStatementNowSchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
