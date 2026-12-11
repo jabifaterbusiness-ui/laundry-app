@@ -229,6 +229,22 @@ describe("requireAuth middleware account validity", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
+  it("checks all assigned branch windows when a request has no selected branch", async () => {
+    const req = {
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(assertStaffLoginAccessMock).toHaveBeenCalledWith({
+      businessId: "business-1",
+      userId: "user-1",
+    });
+    expect(assertStaffAccessMock).not.toHaveBeenCalled();
+    expect(refreshTokenUpdateManyMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith();
+  });
+
   it("keeps the session active when another assigned branch remains accessible", async () => {
     const branchError = new AppError("Your access time has ended. Please contact management.", 403);
     assertStaffAccessMock.mockRejectedValue(branchError);
