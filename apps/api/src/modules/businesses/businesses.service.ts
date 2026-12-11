@@ -143,10 +143,10 @@ export async function getBusinessSecuritySettings(businessId: string) {
 export async function updateBusinessSecuritySettings(
   businessId: string,
   data: {
-    sessionInactivityTimeoutMinutes?: number;
-    staffLoginRestrictionEnabled?: boolean;
-    staffLoginDefaultLogoutTime?: string;
-    staffLoginDefaultResumeTime?: string;
+    sessionInactivityTimeoutMinutes?: number | undefined;
+    staffLoginRestrictionEnabled?: boolean | undefined;
+    staffLoginDefaultLogoutTime?: string | undefined;
+    staffLoginDefaultResumeTime?: string | undefined;
   },
 ) {
   const current = await getBusinessSecuritySettings(businessId);
