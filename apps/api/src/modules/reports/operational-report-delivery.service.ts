@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../middleware/error-handler.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import type { OperationalReportConfigInput } from "./operational-report-delivery.validation.js";
 
@@ -47,7 +48,7 @@ export async function updateOperationalReportConfig(
       select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
     });
     if (connection?.status !== "CONNECTED" || !connection.staffReportTemplateName || !connection.staffReportTemplateLanguage) {
-      throw new Error("Connect WhatsApp and select an approved staff-report template under Communications before enabling WhatsApp operational-report delivery.");
+      throw new AppError("Connect WhatsApp and select an approved staff-report template under Communications before enabling WhatsApp operational-report delivery.", 422);
     }
   }
 
