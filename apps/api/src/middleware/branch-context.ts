@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "./error-handler.js";
+import { assertStaffAccess } from "../modules/auth/staff-access.service.js";
 
 const BRANCH_HEADER = "x-branch-id";
 
@@ -49,6 +50,12 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
   if (membership.branch.isActive === false || membership.branch.businessId !== req.user.businessId) {
     throw new AppError("You do not have access to this branch", 403);
   }
+
+  await assertStaffAccess({
+    businessId: req.user.businessId,
+    userId: req.user.id,
+    branchId,
+  });
 
   req.branchId = branchId;
   next();
