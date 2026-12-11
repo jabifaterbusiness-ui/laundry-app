@@ -11,22 +11,9 @@ function formatMoney(value: number) {
   return `₦${value.toLocaleString()}`;
 }
 
-function formatDate(value: string | null) {
-  if (!value) {
-    return "All available data";
-  }
-
-  return new Date(value).toLocaleDateString();
-}
-
-function getToday() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function getFirstDayOfMonth() {
-  const date = new Date();
-  date.setDate(1);
-  return date.toISOString().slice(0, 10);
+function formatDate(value: string | null, timeZone = "Africa/Lagos") {
+  if (!value) return "All available data";
+  return new Intl.DateTimeFormat("en-NG", { timeZone, dateStyle: "medium" }).format(new Date(value));
 }
 
 function datePartsInTimezone(timeZone: string) {
@@ -169,22 +156,6 @@ export function ReportsPage() {
     enabled: Boolean(accessToken && activeBranchId && canViewReports),
   });
 
-  function applyDateRange(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (from > to) {
-      return;
-    }
-
-    setAppliedRange({ from, to });
-  }
-
-  function clearDateRange() {
-    setFrom("");
-    setTo("");
-    setAppliedRange({});
-  }
-
   const report = reportQuery.data;
 
   return (
@@ -272,7 +243,7 @@ export function ReportsPage() {
             {brandingQuery.data ? <button type="button" onClick={() => downloadOperationalReport(report, brandingQuery.data!, timeZone)}>Download CSV</button> : null}
           </div>
           <p>
-            Showing {formatDate(report.period.from)} to {formatDate(report.period.to)} ({timeZone})
+            Showing {formatDate(report.period.from, timeZone)} to {formatDate(report.period.to, timeZone)} ({timeZone})
           </p>
 
           <section aria-labelledby="orders-report-heading">
