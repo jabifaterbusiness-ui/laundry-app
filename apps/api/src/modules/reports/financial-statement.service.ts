@@ -148,6 +148,29 @@ export async function getFinancialStatement(
     }),
   ]);
 
+  const invoiceIds = invoices.map((invoice) => invoice.id);
+  const collectionPayments = invoiceIds.length
+    ? await prisma.payment.findMany({
+        where: {
+          businessId: scope.businessId,
+          branchId: scope.branchId,
+          invoiceId: { in: invoiceIds },
+          status: "POSTED",
+          createdAt: { lt: range.to },
+        },
+        select: { invoiceId: true, amount: true, type: true },
+      })
+    : [];
+
+  const paidByInvoice = new Map<string, number>();
+  for (const payment of collectionPayments) {
+    paidByInvoice.set(
+      payment.invoiceId,
+      (paidByInvoice.get(payment.invoiceId) ?? 0) +
+        (payment.type === "REFUND" ? -payment.amount : payment.amount),
+    );
+  }
+
   const grossRevenue = invoices.reduce(
     (sum, invoice) => sum + invoice.totalAmount,
     0,
@@ -157,6 +180,16 @@ export async function getFinancialStatement(
     (sum, refund) => sum + refund.amount,
     0,
   );
+
+  const collectedAmount = invoices.reduce((sum, invoice) => {
+    const collected = Math.max(0, Math.min(invoice.totalAmount, paidByInvoice.get(invoice.id) ?? 0));
+    return sum + collected;
+  }, 0);
+  const outstandingAmount = invoices.reduce((sum, invoice) => {
+    const collected = Math.max(0, Math.min(invoice.totalAmount, paidByInvoice.get(invoice.id) ?? 0));
+    return sum + Math.max(0, invoice.totalAmount - collected);
+  }, 0);
+  const collectionRate = grossRevenue > 0 ? (collectedAmount / grossRevenue) * 100 : 0;
 
   const netRevenue = grossRevenue - refundAmount;
 
@@ -215,6 +248,14 @@ export async function getFinancialStatement(
     profitOrLoss: {
       amount: profitOrLoss,
       type: profitOrLoss >= 0 ? "PROFIT" : "LOSS",
+    },
+
+    collection: {
+      invoiceCount: invoices.length,
+      invoiceAmount: grossRevenue,
+      collectedAmount,
+      outstandingAmount,
+      collectionRate,
     },
 
     detail: {
