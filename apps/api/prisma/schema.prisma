@@ -172,6 +172,8 @@ model Business {
   financialRepayments          FinancialRepayment[]
   expenses                     Expense[]
   financialStatementConfig     FinancialStatementConfig?
+  operationalReportConfig      OperationalReportConfig?
+  operationalReportDeliveries  OperationalReportDelivery[]
   financialStatementRecipients FinancialStatementRecipient[]
   financialStatements          FinancialStatement[]
   inventoryItems               InventoryItem[]
@@ -255,6 +257,7 @@ model Branch {
   inventoryReservations  InventoryReservation[]
   chatConversations ChatConversation[]
   offlineSyncOperations OfflineSyncOperation[]
+  operationalReportDeliveries OperationalReportDelivery[]
 
   @@index([businessId])
   @@map("branches")
@@ -872,6 +875,13 @@ enum FinancialStatementDeliveryStatus {
   SENT
   SUBMITTED
   FAILED
+}
+
+enum OperationalReportPeriodType {
+  DAILY
+  MONTHLY
+  ANNUAL
+  CUSTOM
 }
 
 // ---------------------------------------------------------------------
@@ -2785,6 +2795,7 @@ model FinancialStatementRecipient {
   updatedAt DateTime @updatedAt
 
   deliveries FinancialStatementDelivery[]
+  operationalReportDeliveries OperationalReportDelivery[]
 
   @@unique([businessId, userId])
   @@index([businessId, enabled])
@@ -2848,6 +2859,79 @@ model FinancialStatementDelivery {
   @@index([statementId, status])
   @@index([recipientId, status])
   @@map("financial_statement_deliveries")
+}
+
+model OperationalReportConfig {
+  id String @id @default(uuid())
+
+  businessId String   @unique
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  enabled Boolean @default(false)
+
+  dailyEnabled         Boolean @default(false)
+  dailyHour            Int     @default(8)
+  dailyMinute          Int     @default(0)
+  dailyEmailEnabled    Boolean @default(true)
+  dailyWhatsappEnabled Boolean @default(false)
+
+  monthlyEnabled         Boolean @default(false)
+  monthlyDayOfMonth      Int     @default(1)
+  monthlyHour            Int     @default(8)
+  monthlyMinute          Int     @default(0)
+  monthlyEmailEnabled    Boolean @default(true)
+  monthlyWhatsappEnabled Boolean @default(false)
+
+  annualEnabled         Boolean @default(false)
+  annualMonth           Int     @default(1)
+  annualDayOfMonth      Int     @default(1)
+  annualHour            Int     @default(8)
+  annualMinute          Int     @default(0)
+  annualEmailEnabled    Boolean @default(true)
+  annualWhatsappEnabled Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("operational_report_configs")
+}
+
+model OperationalReportDelivery {
+  id String @id @default(uuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  recipientId String
+  recipient   FinancialStatementRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  periodType  OperationalReportPeriodType
+  periodStart DateTime
+  periodEnd   DateTime
+
+  channel FinancialStatementChannel
+  status  FinancialStatementDeliveryStatus @default(PENDING)
+
+  destination       String
+  providerMessageId String?
+
+  attemptCount  Int       @default(0)
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+  failureReason String?
+  retryable     Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, branchId, recipientId, periodType, periodStart, periodEnd, channel])
+  @@index([businessId, periodType, periodStart, periodEnd])
+  @@index([branchId, status])
+  @@index([recipientId, status])
+  @@map("operational_report_deliveries")
 }
 
 
