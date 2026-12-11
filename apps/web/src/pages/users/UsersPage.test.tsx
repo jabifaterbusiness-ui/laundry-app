@@ -343,6 +343,9 @@ describe("UsersPage", () => {
         password: "Replacement123!",
         role: "Cashier",
         branchIds: ["branch-1"],
+        staffLoginLogoutTime: null,
+        staffLoginResumeAtLocal: null,
+        staffLoginRestrictionExempt: false,
       },
       "token",
     ));
