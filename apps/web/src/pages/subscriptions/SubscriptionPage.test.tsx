@@ -285,7 +285,7 @@ describe("SubscriptionPage", () => {
     expect(await screen.findByText("January 1, 2025")).toBeInTheDocument();
     expect(screen.getByText("Original subscription start")).toBeInTheDocument();
     expect(screen.getByText("December 17, 2030")).toBeInTheDocument();
-    expect(screen.getByText("Next paid period starts")).toBeInTheDocument();
+    expect(screen.getByText("Renewal period starts")).toBeInTheDocument();
     expect(screen.getByText("December 24, 2030")).toBeInTheDocument();
     expect(screen.getByText("Access through")).toBeInTheDocument();
   });
