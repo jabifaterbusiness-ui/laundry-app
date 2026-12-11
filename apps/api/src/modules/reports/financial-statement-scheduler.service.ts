@@ -374,7 +374,7 @@ async function processBusinessPeriod(
 }
 
 function parseLocalDate(value: string) {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) throw new Error("Choose a valid reporting date.");
   const year = Number(match[1]);
   const month = Number(match[2]);
