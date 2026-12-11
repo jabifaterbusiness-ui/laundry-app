@@ -1,0 +1,30 @@
+.finance-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-radius: 0.75rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+.finance-brand-header > div { min-width: 0; flex: 1 1 18rem; }
+.finance-brand-header h1 { margin: 0.25rem 0; }
+.finance-brand-header p { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.finance-brand-name { font-weight: 800; letter-spacing: 0.02em; }
+.finance-brand-logo {
+  display: block;
+  max-width: 9rem;
+  max-height: 5.5rem;
+  object-fit: contain;
+}
+.finance-print-button { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .finance-brand-header { align-items: flex-start; padding: 1rem; }
+  .finance-brand-logo { max-width: 6rem; max-height: 4rem; }
+  .finance-print-button { width: 100%; }
+}
+@media print {
+  .finance-print-button { display: none !important; }
+  .finance-brand-header { break-inside: avoid; border-radius: 0; }
+}
