@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportsPage } from "../../../src/pages/reports/ReportsPage.js";
@@ -289,7 +289,9 @@ describe("ReportsPage", () => {
     const yearStart = `${today.getFullYear()}-01-01`;
     const branchId = "33333333-3333-4333-8333-333333333333";
 
-    await user.click(screen.getByRole("button", { name: "Daily" }));
+    const periodPresets = within(screen.getByRole("group", { name: "Operational report period presets" }));
+
+    await user.click(periodPresets.getByRole("button", { name: "Daily" }));
     await waitFor(() => {
       expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
         { from: todayValue, to: todayValue },
@@ -298,7 +300,7 @@ describe("ReportsPage", () => {
       );
     });
 
-    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    await user.click(periodPresets.getByRole("button", { name: "Monthly" }));
     await waitFor(() => {
       expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
         { from: monthStart, to: todayValue },
@@ -307,7 +309,7 @@ describe("ReportsPage", () => {
       );
     });
 
-    await user.click(screen.getByRole("button", { name: "Annual" }));
+    await user.click(periodPresets.getByRole("button", { name: "Annual" }));
     await waitFor(() => {
       expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
         { from: yearStart, to: todayValue },
