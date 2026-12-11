@@ -267,6 +267,19 @@ describe("requireAuth middleware account validity", () => {
     }));
   });
 
+  it("does not revoke a session when the access policy lookup fails", async () => {
+    const databaseError = new Error("Database unavailable");
+    assertStaffLoginAccessMock.mockRejectedValue(databaseError);
+    const req = {
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(refreshTokenUpdateManyMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(databaseError);
+  });
+
   it("rejects a verified JWT without a subject before querying the account", async () => {
     const tokenWithoutSubject = jwt.sign(
       { email: "user@example.com", securityRole: "STAFF", businessId: "business-1" },
