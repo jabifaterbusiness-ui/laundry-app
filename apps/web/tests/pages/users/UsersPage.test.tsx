@@ -131,7 +131,7 @@ describe("UsersPage", () => {
     expect(screen.getByText("manager@example.com")).toBeInTheDocument();
     const managerRow = screen.getByRole("row", { name: /Branch Manager manager@example.com/ });
     const inactiveRow = screen.getByRole("row", { name: /Inactive Staff staff@example.com/ });
-    expect(within(managerRow).getByText("Branch Manager")).toBeInTheDocument();
+    expect(managerRow).toHaveTextContent("Branch Manager");
     expect(within(managerRow).getByText("Main Branch")).toBeInTheDocument();
     expect(within(inactiveRow).getByText("Inactive Staff")).toBeInTheDocument();
   });
