@@ -4,6 +4,7 @@ import { logger } from "./lib/logger.js";
 import { backfillBusinessPaymentIdentities } from "./modules/payments/business-payment-identity.service.js";
 import { registerConfiguredSubscriptionPaymentProviders } from "./modules/subscriptions/providers/payment-provider.bootstrap.js";
 import { startFinancialStatementScheduler } from "./modules/reports/financial-statement-scheduler.service.js";
+import { startOperationalReportScheduler } from "./modules/reports/operational-report-scheduler.service.js";
 import { startBackupCloudScheduler } from "./modules/migrations/backup-cloud-scheduler.service.js";
 import { startSubscriptionExpiryReminderScheduler } from "./modules/subscriptions/subscription-expiry-reminder-scheduler.service.js";
 import { startInventoryReservationExpiryScheduler } from "./modules/inventory/inventory-reservation-expiry-scheduler.service.js";
@@ -19,6 +20,7 @@ async function startServer() {
   registerConfiguredSubscriptionPaymentProviders();
   if (config.enableBackgroundSchedulers) {
     startFinancialStatementScheduler();
+    startOperationalReportScheduler();
     startBackupCloudScheduler();
     startSubscriptionExpiryReminderScheduler();
     startInventoryReservationExpiryScheduler();
