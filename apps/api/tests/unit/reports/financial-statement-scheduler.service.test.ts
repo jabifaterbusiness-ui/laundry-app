@@ -31,6 +31,9 @@ const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMo
         upsert: vi.fn(),
         update: vi.fn(),
       },
+      whatsAppBusinessConnection: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
     },
     auditMock: {
       recordAuditEvent: vi.fn(),
