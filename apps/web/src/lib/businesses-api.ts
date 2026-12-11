@@ -8,6 +8,7 @@ export type BusinessBranding = {
   website: string | null;
   address: string | null;
   logoUrl: string | null;
+  timezone: string;
   receiptPrimaryColor: string | null;
   receiptAccentColor: string | null;
   receiptBackgroundColor: string | null;
