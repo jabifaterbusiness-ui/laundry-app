@@ -15,6 +15,10 @@ vi.mock("../../src/lib/prisma.js", () => ({
   },
 }));
 
+vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
+  getStaffAccessDecision: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
 vi.mock("../../src/modules/auth/sensitive-authorization.service.js", () => ({
   requireSensitiveAuthorization: requireSensitiveAuthorizationMock,
 }));
