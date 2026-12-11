@@ -17,7 +17,7 @@ export interface SendEmailInput {
   /** Stable feature event key; Resend deduplicates retries for this event. */
   idempotencyKey?: string;
   /** Non-sensitive feature label used only for diagnostics. */
-  feature: "password_reset" | "receipt" | "statement" | "communication" | "subscription" | "purchase_order";
+  feature: "password_reset" | "receipt" | "statement" | "report" | "communication" | "subscription" | "purchase_order";
 }
 
 export interface SendEmailResult {
