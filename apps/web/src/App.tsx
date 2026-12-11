@@ -1,39 +1,40 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage.js";
 import { LoginPage } from "./pages/auth/LoginPage.js";
 import { BusinessRegistrationPage } from "./pages/auth/BusinessRegistrationPage.js";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage.js";
 import { SetupPage } from "./pages/auth/SetupPage.js";
-import { DashboardPage } from "./pages/DashboardPage.js";
-import { CustomersPage } from "./pages/customers/CustomersPage.js";
-import { CustomerGroupsPage } from "./pages/customers/CustomerGroupsPage.js";
-import { CustomerDetailsPage } from "./pages/customers/CustomerDetailsPage.js";
-import { CustomerWorkstationPage } from "./pages/customers/CustomerWorkstationPage.js";
+const DashboardPage = lazy(() => import("./pages/DashboardPage.js").then((module) => ({ default: module.DashboardPage })));
+const CustomersPage = lazy(() => import("./pages/customers/CustomersPage.js").then((module) => ({ default: module.CustomersPage })));
+const CustomerGroupsPage = lazy(() => import("./pages/customers/CustomerGroupsPage.js").then((module) => ({ default: module.CustomerGroupsPage })));
+const CustomerDetailsPage = lazy(() => import("./pages/customers/CustomerDetailsPage.js").then((module) => ({ default: module.CustomerDetailsPage })));
+const CustomerWorkstationPage = lazy(() => import("./pages/customers/CustomerWorkstationPage.js").then((module) => ({ default: module.CustomerWorkstationPage })));
 import { RequireAuth } from "./routes/RequireAuth.js";
-import { DataManagementPage } from "./pages/DataManagementPage.js";
-import { ServicesPage } from "./pages/services/ServicesPage.js";
-import { ColorsPage } from "./pages/colors/ColorsPage.js";
-import { OrdersPage } from "./pages/orders/OrdersPage.js";
-import { InvoicesPage } from "./pages/invoices/InvoicesPage.js";
-import { PaymentsPage } from "./pages/payments/PaymentsPage.js";
-import { InventoryPage } from "./pages/inventory/InventoryPage.js";
-import { UsersPage } from "./pages/users/UsersPage.js";
-import { PermissionsPage } from "./pages/users/PermissionsPage.js";
-import { ReportsPage } from "./pages/reports/ReportsPage.js";
-import { FinancePage } from "./pages/finance/FinancePage.js";
-import { PayrollPage } from "./pages/payroll/PayrollPage.js";
-import { PayrollFinancialPage } from "./pages/payroll/PayrollFinancialPage.js";
-import { SubscriptionPage } from "./pages/subscriptions/SubscriptionPage.js";
-import { PlatformOwnerPage } from "./pages/platform/PlatformOwnerPage.js";
-import { SuspiciousActivityPage } from "./pages/security/SuspiciousActivityPage.js";
-import { BusinessSettingsPage } from "./pages/business/BusinessSettingsPage.js";
-import { BranchesPage } from "./pages/branches/BranchesPage.js";
-import { BranchSharingPage } from "./pages/branches/BranchSharingPage.js";
-import { AccountPage } from "./pages/account/AccountPage.js";
-import { HelpCentrePage } from "./pages/help/HelpCentrePage.js";
-import { InboxPage } from "./pages/inbox/InboxPage.js";
-import { CommunicationsPage } from "./pages/communications/CommunicationsPage.js";
-import { ChatPage } from "./pages/chat/ChatPage.js";
+const DataManagementPage = lazy(() => import("./pages/DataManagementPage.js").then((module) => ({ default: module.DataManagementPage })));
+const ServicesPage = lazy(() => import("./pages/services/ServicesPage.js").then((module) => ({ default: module.ServicesPage })));
+const ColorsPage = lazy(() => import("./pages/colors/ColorsPage.js").then((module) => ({ default: module.ColorsPage })));
+const OrdersPage = lazy(() => import("./pages/orders/OrdersPage.js").then((module) => ({ default: module.OrdersPage })));
+const InvoicesPage = lazy(() => import("./pages/invoices/InvoicesPage.js").then((module) => ({ default: module.InvoicesPage })));
+const PaymentsPage = lazy(() => import("./pages/payments/PaymentsPage.js").then((module) => ({ default: module.PaymentsPage })));
+const InventoryPage = lazy(() => import("./pages/inventory/InventoryPage.js").then((module) => ({ default: module.InventoryPage })));
+const UsersPage = lazy(() => import("./pages/users/UsersPage.js").then((module) => ({ default: module.UsersPage })));
+const PermissionsPage = lazy(() => import("./pages/users/PermissionsPage.js").then((module) => ({ default: module.PermissionsPage })));
+const ReportsPage = lazy(() => import("./pages/reports/ReportsPage.js").then((module) => ({ default: module.ReportsPage })));
+const FinancePage = lazy(() => import("./pages/finance/FinancePage.js").then((module) => ({ default: module.FinancePage })));
+const PayrollPage = lazy(() => import("./pages/payroll/PayrollPage.js").then((module) => ({ default: module.PayrollPage })));
+const PayrollFinancialPage = lazy(() => import("./pages/payroll/PayrollFinancialPage.js").then((module) => ({ default: module.PayrollFinancialPage })));
+const SubscriptionPage = lazy(() => import("./pages/subscriptions/SubscriptionPage.js").then((module) => ({ default: module.SubscriptionPage })));
+const PlatformOwnerPage = lazy(() => import("./pages/platform/PlatformOwnerPage.js").then((module) => ({ default: module.PlatformOwnerPage })));
+const SuspiciousActivityPage = lazy(() => import("./pages/security/SuspiciousActivityPage.js").then((module) => ({ default: module.SuspiciousActivityPage })));
+const BusinessSettingsPage = lazy(() => import("./pages/business/BusinessSettingsPage.js").then((module) => ({ default: module.BusinessSettingsPage })));
+const BranchesPage = lazy(() => import("./pages/branches/BranchesPage.js").then((module) => ({ default: module.BranchesPage })));
+const BranchSharingPage = lazy(() => import("./pages/branches/BranchSharingPage.js").then((module) => ({ default: module.BranchSharingPage })));
+const AccountPage = lazy(() => import("./pages/account/AccountPage.js").then((module) => ({ default: module.AccountPage })));
+const HelpCentrePage = lazy(() => import("./pages/help/HelpCentrePage.js").then((module) => ({ default: module.HelpCentrePage })));
+const InboxPage = lazy(() => import("./pages/inbox/InboxPage.js").then((module) => ({ default: module.InboxPage })));
+const CommunicationsPage = lazy(() => import("./pages/communications/CommunicationsPage.js").then((module) => ({ default: module.CommunicationsPage })));
+const ChatPage = lazy(() => import("./pages/chat/ChatPage.js").then((module) => ({ default: module.ChatPage })));
 import { ChatAlertManager } from "./components/chat/ChatAlertManager.js";
 import { AppShell } from "./components/layout/AppShell.js";
 import { OfflineSyncManager } from "./components/offline-sync/OfflineSyncManager.js";
@@ -50,6 +51,7 @@ function AuthenticatedLayout() {
         <OfflineSubscriptionPaymentManager />
         <SensitiveAuthorizationManager />
         <AppShell>
+        <Suspense fallback={<main role="status" aria-live="polite" style={{ padding: "1.5rem" }}>Loading page...</main>}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/data-management" element={<DataManagementPage />} />
@@ -82,6 +84,7 @@ function AuthenticatedLayout() {
           <Route path="/help" element={<HelpCentrePage />} />
           <Route path="/inbox" element={<InboxPage />} />
         </Routes>
+        </Suspense>
         </AppShell>
       </SensitiveAuthorizationProvider>
     </RequireAuth>
