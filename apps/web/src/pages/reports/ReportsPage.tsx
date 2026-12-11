@@ -38,6 +38,12 @@ function getFirstDayOfMonth() {
   return toDateInputValue(date);
 }
 
+function getFirstDayOfYear() {
+  const date = new Date();
+  date.setMonth(0, 1);
+  return toDateInputValue(date);
+}
+
 export function ReportsPage() {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -76,6 +82,7 @@ export function ReportsPage() {
   }, [accessToken, activeBranchId, branding?.logoUrl]);
   const [from, setFrom] = useState(getFirstDayOfMonth);
   const [to, setTo] = useState(getToday);
+  const [selectedPeriod, setSelectedPeriod] = useState<"daily" | "monthly" | "annual" | "custom" | "all">("monthly");
   const [appliedRange, setAppliedRange] = useState<{
     from?: string;
     to?: string;
@@ -111,6 +118,16 @@ export function ReportsPage() {
     staleTime: 30_000,
   });
 
+  function selectPeriod(period: "daily" | "monthly" | "annual" | "custom") {
+    setSelectedPeriod(period);
+    if (period === "custom") return;
+    const end = getToday();
+    const start = period === "daily" ? end : period === "annual" ? getFirstDayOfYear() : getFirstDayOfMonth();
+    setFrom(start);
+    setTo(end);
+    setAppliedRange({ from: start, to: end });
+  }
+
   function applyDateRange(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -118,12 +135,14 @@ export function ReportsPage() {
       return;
     }
 
+    setSelectedPeriod("custom");
     setAppliedRange({ from, to });
   }
 
   function clearDateRange() {
     setFrom("");
     setTo("");
+    setSelectedPeriod("all");
     setAppliedRange({});
   }
 
@@ -154,6 +173,19 @@ export function ReportsPage() {
 
       <section aria-labelledby="reports-period-heading">
         <h2 id="reports-period-heading">Report period</h2>
+
+        <div role="group" aria-label="Operational report period presets">
+          {(["daily", "monthly", "annual", "custom"] as const).map((period) => (
+            <button
+              key={period}
+              type="button"
+              aria-pressed={selectedPeriod === period}
+              onClick={() => selectPeriod(period)}
+            >
+              {period.charAt(0).toUpperCase() + period.slice(1)}
+            </button>
+          ))}
+        </div>
 
         <form onSubmit={applyDateRange}>
           <label>
