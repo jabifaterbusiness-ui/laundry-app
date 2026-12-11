@@ -33,7 +33,7 @@ export const staffAccessPolicyUpdateSchema = z.object({
     startTime: timeSchema,
     endTime: timeSchema,
   }).refine((value) => value.startTime !== value.endTime, {
-    message: "The access end time must be later than the access start time.",
+    message: "Access start and end times must be different. An earlier end time means the access window continues overnight.",
     path: ["endTime"],
   }),
   branch: z.object({
