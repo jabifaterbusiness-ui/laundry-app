@@ -70,7 +70,7 @@ export function evaluateStaffAccessDecision(input: {
     let releaseTime = user.staffAccessBlockedUntil.toLocaleString();
     try {
       releaseTime = new Intl.DateTimeFormat("en-NG", {
-        timeZone: business.timezone,
+        timeZone: business?.timezone ?? "Africa/Lagos",
         dateStyle: "medium",
         timeStyle: "short",
       }).format(user.staffAccessBlockedUntil);
@@ -82,6 +82,12 @@ export function evaluateStaffAccessDecision(input: {
       message: `Your staff access is temporarily restricted until ${releaseTime}. Contact management.`,
     };
   }
+
+  // Some legacy/platform test accounts have no linked Business row. They
+  // cannot inherit a business schedule, but an explicit temporary block above
+  // still applies. Existing business accounts with a real Business row use
+  // the configured timezone and all inheritance levels below.
+  if (!business) return { allowed: true as const };
 
   const enabled =
     userBranch?.staffAccessWindowEnabled ??
@@ -135,7 +141,7 @@ export async function getStaffAccessDecision(input: {
       },
     }),
     prisma.user.findFirst({
-      where: { id: input.userId, businessId: input.businessId },
+      where: { id: input.userId },
       select: { staffAccessBlockedUntil: true, securityRole: true },
     }),
     input.branchId
