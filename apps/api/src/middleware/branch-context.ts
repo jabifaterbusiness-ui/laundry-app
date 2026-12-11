@@ -51,11 +51,13 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
     throw new AppError("You do not have access to this branch", 403);
   }
 
-  await assertStaffAccess({
-    businessId: req.user.businessId,
-    userId: req.user.id,
-    branchId,
-  });
+  if (req.user.securityRole !== "BUSINESS_OWNER") {
+    await assertStaffAccess({
+      businessId: req.user.businessId,
+      userId: req.user.id,
+      branchId,
+    });
+  }
 
   req.branchId = branchId;
   next();
