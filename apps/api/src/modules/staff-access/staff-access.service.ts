@@ -6,7 +6,7 @@ const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 function minutes(value: string): number {
   if (!TIME_PATTERN.test(value)) return -1;
-  const [hour, minute] = value.split(":").map(Number);
+  const [hour = 0, minute = 0] = value.split(":").map(Number);
   return hour * 60 + minute;
 }
 
