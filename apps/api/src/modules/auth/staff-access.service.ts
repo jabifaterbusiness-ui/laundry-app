@@ -142,7 +142,7 @@ type AccessOverrideRow = {
   createdAt: Date;
 };
 
-async function loadStaffAccessData(input: Omit<StaffAccessInput, "now">, branchIds: string[]) {
+async function loadStaffAccessData(input: Pick<StaffAccessInput, "businessId" | "userId" | "now">, branchIds: string[]) {
   const branchScopes = branchIds.length
     ? [{ branchId: { in: branchIds }, userId: null }]
     : [];
