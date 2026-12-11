@@ -52,7 +52,7 @@ export function UsersPage() {
   const canCreate = hasPermission(currentUser, "users.create");
   const canUpdate = hasPermission(currentUser, "users.update");
   const canDelete = hasPermission(currentUser, "users.delete");
-  const canManageAccess = hasPermission(currentUser, "users.manage");
+  const canManageAccess = hasPermission(currentUser, "users.manage_permissions");
 
   const [search, setSearch] = useState("");
   const [status, setStatus] =
