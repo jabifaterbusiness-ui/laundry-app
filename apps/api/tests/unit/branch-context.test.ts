@@ -36,7 +36,7 @@ const next = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  staffAccessDecisionMock.mockResolvedValue({ allowed: true });
+  staffAccessDecisionMock.mockReturnValue({ allowed: true });
 });
 
 describe("requireBranchContext", () => {
@@ -76,7 +76,7 @@ describe("requireBranchContext", () => {
         business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
       },
     } as never);
-    staffAccessDecisionMock.mockResolvedValue({
+    staffAccessDecisionMock.mockReturnValue({
       allowed: false,
       message: "Staff access is available between 08:00 and 20:00. Contact management.",
     });
