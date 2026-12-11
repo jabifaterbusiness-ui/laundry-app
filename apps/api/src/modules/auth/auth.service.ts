@@ -81,8 +81,9 @@ export async function issueTokenPair(user: TokenSubject, db: TokenDb = prisma, s
 
 export async function rotateRefreshToken(rawToken: string) {
   const tokenHash = hashToken(rawToken);
+  let accessError: unknown;
 
-  return prisma.$transaction(async (tx) => {
+  const tokens = await prisma.$transaction(async (tx) => {
     const existing = await tx.refreshToken.findUnique({
       where: { tokenHash },
       include: { user: true },
@@ -94,7 +95,17 @@ export async function rotateRefreshToken(rawToken: string) {
     }
 
     if (existing.user.businessId) {
-      await assertStaffLoginAccess({ businessId: existing.user.businessId, userId: existing.user.id });
+      try {
+        await assertStaffLoginAccess({ businessId: existing.user.businessId, userId: existing.user.id });
+      } catch (error) {
+        // Commit the revocation before returning the access-window denial.
+        await tx.refreshToken.updateMany({
+          where: { sessionId: existing.sessionId, userId: existing.user.id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        accessError = error;
+        return null;
+      }
     }
 
     // Claim the token with a conditional update. Concurrent refresh requests
@@ -114,6 +125,13 @@ export async function rotateRefreshToken(rawToken: string) {
 
     return issueTokenPair(existing.user, tx, existing.sessionId);
   });
+
+  if (accessError instanceof AppError) {
+    throw new AppError(accessError.message, 401);
+  }
+  if (accessError) throw accessError;
+  if (!tokens) throw new AppError("Invalid or expired refresh token", 401);
+  return tokens;
 }
 
 /**
