@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { AppError } from "../../middleware/error-handler.js";
+import { localDateTimeToUtc } from "./staff-access.service.js";
 
 const idSchema = z.string().uuid();
 const scheduleSchema = z.object({
@@ -31,8 +32,8 @@ const scheduleSchema = z.object({
 
 const overrideSchema = z.object({
   branchId: idSchema.optional(),
-  startsAt: z.string().datetime({ offset: true }),
-  endsAt: z.string().datetime({ offset: true }),
+  startsAt: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/),
+  endsAt: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/),
   isAllowed: z.boolean().default(false),
   reason: z.string().trim().min(1).max(1000),
 }).refine((input) => new Date(input.endsAt) > new Date(input.startsAt), {
@@ -46,7 +47,8 @@ function context(req: Request) {
 
 export async function listStaffAccessPolicies(req: Request, res: Response) {
   const { businessId } = context(req);
-  const [schedules, overrides] = await Promise.all([
+  const [business, schedules, overrides] = await Promise.all([
+    prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } }),
     prisma.staffAccessSchedule.findMany({
       where: { businessId },
       include: {
@@ -64,7 +66,7 @@ export async function listStaffAccessPolicies(req: Request, res: Response) {
       orderBy: { startsAt: "asc" },
     }),
   ]);
-  res.status(200).json({ schedules, overrides });
+  res.status(200).json({ timezone: business?.timezone ?? "Africa/Lagos", schedules, overrides });
 }
 
 export async function upsertStaffAccessPolicy(req: Request, res: Response) {
@@ -129,13 +131,19 @@ export async function createStaffAccessOverride(req: Request, res: Response) {
     }
   }
 
+  const business = await prisma.business.findUnique({ where: { id: businessId }, select: { timezone: true } });
+  if (!business) throw new AppError("Business not found", 404);
+  const startsAt = localDateTimeToUtc(input.startsAt, business.timezone);
+  const endsAt = localDateTimeToUtc(input.endsAt, business.timezone);
+  if (endsAt <= startsAt) throw new AppError("End time must be after start time", 422);
+
   const override = await prisma.staffAccessBlock.create({
     data: {
       businessId,
       userId,
       branchId: input.branchId ?? null,
-      startsAt: new Date(input.startsAt),
-      endsAt: new Date(input.endsAt),
+      startsAt,
+      endsAt,
       isAllowed: input.isAllowed,
       reason: input.reason,
       createdById: actorUserId,
