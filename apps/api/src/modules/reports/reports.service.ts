@@ -547,7 +547,7 @@ export async function getTodaysReport(scope: ReportsScope) {
   return {
     date,
     timeZone,
-    period: { from, to },
+    period: { from, to: new Date(to.getTime() - 1) },
     orders: {
       orderValueReceived: receivedOrders._sum.orderTotal ?? 0,
     },
