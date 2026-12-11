@@ -333,11 +333,11 @@ export function ReportsPage() {
             ))}
 
             <h3>Management recommendations</h3>
-          {report.managementRecommendations.length === 0 ? (
-            <p>No additional actions are indicated by this period's report data.</p>
+          {annualReportQuery.data.managementRecommendations.length === 0 ? (
+            <p>No additional actions are indicated by this period's annual financial data.</p>
           ) : (
             <ul>
-              {report.managementRecommendations.map((recommendation) => (
+              {annualReportQuery.data.managementRecommendations.map((recommendation) => (
                 <li key={recommendation}>{recommendation}</li>
               ))}
             </ul>
