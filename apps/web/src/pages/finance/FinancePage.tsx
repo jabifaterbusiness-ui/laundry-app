@@ -366,10 +366,12 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     onSuccess: (result) => {
       setStatementDeliveryMessage(
         result.submitted > 0
-          ? "Financial statement submitted to " + result.submitted + " recipient(s)." + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
-          : result.recipients === 0
-            ? "No enabled financial statement recipients have an email address."
-            : "No new email was sent because these recipients already received this statement or a retry is not yet due.",
+          ? "Business-wide financial statement submitted to " + result.submitted + " recipient(s)." + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
+          : result.failed > 0
+            ? result.failed + " financial statement email delivery attempt(s) could not be submitted."
+            : result.recipients === 0
+              ? "No enabled financial statement recipients have an email address."
+              : "No new email was submitted. The recipients may already have this statement or its retry policy may prevent another attempt.",
       );
     },
     onError: (error) => {
@@ -679,6 +681,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           >
             Download financial statement
           </button>
+          <p role="note">Instant email sends the business-wide statement to enabled recipients across all branches. The statement shown above remains scoped to the selected branch.</p>
           {canManageReports && (
             <button
               type="button"
