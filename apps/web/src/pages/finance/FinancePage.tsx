@@ -25,6 +25,7 @@ import { getCurrentUser } from "../../lib/auth-api.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
 import { listUsers } from "../../lib/users-api.js";
+import { getAnnualReport } from "../../lib/reports-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
 function safeBrandColor(value: string | null | undefined, fallback: string) {
@@ -121,6 +122,7 @@ export function FinancePage() {
   const [from, setFrom] = useState(startOfCurrentMonth);
   const [to, setTo] = useState(() => dateInputValue(new Date()));
   const [statementPeriodPreset, setStatementPeriodPreset] = useState<"monthly" | "annual" | "custom">("monthly");
+  const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
   const [newExpenseCategory, setNewExpenseCategory] =
     useState<ExpenseCategory | "">("");
   const [expenseFilterCategory, setExpenseFilterCategory] =
@@ -238,6 +240,16 @@ enabled: Boolean(accessToken && businessId && userId && activeBranchId && canVie
         { accessToken },
         activeBranchId,
       ),
+  });
+
+  const annualReportQuery = useQuery({
+    queryKey: ["finance", "annual-statement", businessId, activeBranchId, annualYear],
+    queryFn: () => getAnnualReport(Number(annualYear), { accessToken }, activeBranchId),
+    enabled: Boolean(
+      accessToken && businessId && activeBranchId && canViewReports &&
+      !permissionsRefreshing && /^\d{4}$/.test(annualYear),
+    ),
+    staleTime: 60_000,
   });
 
   const expensesQuery = useQuery({
