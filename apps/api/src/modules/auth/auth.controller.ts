@@ -44,7 +44,7 @@ export async function login(req: Request, res: Response) {
     throw new AppError("Invalid email or password", 401);
   }
 
-  if (user.businessId) {
+  if (user.businessId && user.securityRole !== "BUSINESS_OWNER") {
     await assertStaffLoginAccess({ businessId: user.businessId, userId: user.id });
   }
 
