@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMock, templateMock } =
+const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMock, templateMock, brandingMock } =
   vi.hoisted(() => ({
     prismaMock: {
       platformConfig: {
@@ -18,6 +18,7 @@ const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMo
       },
       business: {
         findMany: vi.fn(),
+        findUnique: vi.fn(),
       },
       user: {
         findMany: vi.fn(),
@@ -50,6 +51,9 @@ const { prismaMock, auditMock, loggerMock, generationMock, emailMock, whatsappMo
     templateMock: {
       renderFinancialStatementEmail: vi.fn(),
       renderFinancialStatementImage: vi.fn(),
+    },
+    brandingMock: {
+      readBusinessLogo: vi.fn(),
     },
   }));
 
@@ -86,6 +90,8 @@ vi.mock(
   () => whatsappMock,
 );
 
+vi.mock("../../../src/modules/businesses/business-branding.storage.js", () => brandingMock);
+
 vi.mock(
   "../../../src/modules/reports/templates/financial-statement-email.js",
   () => templateMock,
@@ -102,6 +108,7 @@ import {
   processMonthlyFinancialStatements,
   startFinancialStatementScheduler,
   stopFinancialStatementScheduler,
+  sendCustomFinancialStatementNow,
 } from "../../../src/modules/reports/financial-statement-scheduler.service.js";
 import { EmailDeliveryError } from "../../../src/modules/email/email.service.js";
 
@@ -114,6 +121,9 @@ describe("financial statement scheduler", () => {
     email: "hello@laundryangel.test",
     timezone: "Africa/Lagos",
     currencyCode: "NGN",
+    address: "12 Laundry Road",
+    phone: "+2348000000000",
+    website: "https://laundryangel.test",
     financialStatementConfig: null,
   };
 
@@ -158,6 +168,8 @@ describe("financial statement scheduler", () => {
     vi.clearAllMocks();
 
     prismaMock.business.findMany.mockResolvedValue([]);
+    prismaMock.business.findUnique.mockResolvedValue(business);
+    brandingMock.readBusinessLogo.mockResolvedValue(null);
     prismaMock.user.findMany.mockResolvedValue([]);
     prismaMock.financialStatementRecipient.upsert.mockResolvedValue({
       id: "recipient-1",
@@ -186,6 +198,40 @@ describe("financial statement scheduler", () => {
   afterEach(() => {
     vi.useRealTimers();
     stopFinancialStatementScheduler();
+  });
+
+  it("emails a custom-period financial statement to enabled recipients using the business timezone", async () => {
+    prismaMock.user.findMany.mockResolvedValue([]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([
+      {
+        id: "recipient-1",
+        user: { id: "owner-1", email: "owner@example.com", isActive: true },
+      },
+    ]);
+
+    const result = await sendCustomFinancialStatementNow({
+      businessId: "business-1",
+      from: "2026-08-01",
+      to: "2026-08-31",
+      actorUserId: "owner-1",
+      correlationId: "request-1",
+    });
+
+    expect(generationMock.generateBusinessFinancialStatement).toHaveBeenCalledWith({
+      businessId: "business-1",
+      from: new Date("2026-07-31T23:00:00.000Z"),
+      to: new Date("2026-08-31T23:00:00.000Z"),
+    });
+    expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: "owner@example.com",
+      subject: "Laundry Angel — Custom-period Financial Statement — 2026-08-01 to 2026-08-31",
+    }));
+    expect(result).toEqual({ statementId: "statement-1", recipients: 1, submitted: 1, failed: 0 });
+    expect(auditMock.recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
+      action: "financial_statement.custom_period.delivery_requested",
+      actorUserId: "owner-1",
+      correlationId: "request-1",
+    }));
   });
 
   it("scans all active businesses", async () => {
