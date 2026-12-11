@@ -101,9 +101,11 @@ describe("staff access enforcement", () => {
 
   it("allows login when at least one assigned branch is currently accessible", async () => {
     branchFindMany.mockResolvedValue([{ branchId: "branch-1" }, { branchId: "branch-2" }] as never);
-    scheduleFindMany
-      .mockResolvedValueOnce([businessHours, { ...branchLateHours, branchId: "branch-1", endTime: "20:00" }] as never)
-      .mockResolvedValueOnce([businessHours, { ...branchLateHours, branchId: "branch-2", endTime: "22:00" }] as never);
+    scheduleFindMany.mockResolvedValue([
+      businessHours,
+      { ...branchLateHours, branchId: "branch-1", endTime: "20:00" },
+      { ...branchLateHours, branchId: "branch-2", endTime: "22:00" },
+    ] as never);
     await expect(assertStaffLoginAccess({
       businessId: "business-1",
       userId: "user-1",
