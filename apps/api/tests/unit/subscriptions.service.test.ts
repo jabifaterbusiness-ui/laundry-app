@@ -256,6 +256,25 @@ describe("subscription service", () => {
     });
   });
 
+  it("rejects access before a future subscription start date", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-15T00:00:00.000Z"));
+    findUnique.mockResolvedValue({
+      id: "sub-future",
+      businessId: "biz-1",
+      plan: "WEEKLY",
+      status: "ACTIVE",
+      startsAt: new Date("2026-09-20T00:00:00.000Z"),
+      endsAt: new Date("2026-09-27T00:00:00.000Z"),
+    } as never);
+
+    await expect(requireActiveSubscription("biz-1")).rejects.toMatchObject({
+      statusCode: 402,
+      message: "Business subscription has not started yet. Please try again on or after its start date.",
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("rejects access when the subscription has expired", async () => {
     findUnique.mockResolvedValue({
       id: "sub-1",
