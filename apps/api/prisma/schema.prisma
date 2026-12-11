@@ -92,6 +92,11 @@ model Business {
   timezone     String @default("Africa/Lagos")
   locale       String @default("en-NG")
 
+  // Business-wide staff access window. Branch and staff values may override it.
+  staffAccessWindowEnabled Boolean @default(false)
+  staffAccessStartTime     String  @default("08:00")
+  staffAccessEndTime       String  @default("20:00")
+
   // -------------------------------------------------------------------
   // RECEIPT BRANDING
   // -------------------------------------------------------------------
@@ -212,6 +217,11 @@ model Branch {
   orderReadyTimeFormat String @default("24H")
   defaultOrderReadyTime String?
   isActive   Boolean  @default(true)
+
+  // Nullable values inherit the business-wide staff access policy.
+  staffAccessWindowEnabled Boolean?
+  staffAccessStartTime     String?
+  staffAccessEndTime       String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -300,6 +310,13 @@ model User {
   securityRole Role      @default(STAFF)
   isActive     Boolean   @default(true)
   deletedAt    DateTime?
+
+  // Nullable values inherit branch/business staff access windows.
+  staffAccessWindowEnabled Boolean?
+  staffAccessStartTime     String?
+  staffAccessEndTime       String?
+  // A one-time management block; access may resume at this exact timestamp.
+  staffAccessBlockedUntil  DateTime?
 
   // Nullable because PLATFORM_ADMIN is not tied to a single business.
   // Every BUSINESS_OWNER / BRANCH_MANAGER / STAFF user MUST have a
