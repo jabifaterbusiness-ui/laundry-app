@@ -1,0 +1,56 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { exportBackupMock } = vi.hoisted(() => ({
+  exportBackupMock: vi.fn(),
+}));
+
+vi.mock("../../../src/lib/data-management-api.js", () => ({
+  exportBackup: exportBackupMock,
+}));
+
+vi.mock("../../../src/state/auth-store.js", () => ({
+  useAuthStore: (selector: (state: { accessToken: string; user: { businessId: string } }) => unknown) =>
+    selector({ accessToken: "test-token", user: { businessId: "business-1" } }),
+}));
+
+import { LocalBackupManager } from "../../../src/components/data-management/LocalBackupManager.js";
+
+describe("LocalBackupManager instant backup feedback", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    exportBackupMock.mockResolvedValue(new Blob(["encrypted-backup"]));
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn(() => "blob:laundryangel-backup"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  });
+
+  it("shows a success message after the instant local backup is created", async () => {
+    render(<LocalBackupManager />);
+
+    fireEvent.click(screen.getByRole("button", { name: "↓ Create local backup" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toContain("Encrypted backup download started.");
+    });
+    expect(exportBackupMock).toHaveBeenCalledWith({ accessToken: "test-token" });
+  });
+
+  it("shows an error message when instant local backup creation fails", async () => {
+    exportBackupMock.mockRejectedValueOnce(new Error("Backup export failed."));
+    render(<LocalBackupManager />);
+
+    fireEvent.click(screen.getByRole("button", { name: "↓ Create local backup" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("Backup export failed.");
+    });
+  });
+});
