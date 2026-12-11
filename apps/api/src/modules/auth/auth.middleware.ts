@@ -3,7 +3,8 @@ import jwt from "jsonwebtoken";
 import { config } from "../../config/index.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
-import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken } from "./sensitive-authorization.service.js";
+import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken, revokeSensitiveAuthorizations } from "./sensitive-authorization.service.js";
+import { evaluateStaffAccessDecision } from "../staff-access/staff-access.service.js";
 import type { Role } from "@prisma/client";
 
 interface AccessTokenPayload {
@@ -40,12 +41,24 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
-  let account: { isActive: boolean; deletedAt: Date | null; businessId: string | null; securityRole: Role } | null;
+  let account: {
+    isActive: boolean;
+    deletedAt: Date | null;
+    businessId: string | null;
+    securityRole: Role;
+    staffAccessBlockedUntil: Date | null;
+  } | null;
 
   try {
     account = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { isActive: true, deletedAt: true, businessId: true, securityRole: true },
+      select: {
+        isActive: true,
+        deletedAt: true,
+        businessId: true,
+        securityRole: true,
+        staffAccessBlockedUntil: true,
+      },
     });
   } catch (error) {
     return next(error);
@@ -74,6 +87,26 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
+  // Login/session validation enforces temporary management blocks.
+  // Daily business/branch/staff hours are evaluated after the requested
+  // branch is resolved in requireBranchContext, so a branch override can
+  // legitimately extend or shorten the business default.
+  const accessDecision = evaluateStaffAccessDecision({
+    business: null,
+    user: {
+      staffAccessBlockedUntil: account.staffAccessBlockedUntil,
+      securityRole: account.securityRole,
+    },
+  });
+  if (!accessDecision.allowed) {
+    await prisma.refreshToken.updateMany({
+      where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await revokeSensitiveAuthorizations(payload.sub);
+    return next(new AppError(accessDecision.message, 401));
+  }
+
   // No branchId here by design - see AccessTokenPayload / auth.service.ts.
   req.user = {
     id: payload.sub,
@@ -86,6 +119,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     // for a platform account. Retain the signed claim only if the property
     // is absent from a partial account projection.
     businessId: account.businessId === undefined ? payload.businessId : account.businessId,
+    sessionId: payload.sid,
   };
   return next();
 }

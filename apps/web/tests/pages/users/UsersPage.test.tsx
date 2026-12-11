@@ -6,6 +6,7 @@ import { UsersPage } from "../../../src/pages/users/UsersPage.js";
 
 const mockAuthState = {
   accessToken: "test-token",
+  activeBranchId: "branch-1",
   user: {
     id: "current-user",
     email: "owner@example.com",
@@ -37,6 +38,14 @@ vi.mock("../../../src/lib/users-api.js", () => ({
   updateUser: (...args: unknown[]) => updateUserMock(...args),
   activateUser: (...args: unknown[]) => activateUserMock(...args),
   deactivateUser: (...args: unknown[]) => deactivateUserMock(...args),
+}));
+
+const getStaffAccessPolicyMock = vi.fn();
+const updateStaffAccessPolicyMock = vi.fn();
+
+vi.mock("../../../src/lib/staff-access-api.js", () => ({
+  getStaffAccessPolicy: (...args: unknown[]) => getStaffAccessPolicyMock(...args),
+  updateStaffAccessPolicy: (...args: unknown[]) => updateStaffAccessPolicyMock(...args),
 }));
 
 function renderPage() {
@@ -91,6 +100,7 @@ describe("UsersPage", () => {
     vi.clearAllMocks();
     mockAuthState.user.role = "Business Owner";
     mockAuthState.user.securityRole = "BUSINESS_OWNER";
+    mockAuthState.user.permissions = ["users.view", "users.create", "users.update"];
 
     listUsersMock.mockResolvedValue(users);
     listBranchesMock.mockResolvedValue([
@@ -118,6 +128,86 @@ describe("UsersPage", () => {
     updateUserMock.mockResolvedValue(users[0]);
     activateUserMock.mockResolvedValue(users[1]);
     deactivateUserMock.mockResolvedValue(users[0]);
+    getStaffAccessPolicyMock.mockResolvedValue({
+      business: {
+        id: "business-1",
+        timezone: "Africa/Lagos",
+        staffAccessWindowEnabled: false,
+        staffAccessStartTime: "08:00",
+        staffAccessEndTime: "20:00",
+      },
+      branch: {
+        id: "branch-1",
+        name: "Main Branch",
+        staffAccessWindowEnabled: null,
+        staffAccessStartTime: null,
+        staffAccessEndTime: null,
+      },
+      staff: [{
+        id: "user-1",
+        fullName: "Branch Manager",
+        email: "manager@example.com",
+        role: "Branch Manager",
+        staffAccessWindowEnabled: null,
+        staffAccessStartTime: null,
+        staffAccessEndTime: null,
+        staffAccessBlockedUntil: null,
+      }],
+    });
+    updateStaffAccessPolicyMock.mockResolvedValue(undefined);
+  });
+
+  it("configures business, branch and individual staff access windows", async () => {
+    mockAuthState.user.permissions = ["users.view", "users.update", "users.manage_permissions"];
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Staff access windows" })).toBeInTheDocument();
+    expect(getStaffAccessPolicyMock).toHaveBeenCalledWith("test-token", "branch-1");
+    const defaultHoursToggle = await screen.findByLabelText("Enforce default staff access hours");
+
+    fireEvent.click(defaultHoursToggle);
+    fireEvent.change(screen.getByLabelText("Access starts"), {
+      target: { value: "08:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Access ends"), {
+      target: { value: "20:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Branch policy"), {
+      target: { value: "custom" },
+    });
+    fireEvent.change(screen.getByLabelText("Branch access ends"), {
+      target: { value: "21:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Access policy for Branch Manager"), {
+      target: { value: "custom" },
+    });
+    fireEvent.change(screen.getByLabelText("Access ends for Branch Manager"), {
+      target: { value: "22:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Blocked until for Branch Manager"), {
+      target: { value: "2026-12-14T08:00" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save staff access windows" }));
+
+    await waitFor(() => {
+      expect(updateStaffAccessPolicyMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          business: expect.objectContaining({ enabled: true }),
+          branch: expect.objectContaining({ enabled: true, endTime: "21:00" }),
+          staff: [
+            expect.objectContaining({
+              userId: "user-1",
+              enabled: true,
+              endTime: "22:00",
+              blockedUntil: "2026-12-14T08:00:00.000Z",
+            }),
+          ],
+        }),
+        "test-token",
+        "branch-1",
+      );
+    });
   });
 
   it("loads and displays users", async () => {

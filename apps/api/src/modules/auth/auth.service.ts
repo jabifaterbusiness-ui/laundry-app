@@ -5,6 +5,7 @@ import type { Prisma, Role, User } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { config } from "../../config/index.js";
 import { AppError } from "../../middleware/error-handler.js";
+import { getStaffAccessDecision } from "../staff-access/staff-access.service.js";
 
 export async function hashPassword(plain: string): Promise<string> {
   return argon2.hash(plain, { type: argon2.argon2id });
@@ -80,6 +81,28 @@ export async function issueTokenPair(user: TokenSubject, db: TokenDb = prisma, s
 
 export async function rotateRefreshToken(rawToken: string) {
   const tokenHash = hashToken(rawToken);
+  const current = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+  if (
+    current &&
+    !current.revokedAt &&
+    current.expiresAt > new Date() &&
+    current.user.isActive
+  ) {
+    const accessDecision = await getStaffAccessDecision({
+      userId: current.user.id,
+      businessId: current.user.businessId,
+    });
+    if (!accessDecision.allowed) {
+      await prisma.refreshToken.updateMany({
+        where: { sessionId: current.sessionId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw new AppError(accessDecision.message, 401);
+    }
+  }
 
   return prisma.$transaction(async (tx) => {
     const existing = await tx.refreshToken.findUnique({

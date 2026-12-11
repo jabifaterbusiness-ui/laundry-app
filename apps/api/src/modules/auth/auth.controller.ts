@@ -17,6 +17,7 @@ import {
   verifyPassword,
 } from "./auth.service.js";
 import { issueSensitiveAuthorization, recordSensitiveActivity, revokeSensitiveAuthorizations } from "./sensitive-authorization.service.js";
+import { getStaffAccessDecision } from "../staff-access/staff-access.service.js";
 
 async function branchMemberships(userId: string) {
   const memberships = await prisma.userBranch.findMany({
@@ -41,6 +42,14 @@ export async function login(req: Request, res: Response) {
 
   if (!user || !user.isActive || !(await verifyPassword(user.passwordHash, password))) {
     throw new AppError("Invalid email or password", 401);
+  }
+
+  const accessDecision = await getStaffAccessDecision({
+    userId: user.id,
+    businessId: user.businessId,
+  });
+  if (!accessDecision.allowed) {
+    throw new AppError(accessDecision.message, 403);
   }
 
   const tokens = await issueTokenPair(user);

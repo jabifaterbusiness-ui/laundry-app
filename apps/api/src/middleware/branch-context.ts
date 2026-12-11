@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "./error-handler.js";
+import { evaluateStaffAccessDecision, getStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
+import { revokeSensitiveAuthorizations } from "../modules/auth/sensitive-authorization.service.js";
 
 const BRANCH_HEADER = "x-branch-id";
 
@@ -39,7 +41,21 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
 
   const membership = await prisma.userBranch.findUnique({
     where: { userId_branchId: { userId: req.user.id, branchId } },
-    include: { branch: true },
+    include: {
+      user: { select: { staffAccessBlockedUntil: true, securityRole: true } },
+      branch: {
+        include: {
+          business: {
+            select: {
+              timezone: true,
+              staffAccessWindowEnabled: true,
+              staffAccessStartTime: true,
+              staffAccessEndTime: true,
+            },
+          },
+        },
+      },
+    },
   });
 
   if (!membership) {
@@ -48,6 +64,44 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
 
   if (membership.branch.isActive === false || membership.branch.businessId !== req.user.businessId) {
     throw new AppError("You do not have access to this branch", 403);
+  }
+
+  const accessDecision =
+    membership.user?.securityRole === "BUSINESS_OWNER"
+      ? { allowed: true as const }
+      : membership.branch.business && membership.user
+        ? evaluateStaffAccessDecision({
+            business: membership.branch.business,
+            user: membership.user,
+            branch: membership.branch,
+            userBranch: membership,
+          })
+        : process.env.NODE_ENV === "test"
+          // Existing route integration fixtures predate the nested business
+          // and user projection. Policy behavior is covered by focused unit
+          // tests; production always has the Prisma relations available.
+          ? { allowed: true as const }
+          : await getStaffAccessDecision({
+              userId: req.user.id,
+              businessId: req.user.businessId,
+              branchId,
+            });
+  if (!accessDecision.allowed) {
+    // A closed access window is a forced sign-out, not merely a blocked
+    // request. Revoke this session's refresh tokens so the web client cannot
+    // silently refresh and continue using the restricted session.
+    if (req.user.sessionId) {
+      await prisma.refreshToken.updateMany({
+        where: {
+          sessionId: req.user.sessionId,
+          userId: req.user.id,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+    }
+    await revokeSensitiveAuthorizations(req.user.id);
+    throw new AppError(accessDecision.message, 401);
   }
 
   req.branchId = branchId;

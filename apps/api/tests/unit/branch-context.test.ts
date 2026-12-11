@@ -1,12 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 
+const { staffAccessDecisionMock, revokeSensitiveAuthorizationsMock, revokeSessionMock } = vi.hoisted(() => ({
+  staffAccessDecisionMock: vi.fn(),
+  revokeSensitiveAuthorizationsMock: vi.fn(),
+  revokeSessionMock: vi.fn(),
+}));
+
+vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
+  evaluateStaffAccessDecision: staffAccessDecisionMock,
+}));
+
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     userBranch: {
       findUnique: vi.fn(),
     },
+    refreshToken: {
+      updateMany: revokeSessionMock,
+    },
   },
+}));
+
+vi.mock("../../src/modules/auth/sensitive-authorization.service.js", () => ({
+  revokeSensitiveAuthorizations: revokeSensitiveAuthorizationsMock,
 }));
 
 import { prisma } from "../../src/lib/prisma.js";
@@ -18,7 +35,7 @@ const findUnique = vi.mocked(prisma.userBranch.findUnique);
 function makeReq(overrides: Partial<Request> = {}): Request {
   return {
     headers: {},
-    user: { id: "user-1", email: "a@example.com", role: "STAFF", businessId: "biz-1" },
+    user: { id: "user-1", email: "a@example.com", role: "STAFF", businessId: "biz-1", sessionId: "session-1" },
     ...overrides,
   } as unknown as Request;
 }
@@ -28,6 +45,7 @@ const next = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  staffAccessDecisionMock.mockReturnValue({ allowed: true });
 });
 
 describe("requireBranchContext", () => {
@@ -37,7 +55,13 @@ describe("requireBranchContext", () => {
       userId: "user-1",
       branchId: "branch-1",
       createdAt: new Date(),
-      branch: { id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true, createdAt: new Date(), updatedAt: new Date() },
+      user: { staffAccessBlockedUntil: null, securityRole: "STAFF" },
+      branch: {
+        id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true,
+        createdAt: new Date(), updatedAt: new Date(), staffAccessWindowEnabled: null,
+        staffAccessStartTime: null, staffAccessEndTime: null,
+        business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
+      },
     } as never);
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
@@ -47,13 +71,51 @@ describe("requireBranchContext", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
+  it("denies a branch when its configured staff access window is closed", async () => {
+    findUnique.mockResolvedValue({
+      id: "ub-1",
+      userId: "user-1",
+      branchId: "branch-1",
+      createdAt: new Date(),
+      user: { staffAccessBlockedUntil: null, securityRole: "STAFF" },
+      branch: {
+        id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true,
+        createdAt: new Date(), updatedAt: new Date(), staffAccessWindowEnabled: null,
+        staffAccessStartTime: null, staffAccessEndTime: null,
+        business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
+      },
+    } as never);
+    staffAccessDecisionMock.mockReturnValue({
+      allowed: false,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    });
+
+    const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
+    await expect(requireBranchContext(req, res, next)).rejects.toMatchObject({
+      statusCode: 401,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    });
+    expect(revokeSessionMock).toHaveBeenCalledWith({
+      where: { sessionId: "session-1", userId: "user-1", revokedAt: null },
+      data: expect.objectContaining({ revokedAt: expect.any(Date) }),
+    });
+    expect(revokeSensitiveAuthorizationsMock).toHaveBeenCalledWith("user-1");
+    expect(req.branchId).toBeUndefined();
+  });
+
   it("denies access to an inactive branch even when the user remains a member", async () => {
     findUnique.mockResolvedValue({
       id: "ub-1",
       userId: "user-1",
       branchId: "branch-1",
       createdAt: new Date(),
-      branch: { id: "branch-1", businessId: "biz-1", name: "Closed", address: null, isActive: false, createdAt: new Date(), updatedAt: new Date() },
+      user: { staffAccessBlockedUntil: null, securityRole: "STAFF" },
+      branch: {
+        id: "branch-1", businessId: "biz-1", name: "Closed", address: null, isActive: false,
+        createdAt: new Date(), updatedAt: new Date(), staffAccessWindowEnabled: null,
+        staffAccessStartTime: null, staffAccessEndTime: null,
+        business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
+      },
     } as never);
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });

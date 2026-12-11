@@ -2,21 +2,29 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock } = vi.hoisted(() => ({
+const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock, refreshTokenUpdateManyMock, staffAccessDecisionMock, revokeSensitiveAuthorizationsMock } = vi.hoisted(() => ({
   requireSensitiveAuthorizationMock: vi.fn(),
   userFindUniqueMock: vi.fn(),
   refreshTokenFindFirstMock: vi.fn(),
+  refreshTokenUpdateManyMock: vi.fn(),
+  staffAccessDecisionMock: vi.fn(),
+  revokeSensitiveAuthorizationsMock: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     user: { findUnique: userFindUniqueMock },
-    refreshToken: { findFirst: refreshTokenFindFirstMock },
+    refreshToken: { findFirst: refreshTokenFindFirstMock, updateMany: refreshTokenUpdateManyMock },
   },
+}));
+
+vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
+  evaluateStaffAccessDecision: staffAccessDecisionMock,
 }));
 
 vi.mock("../../src/modules/auth/sensitive-authorization.service.js", () => ({
   requireSensitiveAuthorization: requireSensitiveAuthorizationMock,
+  revokeSensitiveAuthorizations: revokeSensitiveAuthorizationsMock,
 }));
 
 import {
@@ -165,8 +173,11 @@ describe("requireAuth middleware account validity", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF" });
+    userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF", staffAccessBlockedUntil: null, business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" } });
     refreshTokenFindFirstMock.mockResolvedValue({ id: "refresh-session-1" });
+    refreshTokenUpdateManyMock.mockResolvedValue({ count: 1 });
+    staffAccessDecisionMock.mockReturnValue({ allowed: true });
+    revokeSensitiveAuthorizationsMock.mockResolvedValue(undefined);
   });
 
   it("accepts a valid access token only when its account is active", async () => {
@@ -176,7 +187,13 @@ describe("requireAuth middleware account validity", () => {
 
     expect(userFindUniqueMock).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { isActive: true, deletedAt: true, businessId: true, securityRole: true },
+      select: {
+        isActive: true,
+        deletedAt: true,
+        businessId: true,
+        securityRole: true,
+        staffAccessBlockedUntil: true,
+      },
     });
     expect(refreshTokenFindFirstMock).toHaveBeenCalledWith({
       where: {
@@ -191,12 +208,34 @@ describe("requireAuth middleware account validity", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
+  it("revokes the current session when a temporary staff access restriction is active", async () => {
+    staffAccessDecisionMock.mockReturnValue({
+      allowed: false,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    });
+    const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(refreshTokenUpdateManyMock).toHaveBeenCalledWith({
+      where: { sessionId: "session-1", userId: "user-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(revokeSensitiveAuthorizationsMock).toHaveBeenCalledWith("user-1");
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({
+      statusCode: 401,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    }));
+  });
+
   it("uses current database role and business scope instead of stale JWT claims", async () => {
     userFindUniqueMock.mockResolvedValue({
       isActive: true,
       deletedAt: null,
       businessId: "business-2",
       securityRole: "BUSINESS_OWNER",
+      staffAccessBlockedUntil: null,
+      business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
     });
     const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
 
