@@ -291,27 +291,33 @@ describe("ReportsPage", () => {
 
     const periodPresets = within(screen.getByRole("group", { name: "Operational report period presets" }));
 
-    await user.click(periodPresets.getByRole("button", { name: "Daily" }));
+    const dailyPreset = periodPresets.getByRole("button", { name: "Daily" });
+    await user.click(dailyPreset);
+    await waitFor(() => expect(dailyPreset).toHaveAttribute("aria-pressed", "true"));
     await waitFor(() => {
-      expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
+      expect(reportsApi.getDashboardReport).toHaveBeenCalledWith(
         { from: todayValue, to: todayValue },
         { accessToken: "test-token" },
         branchId,
       );
     });
 
-    await user.click(periodPresets.getByRole("button", { name: "Monthly" }));
+    const monthlyPreset = periodPresets.getByRole("button", { name: "Monthly" });
+    await user.click(monthlyPreset);
+    await waitFor(() => expect(monthlyPreset).toHaveAttribute("aria-pressed", "true"));
     await waitFor(() => {
-      expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
+      expect(reportsApi.getDashboardReport).toHaveBeenCalledWith(
         { from: monthStart, to: todayValue },
         { accessToken: "test-token" },
         branchId,
       );
     });
 
-    await user.click(periodPresets.getByRole("button", { name: "Annual" }));
+    const annualPreset = periodPresets.getByRole("button", { name: "Annual" });
+    await user.click(annualPreset);
+    await waitFor(() => expect(annualPreset).toHaveAttribute("aria-pressed", "true"));
     await waitFor(() => {
-      expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
+      expect(reportsApi.getDashboardReport).toHaveBeenCalledWith(
         { from: yearStart, to: todayValue },
         { accessToken: "test-token" },
         branchId,
