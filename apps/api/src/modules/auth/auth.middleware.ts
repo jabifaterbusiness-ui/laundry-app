@@ -75,7 +75,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
-  if (account.businessId) {
+  if (account.businessId && account.securityRole !== "BUSINESS_OWNER") {
     try {
       await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
     } catch (error) {
