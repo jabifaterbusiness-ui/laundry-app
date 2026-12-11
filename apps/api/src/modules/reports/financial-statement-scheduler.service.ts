@@ -369,7 +369,7 @@ async function processBusinessPeriod(
     businessAddress: business.address,
     businessPhone: business.phone,
     businessWebsite: business.website,
-    logo: null,
+    logo,
     whatsappImage,
     staffReportTemplateName: connection?.staffReportTemplateName ?? null,
     staffReportTemplateLanguage: connection?.staffReportTemplateLanguage ?? null,
