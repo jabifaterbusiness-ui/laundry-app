@@ -120,6 +120,7 @@ export function FinancePage() {
 
   const [from, setFrom] = useState(startOfCurrentMonth);
   const [to, setTo] = useState(() => dateInputValue(new Date()));
+  const [statementPeriodPreset, setStatementPeriodPreset] = useState<"monthly" | "annual" | "custom">("monthly");
   const [newExpenseCategory, setNewExpenseCategory] =
     useState<ExpenseCategory | "">("");
   const [expenseFilterCategory, setExpenseFilterCategory] =
@@ -503,6 +504,18 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     }
   };
 
+  function selectStatementPeriod(period: "monthly" | "annual" | "custom") {
+    setStatementPeriodPreset(period);
+    if (period === "custom") return;
+    const now = new Date();
+    const end = dateInputValue(now);
+    const start = period === "annual"
+      ? dateInputValue(new Date(now.getFullYear(), 0, 1))
+      : startOfCurrentMonth();
+    setFrom(start);
+    setTo(end);
+  }
+
   const statement = statementQuery.data;
   const expenses = expensesQuery.data ?? [];
   const deliveryConfig = deliveryConfigQuery.data;
@@ -584,13 +597,18 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
       <section className="finance-section finance-period-section" aria-labelledby="finance-period-heading">
         <h2 id="finance-period-heading">Statement period</h2>
+        <div role="group" aria-label="Financial statement period presets">
+          <button type="button" aria-pressed={statementPeriodPreset === "monthly"} onClick={() => selectStatementPeriod("monthly")}>Monthly</button>
+          <button type="button" aria-pressed={statementPeriodPreset === "annual"} onClick={() => selectStatementPeriod("annual")}>Annual</button>
+          <button type="button" aria-pressed={statementPeriodPreset === "custom"} onClick={() => selectStatementPeriod("custom")}>Custom</button>
+        </div>
         <div>
           <label>
             From{" "}
             <input
               type="date"
               value={from}
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) => { setStatementPeriodPreset("custom"); setFrom(event.target.value); }}
             />
           </label>{" "}
           <label>
@@ -598,7 +616,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             <input
               type="date"
               value={to}
-              onChange={(event) => setTo(event.target.value)}
+              onChange={(event) => { setStatementPeriodPreset("custom"); setTo(event.target.value); }}
             />
           </label>
         </div>
