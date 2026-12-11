@@ -32,11 +32,11 @@ const scheduleSchema = z.object({
 
 const overrideSchema = z.object({
   branchId: idSchema.optional(),
-  startsAt: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/),
-  endsAt: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/),
+  startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   isAllowed: z.boolean().default(false),
   reason: z.string().trim().min(1).max(1000),
-}).refine((input) => new Date(input.endsAt) > new Date(input.startsAt), {
+}).refine((input) => input.endsAt > input.startsAt, {
   path: ["endsAt"], message: "End time must be after start time",
 });
 
