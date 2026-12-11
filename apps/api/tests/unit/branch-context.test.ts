@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 
-const { staffAccessDecisionMock } = vi.hoisted(() => ({
+const { staffAccessDecisionMock, revokeSensitiveAuthorizationsMock, revokeSessionMock } = vi.hoisted(() => ({
   staffAccessDecisionMock: vi.fn(),
+  revokeSensitiveAuthorizationsMock: vi.fn(),
+  revokeSessionMock: vi.fn(),
 }));
 
 vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
@@ -14,7 +16,14 @@ vi.mock("../../src/lib/prisma.js", () => ({
     userBranch: {
       findUnique: vi.fn(),
     },
+    refreshToken: {
+      updateMany: revokeSessionMock,
+    },
   },
+}));
+
+vi.mock("../../src/modules/auth/sensitive-authorization.service.js", () => ({
+  revokeSensitiveAuthorizations: revokeSensitiveAuthorizationsMock,
 }));
 
 import { prisma } from "../../src/lib/prisma.js";
@@ -26,7 +35,7 @@ const findUnique = vi.mocked(prisma.userBranch.findUnique);
 function makeReq(overrides: Partial<Request> = {}): Request {
   return {
     headers: {},
-    user: { id: "user-1", email: "a@example.com", role: "STAFF", businessId: "biz-1" },
+    user: { id: "user-1", email: "a@example.com", role: "STAFF", businessId: "biz-1", sessionId: "session-1" },
     ...overrides,
   } as unknown as Request;
 }
@@ -83,9 +92,14 @@ describe("requireBranchContext", () => {
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
     await expect(requireBranchContext(req, res, next)).rejects.toMatchObject({
-      statusCode: 403,
+      statusCode: 401,
       message: "Staff access is available between 08:00 and 20:00. Contact management.",
     });
+    expect(revokeSessionMock).toHaveBeenCalledWith({
+      where: { sessionId: "session-1", userId: "user-1", revokedAt: null },
+      data: expect.objectContaining({ revokedAt: expect.any(Date) }),
+    });
+    expect(revokeSensitiveAuthorizationsMock).toHaveBeenCalledWith("user-1");
     expect(req.branchId).toBeUndefined();
   });
 
