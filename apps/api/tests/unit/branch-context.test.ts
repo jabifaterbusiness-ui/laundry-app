@@ -5,6 +5,14 @@ vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
   getStaffAccessDecision: vi.fn().mockResolvedValue({ allowed: true }),
 }));
 
+const { staffAccessDecisionMock } = vi.hoisted(() => ({
+  staffAccessDecisionMock: vi.fn(),
+}));
+
+vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
+  getStaffAccessDecision: staffAccessDecisionMock,
+}));
+
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     userBranch: {
@@ -32,6 +40,7 @@ const next = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  staffAccessDecisionMock.mockResolvedValue({ allowed: true });
 });
 
 describe("requireBranchContext", () => {
@@ -49,6 +58,27 @@ describe("requireBranchContext", () => {
 
     expect(req.branchId).toBe("branch-1");
     expect(next).toHaveBeenCalledOnce();
+  });
+
+  it("denies a branch when its configured staff access window is closed", async () => {
+    findUnique.mockResolvedValue({
+      id: "ub-1",
+      userId: "user-1",
+      branchId: "branch-1",
+      createdAt: new Date(),
+      branch: { id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true, createdAt: new Date(), updatedAt: new Date() },
+    } as never);
+    staffAccessDecisionMock.mockResolvedValue({
+      allowed: false,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    });
+
+    const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
+    await expect(requireBranchContext(req, res, next)).rejects.toMatchObject({
+      statusCode: 403,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    });
+    expect(req.branchId).toBeUndefined();
   });
 
   it("denies access to an inactive branch even when the user remains a member", async () => {
