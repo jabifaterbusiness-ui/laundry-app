@@ -121,23 +121,6 @@ function previousMonthRange(now: Date, timezone: string) {
   };
 }
 
-function previousDayRange(now: Date, timezone: string) {
-  const current = localParts(now, timezone);
-  const currentDayStart = zonedMidnightUtc(current.year, current.month, timezone, current.day);
-  const previousLocalDate = new Date(Date.UTC(current.year, current.month - 1, current.day - 1));
-  const previousYear = previousLocalDate.getUTCFullYear();
-  const previousMonth = previousLocalDate.getUTCMonth() + 1;
-  const previousDay = previousLocalDate.getUTCDate();
-  const previousDayStart = zonedMidnightUtc(previousYear, previousMonth, timezone, previousDay);
-  return {
-    from: previousDayStart,
-    to: currentDayStart,
-    year: previousYear,
-    month: previousMonth,
-    day: previousDay,
-  };
-}
-
 function previousYearRange(now: Date, timezone: string) {
   const current = localParts(now, timezone);
   const currentYearStart = zonedMidnightUtc(current.year, 1, timezone);
@@ -156,13 +139,6 @@ function monthLabel(year: number, month: number) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 1, 1)));
-}
-
-function dayLabel(year: number, month: number, day: number) {
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 function defaultConfig(businessId: string) {
