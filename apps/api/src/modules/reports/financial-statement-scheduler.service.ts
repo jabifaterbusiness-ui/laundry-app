@@ -449,18 +449,57 @@ export async function sendCustomFinancialStatementNow(input: { businessId: strin
   const to = zonedMidnightUtc(dayAfter.getUTCFullYear(), dayAfter.getUTCMonth() + 1, business.timezone, dayAfter.getUTCDate());
   const generated = await generateBusinessFinancialStatement({ businessId: business.id, from, to });
   await ensureOwnerRecipients(business.id);
-  const recipients = await prisma.financialStatementRecipient.findMany({ where: { businessId: business.id, enabled: true, user: { isActive: true } }, select: { id: true, user: { select: { id: true, email: true, isActive: true } } } });
-  const emailRecipients = recipients.filter((recipient) => recipient.user.isActive && recipient.user.email);
+  const [recipients, connection, platformConfig] = await Promise.all([
+    prisma.financialStatementRecipient.findMany({
+      where: { businessId: business.id, enabled: true, user: { isActive: true } },
+      select: {
+        id: true, whatsappNumber: true, whatsappOptInAt: true, whatsappOptInSource: true,
+        user: { select: { id: true, email: true, isActive: true } },
+      },
+    }),
+    prisma.whatsAppBusinessConnection.findUnique({
+      where: { businessId: business.id },
+      select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
+    }),
+    getPlatformConfig(),
+  ]);
   const logo = await readBusinessLogo(business.id).catch(() => null);
-  const deliveryInput = { businessName: business.name, businessEmail: business.email, businessAddress: business.address, businessPhone: business.phone, businessWebsite: business.website, logo, periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to, currencyCode: business.currencyCode, report: generated.report };
+  const staffTemplateReady = connection?.status === "CONNECTED" &&
+    Boolean(connection.staffReportTemplateName && connection.staffReportTemplateLanguage);
+  const whatsappImage = platformConfig.whatsappMessagingEnabled && staffTemplateReady
+    ? await renderFinancialStatementImage({
+        businessName: business.name, periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to,
+        currencyCode: business.currencyCode, report: generated.report, address: business.address,
+        phone: business.phone, email: business.email, website: business.website, logo,
+      })
+    : null;
+  const deliveryInput = {
+    businessName: business.name, businessEmail: business.email, businessAddress: business.address,
+    businessPhone: business.phone, businessWebsite: business.website, logo,
+    periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to,
+    currencyCode: business.currencyCode, report: generated.report, whatsappImage,
+    staffReportTemplateName: connection?.staffReportTemplateName ?? null,
+    staffReportTemplateLanguage: connection?.staffReportTemplateLanguage ?? null,
+  };
   let submitted = 0;
   let failed = 0;
-  for (const recipient of emailRecipients) {
-    try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email!, deliveryInput)) submitted += 1; }
-    catch { failed += 1; }
+  for (const recipient of recipients) {
+    if (recipient.user.isActive && recipient.user.email) {
+      try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email, deliveryInput)) submitted += 1; }
+      catch { failed += 1; }
+    }
+    if (recipient.whatsappNumber && recipient.whatsappOptInAt && recipient.whatsappOptInSource && whatsappImage && staffTemplateReady) {
+      try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, deliveryInput, true)) submitted += 1; }
+      catch { failed += 1; }
+    }
   }
-  await recordAuditEvent({ action: "financial_statement.custom_period.delivery_requested", entityType: "FinancialStatement", entityId: generated.statement.id, businessId: business.id, actorUserId: input.actorUserId, correlationId: input.correlationId, metadata: { from: input.from, to: input.to, recipients: emailRecipients.length, submitted, failed, channel: "EMAIL" } });
-  return { statementId: generated.statement.id, recipients: emailRecipients.length, submitted, failed };
+  await recordAuditEvent({
+    action: "financial_statement.custom_period.delivery_requested", entityType: "FinancialStatement",
+    entityId: generated.statement.id, businessId: business.id, actorUserId: input.actorUserId,
+    correlationId: input.correlationId,
+    metadata: { from: input.from, to: input.to, recipients: recipients.length, submitted, failed, channel: "EMAIL_AND_WHATSAPP" },
+  });
+  return { statementId: generated.statement.id, recipients: recipients.length, submitted, failed };
 }
 async function loadBusinesses(): Promise<BusinessForScheduler[]> {
   return prisma.business.findMany({
