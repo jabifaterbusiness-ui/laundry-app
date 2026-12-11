@@ -12,7 +12,7 @@ describe("operational report schedule periods", () => {
     const now = new Date("2026-12-11T08:00:00.000Z");
     expect(isOperationalReportScheduleDue("DAILY", now, "Africa/Lagos", config)).toBe(true);
     expect(previousPeriod("DAILY", now, "Africa/Lagos")).toEqual({
-      from: new Date("2026-12-10T23:00:00.000Z"), to: new Date("2026-12-11T23:00:00.000Z"), label: "2026-12-10",
+      from: new Date("2026-12-09T23:00:00.000Z"), to: new Date("2026-12-10T23:00:00.000Z"), label: "2026-12-10",
     });
   });
   it("sends the prior complete month only after the configured local date and time", () => {

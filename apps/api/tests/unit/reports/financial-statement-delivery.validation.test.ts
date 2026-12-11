@@ -72,5 +72,10 @@ describe("financial statement delivery configuration validation", () => {
       ...validConfig,
       annualDayOfMonth: 29,
     }).success).toBe(false);
+    for (const invalid of [
+      { annualMonth: 0 }, { annualDayOfMonth: 0 }, { annualHour: 24 }, { annualMinute: 60 },
+    ]) {
+      expect(financialStatementConfigSchema.safeParse({ ...validConfig, ...invalid }).success).toBe(false);
+    }
   });
 });
