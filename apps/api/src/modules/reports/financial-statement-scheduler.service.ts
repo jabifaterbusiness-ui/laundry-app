@@ -352,6 +352,11 @@ async function processBusinessPeriod(
       periodLabel: period.label,
       currencyCode: business.currencyCode,
       report,
+      address: business.address,
+      phone: business.phone,
+      email: business.email,
+      website: business.website,
+      logo,
     });
   }
   const input = {
@@ -361,6 +366,10 @@ async function processBusinessPeriod(
     periodLabel: period.label,
     currencyCode: business.currencyCode,
     report,
+    businessAddress: business.address,
+    businessPhone: business.phone,
+    businessWebsite: business.website,
+    logo: null,
     whatsappImage,
     staffReportTemplateName: connection?.staffReportTemplateName ?? null,
     staffReportTemplateLanguage: connection?.staffReportTemplateLanguage ?? null,
