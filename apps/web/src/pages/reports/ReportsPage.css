@@ -43,6 +43,18 @@
   flex: 0 0 auto;
 }
 
+@media (max-width: 900px) {
+  .reports-brand-header {
+    align-items: flex-start;
+  }
+
+  main:has(> .reports-brand-header) table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 @media (max-width: 760px) {
   .reports-brand-header {
     align-items: flex-start;
