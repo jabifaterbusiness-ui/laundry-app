@@ -311,12 +311,8 @@ model User {
   isActive     Boolean   @default(true)
   deletedAt    DateTime?
 
-  // Nullable values inherit branch/business staff access windows.
-  staffAccessWindowEnabled Boolean?
-  staffAccessStartTime     String?
-  staffAccessEndTime       String?
   // A one-time management block; access may resume at this exact timestamp.
-  staffAccessBlockedUntil  DateTime?
+  staffAccessBlockedUntil DateTime?
 
   // Nullable because PLATFORM_ADMIN is not tied to a single business.
   // Every BUSINESS_OWNER / BRANCH_MANAGER / STAFF user MUST have a
@@ -419,6 +415,10 @@ model UserBranch {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   branchId  String
   branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  // Nullable values inherit branch/business staff access windows.
+  staffAccessWindowEnabled Boolean?
+  staffAccessStartTime     String?
+  staffAccessEndTime       String?
   createdAt DateTime @default(now())
 
   @@unique([userId, branchId])
