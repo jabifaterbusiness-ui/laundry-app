@@ -51,7 +51,7 @@ function AuthenticatedLayout() {
         <OfflineSubscriptionPaymentManager />
         <SensitiveAuthorizationManager />
         <AppShell>
-        <Suspense fallback={<main role="status" aria-live="polite" style={{ padding: "1.5rem" }}>Loading page...</main>}>
+        <Suspense fallback={<div role="status" aria-live="polite" style={{ padding: "1.5rem" }}>Loading page...</div>}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/data-management" element={<DataManagementPage />} />
