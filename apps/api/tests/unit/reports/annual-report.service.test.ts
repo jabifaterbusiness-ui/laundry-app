@@ -182,7 +182,13 @@ describe("getAnnualReport", () => {
   });
 
   it("buckets transactions by the business-local month at UTC month boundaries", async () => {
-    mocks.invoiceFindMany.mockResolvedValue([]);
+    mocks.invoiceFindMany.mockResolvedValue([{
+      id: "boundary-invoice",
+      invoiceNumber: "BOUNDARY-1",
+      branchId: "branch-1",
+      totalAmount: 100,
+      createdAt: new Date("2026-03-31T23:30:00.000Z"),
+    }]);
     mocks.paymentFindMany.mockResolvedValue([]);
     businessReportMock.getBusinessFinancialStatement.mockResolvedValue({
       period: {
@@ -219,6 +225,8 @@ describe("getAnnualReport", () => {
       grossRevenue: 100,
     });
     expect(report.monthlyTrend[2]?.grossRevenue).toBe(0);
+    expect(report.outstandingByYearMonth["2026"]?.April?.invoiceCount).toBe(1);
+    expect(report.outstandingByYearMonth["2026"]?.March).toBeUndefined();
   });
 
   it("does not treat refunds as collections", async () => {
