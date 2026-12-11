@@ -393,7 +393,6 @@ async function processBusinessPeriod(
 
     if (
       platformConfig.whatsappMessagingEnabled &&
-      staffTemplateReady &&
       period.whatsappEnabled &&
       recipient.whatsappNumber &&
       recipient.whatsappOptInAt &&
@@ -488,7 +487,7 @@ export async function sendCustomFinancialStatementNow(input: { businessId: strin
       try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email, deliveryInput)) submitted += 1; }
       catch { failed += 1; }
     }
-    if (recipient.whatsappNumber && recipient.whatsappOptInAt && recipient.whatsappOptInSource && whatsappImage && staffTemplateReady) {
+    if (recipient.whatsappNumber && recipient.whatsappOptInAt && recipient.whatsappOptInSource) {
       try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, deliveryInput, true)) submitted += 1; }
       catch { failed += 1; }
     }
