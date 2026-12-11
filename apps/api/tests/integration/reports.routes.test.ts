@@ -469,16 +469,15 @@ describe("Reports routes - filtering and isolation", () => {
       }),
     );
 
-    expect(paymentAggregate).toHaveBeenCalledWith(
+    expect(paymentFindMany).toHaveBeenNthCalledWith(2,
       expect.objectContaining({
-        where: expect.objectContaining({
-          businessId: "biz-A",
-          branchId: BRANCH_A,
-          status: "POSTED",
-          type: "REFUND",
-        }),
+        where: expect.objectContaining({ businessId: "biz-A", branchId: BRANCH_A, status: "POSTED" }),
+        select: { amount: true, type: true, method: true },
       }),
     );
+    expect(expenseFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ businessId: "biz-A", branchId: BRANCH_A, status: "APPROVED", recognizedAt: expect.objectContaining({ not: null }) }),
+    }));
 
     expect(customerCount).toHaveBeenCalledWith({
       where: {
