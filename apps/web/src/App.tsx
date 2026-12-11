@@ -53,7 +53,8 @@ function AuthenticatedLayout() {
         <OfflineSubscriptionPaymentManager />
         <SensitiveAuthorizationManager />
         <AppShell>
-        <Routes>
+          <Suspense fallback={<div className="app-route-loading" role="status">Loading LaundryAngel…</div>}>
+            <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/data-management" element={<DataManagementPage />} />
           <Route path="/customers" element={<CustomersPage />} />
@@ -84,7 +85,8 @@ function AuthenticatedLayout() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/help" element={<HelpCentrePage />} />
           <Route path="/inbox" element={<InboxPage />} />
-        </Routes>
+            </Routes>
+          </Suspense>
         </AppShell>
       </SensitiveAuthorizationProvider>
     </RequireAuth>
