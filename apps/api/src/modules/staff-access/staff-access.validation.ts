@@ -40,7 +40,7 @@ export const staffAccessPolicyUpdateSchema = z.object({
     enabled: z.boolean().nullable(),
     startTime: nullableTimeSchema,
     endTime: nullableTimeSchema,
-  }).superRefine((value, ctx) => validateWindow(value, ctx, ["branch"])),
+  }).superRefine((value, ctx) => validateWindow(value, ctx, [])),
   staff: z.array(z.object({
     userId: z.string().uuid(),
     enabled: z.boolean().nullable(),
