@@ -30,7 +30,7 @@ function localClock(now: Date, timezone: string) {
   const weekdays: Record<string, number> = {
     Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
   };
-  const weekday = weekdays[values.weekday];
+  const weekday = weekdays[values.weekday ?? ""];
   const hour = Number(values.hour);
   const minute = Number(values.minute);
   if (weekday === undefined || !Number.isInteger(hour) || !Number.isInteger(minute)) {
@@ -45,10 +45,10 @@ export function isWithinStaffSchedule(
   timezone: string,
 ): boolean {
   if (!schedule.isEnabled) return true;
-  const [startHour, startMinute] = schedule.startTime.split(":").map(Number);
-  const [endHour, endMinute] = schedule.endTime.split(":").map(Number);
-  const start = startHour * 60 + startMinute;
-  const end = endHour * 60 + endMinute;
+  const [startHour, startMinute] = schedule.startTime.split(":");
+  const [endHour, endMinute] = schedule.endTime.split(":");
+  const start = Number(startHour) * 60 + Number(startMinute);
+  const end = Number(endHour) * 60 + Number(endMinute);
   const { weekday, minuteOfDay } = localClock(now, timezone);
   const activeDays = new Set(schedule.daysOfWeek);
 
@@ -115,7 +115,9 @@ export function localDateTimeToUtc(value: string, timezone: string): Date {
   if (matches.length === 0) {
     throw new AppError("That local time does not exist because of a daylight-saving clock change", 422);
   }
-  return new Date(matches[0]);
+  const selected = matches[0];
+  if (selected === undefined) throw new AppError("Unable to resolve the local date and time", 422);
+  return new Date(selected);
 }
 
 function selectSchedule(rows: ScheduleRow[], userId: string, branchId?: string) {
