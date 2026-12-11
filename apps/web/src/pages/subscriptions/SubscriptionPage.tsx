@@ -456,7 +456,11 @@ export function SubscriptionPage() {
                   subscription.businessTimezone ?? "Africa/Lagos",
                 )}
               </strong>
-              <span>Start date</span>
+              <span>
+                {new Date(subscription.startsAt).getTime() > Date.now()
+                  ? "Renewal period starts"
+                  : "Start date"}
+              </span>
 
               <strong>
                 {formatDate(
