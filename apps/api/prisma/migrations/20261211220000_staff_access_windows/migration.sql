@@ -8,8 +8,10 @@ ALTER TABLE "Branch"
   ADD COLUMN "staffAccessStartTime" TEXT,
   ADD COLUMN "staffAccessEndTime" TEXT;
 
-ALTER TABLE "User"
+ALTER TABLE "UserBranch"
   ADD COLUMN "staffAccessWindowEnabled" BOOLEAN,
   ADD COLUMN "staffAccessStartTime" TEXT,
-  ADD COLUMN "staffAccessEndTime" TEXT,
+  ADD COLUMN "staffAccessEndTime" TEXT;
+
+ALTER TABLE "User"
   ADD COLUMN "staffAccessBlockedUntil" TIMESTAMP(3);
