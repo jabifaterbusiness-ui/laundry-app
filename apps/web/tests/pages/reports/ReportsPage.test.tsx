@@ -235,46 +235,9 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Movements: 17")).toBeInTheDocument();
   });
 
-  it("loads and displays the annual financial report", async () => {
+  it("keeps financial statements out of operational reports", () => {
     renderPage();
-
-    expect(
-      await screen.findByText("Annual Financial Report"),
-    ).toBeInTheDocument();
-
-    expect(
-      await screen.findByText("Gross revenue: ₦1,000,000"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Total Invoice Value: ₦1,000,000"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getAllByText("Value of all invoices issued").length,
-    ).toBeGreaterThanOrEqual(1);
-
-    expect(
-      screen.getByText("Applied to invoices: ₦800,000"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Collection rate: 80.0%"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Year-end Unpaid Invoice Balance: ₦200,000"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Collection performance was 80.0%."),
-    ).toBeInTheDocument();
-
-    expect(reportsApi.getAnnualReport).toHaveBeenCalledWith(
-      new Date().getFullYear(),
-      { accessToken: "test-token" },
-      "33333333-3333-4333-8333-333333333333",
-    );
+    expect(screen.queryByText("Annual Financial Report")).not.toBeInTheDocument();
   });
 
   it("applies daily, monthly and annual operational report presets to the query", async () => {
