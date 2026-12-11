@@ -76,8 +76,10 @@ export function ChatAlertManager() {
       return result.data;
     },
     enabled: Boolean(token && branchId && hasPermission(user, "chat.view")),
-    refetchInterval: 4_000,
-    refetchIntervalInBackground: true,
+    // The event stream is the primary near-real-time path. This slower
+    // foreground poll is only a fallback when the stream is unavailable.
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     retry: 1,
   });
 
