@@ -10,7 +10,7 @@ const { staffAccessDecisionMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
-  getStaffAccessDecision: staffAccessDecisionMock,
+  evaluateStaffAccessDecision: staffAccessDecisionMock,
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
