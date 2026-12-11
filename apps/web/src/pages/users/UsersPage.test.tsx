@@ -21,6 +21,10 @@ vi.mock("../../lib/users-api.js", () => ({
   listBranches: vi.fn(),
   listUsers: vi.fn(),
   updateUser: vi.fn(),
+  listStaffAccessPolicies: vi.fn().mockResolvedValue({ timezone: "Africa/Lagos", schedules: [], overrides: [] }),
+  saveStaffAccessPolicy: vi.fn(),
+  createStaffAccessOverride: vi.fn(),
+  revokeStaffAccessOverride: vi.fn(),
 }));
 
 let mockUser = {
