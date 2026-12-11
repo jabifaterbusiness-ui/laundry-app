@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { businessFindUnique, userFindFirst, branchFindFirst } = vi.hoisted(() => ({
+const { businessFindUnique, userFindFirst, branchFindFirst, userBranchFindUnique } = vi.hoisted(() => ({
   businessFindUnique: vi.fn(),
   userFindFirst: vi.fn(),
   branchFindFirst: vi.fn(),
+  userBranchFindUnique: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
@@ -11,6 +12,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
     business: { findUnique: businessFindUnique },
     user: { findFirst: userFindFirst },
     branch: { findFirst: branchFindFirst },
+    userBranch: { findUnique: userBranchFindUnique },
   },
 }));
 
@@ -33,6 +35,7 @@ describe("staff access window policy", () => {
       staffAccessBlockedUntil: null,
     });
     branchFindFirst.mockResolvedValue(null);
+    userBranchFindUnique.mockResolvedValue(null);
   });
 
   it("allows staff inside the business access window in the business timezone", async () => {
@@ -79,11 +82,10 @@ describe("staff access window policy", () => {
       staffAccessStartTime: "08:00",
       staffAccessEndTime: "22:00",
     });
-    userFindFirst.mockResolvedValue({
+    userBranchFindUnique.mockResolvedValue({
       staffAccessWindowEnabled: true,
       staffAccessStartTime: "08:00",
       staffAccessEndTime: "21:00",
-      staffAccessBlockedUntil: null,
     });
 
     const result = await getStaffAccessDecision({
