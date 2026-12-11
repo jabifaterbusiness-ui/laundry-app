@@ -4831,3 +4831,35 @@ a {
   font-weight: 700;
   text-align: center;
 }
+
+
+.staff-access-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 12px 0;
+  border: 1px solid var(--la-border, #d9e2ec);
+  border-radius: 10px;
+}
+
+.staff-access-table-wrap table {
+  min-width: 820px;
+  width: 100%;
+}
+
+.staff-access-table-wrap th,
+.staff-access-table-wrap td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+.staff-access-table-wrap input,
+.staff-access-table-wrap select {
+  min-width: 130px;
+  min-height: 40px;
+}
+
+@media (max-width: 720px) {
+  .staff-access-table-wrap {
+    margin-inline: -4px;
+  }
+}
