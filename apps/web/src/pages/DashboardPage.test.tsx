@@ -88,6 +88,7 @@ const report = {
     received: 700000,
     refunded: 50000,
     netReceived: 650000,
+    byMethod: { CASH: 0, POS: 0, TRANSFER: 0, PAY_FROM_ACCOUNT: 0 },
   },
   customers: { active: 84 },
   inventory: {
