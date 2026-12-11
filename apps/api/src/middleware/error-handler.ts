@@ -38,13 +38,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     ? err.constructor === Error ? "UnexpectedError" : "UnexpectedTypedError"
     : "UnexpectedNonErrorThrow";
   logger.error(
-    {
-      errorType,
-      requestId: req.correlationId ?? "unavailable",
-      ...(process.env.NODE_ENV === "test" && err instanceof Error
-        ? { testDiagnosticMessage: err.message }
-        : {}),
-    },
+    { errorType, requestId: req.correlationId ?? "unavailable" },
     "Unhandled error",
   );
   res.status(500).json({
