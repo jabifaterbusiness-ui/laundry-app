@@ -192,7 +192,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
     await screen.findByText("Total orders: 12");
-    await user.click(screen.getByRole("button", { name: "Email custom-period report to shared recipients" }));
+    await user.click(screen.getByRole("button", { name: "Send custom-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
       { accessToken: "test-token" },
