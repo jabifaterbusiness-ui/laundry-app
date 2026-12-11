@@ -179,6 +179,25 @@ describe("updateFinancialStatementConfig", () => {
   });
 });
 
+  it("requires a connected staff-report template before enabling WhatsApp statement delivery", async () => {
+    prismaMock.whatsAppBusinessConnection.findUnique.mockResolvedValue(null);
+    await expect(updateFinancialStatementConfig(
+      "biz-1",
+      {
+        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
+        emailEnabled: false, whatsappEnabled: true,
+        dailyEnabled: false, dailyHour: 8, dailyMinute: 0,
+        dailyEmailEnabled: true, dailyWhatsappEnabled: false,
+        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
+        annualHour: 8, annualMinute: 0, annualEmailEnabled: true,
+        annualWhatsappEnabled: false,
+      },
+      "user-1",
+      "corr-1",
+    )).rejects.toThrow(/Connect WhatsApp and select an approved staff-report template/);
+    expect(prismaMock.financialStatementConfig.upsert).not.toHaveBeenCalled();
+  });
+
 describe("financial statement recipients", () => {
   it("lists recipients by business", async () => {
     prismaMock.financialStatementRecipient.findMany.mockResolvedValue([]);
