@@ -8,7 +8,7 @@ ALTER TABLE "Branch"
   ADD COLUMN "staffAccessStartTime" TEXT,
   ADD COLUMN "staffAccessEndTime" TEXT;
 
-ALTER TABLE "UserBranch"
+ALTER TABLE "user_branches"
   ADD COLUMN "staffAccessWindowEnabled" BOOLEAN,
   ADD COLUMN "staffAccessStartTime" TEXT,
   ADD COLUMN "staffAccessEndTime" TEXT;
