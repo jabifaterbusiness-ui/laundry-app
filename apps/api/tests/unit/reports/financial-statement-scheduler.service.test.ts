@@ -460,7 +460,7 @@ describe("financial statement scheduler", () => {
     );
   });
 
-  it("does not attempt unsupported staff WhatsApp statement delivery", async () => {
+  it("does not send staff WhatsApp statements until a template is configured", async () => {
     prismaMock.platformConfig.upsert.mockResolvedValue({
       id: "00000000-0000-4000-8000-000000000001",
       allowNewBusinessRegistration: true,
