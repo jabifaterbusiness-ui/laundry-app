@@ -19,7 +19,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
 }));
 
 vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
-  getStaffAccessDecision: staffAccessDecisionMock,
+  evaluateStaffAccessDecision: staffAccessDecisionMock,
 }));
 
 vi.mock("../../src/modules/auth/sensitive-authorization.service.js", () => ({
@@ -173,7 +173,7 @@ describe("requireAuth middleware account validity", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF" });
+    userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF", staffAccessBlockedUntil: null, business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" } });
     refreshTokenFindFirstMock.mockResolvedValue({ id: "refresh-session-1" });
     refreshTokenUpdateManyMock.mockResolvedValue({ count: 1 });
     staffAccessDecisionMock.mockResolvedValue({ allowed: true });
@@ -187,7 +187,14 @@ describe("requireAuth middleware account validity", () => {
 
     expect(userFindUniqueMock).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { isActive: true, deletedAt: true, businessId: true, securityRole: true },
+      select: {
+        isActive: true,
+        deletedAt: true,
+        businessId: true,
+        securityRole: true,
+        staffAccessBlockedUntil: true,
+        business: { select: { timezone: true, staffAccessWindowEnabled: true, staffAccessStartTime: true, staffAccessEndTime: true } },
+      },
     });
     expect(refreshTokenFindFirstMock).toHaveBeenCalledWith({
       where: {
@@ -228,6 +235,8 @@ describe("requireAuth middleware account validity", () => {
       deletedAt: null,
       businessId: "business-2",
       securityRole: "BUSINESS_OWNER",
+      staffAccessBlockedUntil: null,
+      business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
     });
     const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
 
