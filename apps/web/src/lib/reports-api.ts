@@ -90,6 +90,32 @@ interface AuthOptions {
   accessToken: string | null;
 }
 
+export interface OperationalReportConfig {
+  id: string; businessId: string; enabled: boolean;
+  dailyEnabled: boolean; dailyHour: number; dailyMinute: number;
+  dailyEmailEnabled: boolean; dailyWhatsappEnabled: boolean;
+  monthlyEnabled: boolean; monthlyDayOfMonth: number; monthlyHour: number; monthlyMinute: number;
+  monthlyEmailEnabled: boolean; monthlyWhatsappEnabled: boolean;
+  annualEnabled: boolean; annualMonth: number; annualDayOfMonth: number; annualHour: number; annualMinute: number;
+  annualEmailEnabled: boolean; annualWhatsappEnabled: boolean;
+  createdAt: string; updatedAt: string;
+}
+
+export async function getOperationalReportConfig(auth: AuthOptions): Promise<OperationalReportConfig> {
+  return apiFetch<OperationalReportConfig>("/reports/operational-delivery/config", { accessToken: auth.accessToken });
+}
+
+export async function updateOperationalReportConfig(
+  config: Omit<OperationalReportConfig, "id" | "businessId" | "createdAt" | "updatedAt">,
+  auth: AuthOptions,
+): Promise<OperationalReportConfig> {
+  return apiFetch<OperationalReportConfig>("/reports/operational-delivery/config", {
+    method: "PUT",
+    accessToken: auth.accessToken,
+    body: JSON.stringify(config),
+  });
+}
+
 function buildQuery(params: ReportsDateRange): string {
   const query = new URLSearchParams();
 
