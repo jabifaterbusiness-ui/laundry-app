@@ -403,3 +403,14 @@ export function removeFinancialStatementRecipient(
     },
   );
 }
+
+export function sendFinancialStatementNow(
+  input: { from: string; to: string },
+  auth: AuthOptions,
+): Promise<{ statementId: string; recipients: number; submitted: number; failed: number }> {
+  return apiFetch(`${DELIVERY_BASE}/send-now`, {
+    method: "POST",
+    accessToken: auth.accessToken,
+    body: JSON.stringify(input),
+  });
+}
