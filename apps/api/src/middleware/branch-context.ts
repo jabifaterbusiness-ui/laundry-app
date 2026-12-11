@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "./error-handler.js";
-import { evaluateStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
+import { evaluateStaffAccessDecision, getStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
 
 const BRANCH_HEADER = "x-branch-id";
 
@@ -66,14 +66,20 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
   }
 
   const accessDecision =
-    membership.user.securityRole === "BUSINESS_OWNER"
+    membership.user?.securityRole === "BUSINESS_OWNER"
       ? { allowed: true as const }
-      : evaluateStaffAccessDecision({
-          business: membership.branch.business,
-          user: membership.user,
-          branch: membership.branch,
-          userBranch: membership,
-        });
+      : membership.branch.business && membership.user
+        ? evaluateStaffAccessDecision({
+            business: membership.branch.business,
+            user: membership.user,
+            branch: membership.branch,
+            userBranch: membership,
+          })
+        : await getStaffAccessDecision({
+            userId: req.user.id,
+            businessId: req.user.businessId,
+            branchId,
+          });
   if (!accessDecision.allowed) {
     throw new AppError(accessDecision.message, 403);
   }
