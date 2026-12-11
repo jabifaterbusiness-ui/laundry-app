@@ -116,6 +116,38 @@ describe("staff access window policy", () => {
     if (!result.allowed) expect(result.message).toContain("Contact management");
   });
 
+  it("does not lock business owners out of their own business", async () => {
+    userFindFirst.mockResolvedValue({
+      securityRole: "BUSINESS_OWNER",
+      staffAccessBlockedUntil: new Date("2026-12-15T08:00:00.000Z"),
+    });
+
+    const result = await getStaffAccessDecision({
+      userId: "owner-1",
+      businessId: "business-1",
+      now: new Date("2026-12-11T22:00:00.000Z"),
+    });
+
+    expect(result).toEqual({ allowed: true });
+  });
+
+  it("allows a branch override to remove the business-wide restriction", async () => {
+    branchFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: false,
+      staffAccessStartTime: null,
+      staffAccessEndTime: null,
+    });
+
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      branchId: "branch-1",
+      now: new Date("2026-12-11T22:00:00.000Z"),
+    });
+
+    expect(result).toEqual({ allowed: true });
+  });
+
   it("allows access after the temporary block expires when inside the daily window", async () => {
     userFindFirst.mockResolvedValue({
       staffAccessWindowEnabled: true,
