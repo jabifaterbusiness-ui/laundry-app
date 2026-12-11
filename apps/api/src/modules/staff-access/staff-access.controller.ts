@@ -33,3 +33,7 @@ export async function updatePolicy(req: Request, res: Response) {
     input,
   ));
 }
+
+export async function getMyAccessStatus(_req: Request, res: Response) {
+  res.status(200).json({ allowed: true });
+}
