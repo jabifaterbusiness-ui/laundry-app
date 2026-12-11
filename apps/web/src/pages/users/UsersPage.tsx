@@ -313,6 +313,7 @@ export function UsersPage() {
       {canManageAccess && (
         <section aria-label="Staff access windows">
           <h2>Staff access windows</h2>
+          {!activeBranchId && <p>Select an active branch to manage its staff access windows.</p>}
           {staffAccessQuery.isLoading && <p>Loading staff access settings…</p>}
           {staffAccessQuery.isError && (
             <p role="alert">Unable to load staff access settings. Select an active branch and try again.</p>
