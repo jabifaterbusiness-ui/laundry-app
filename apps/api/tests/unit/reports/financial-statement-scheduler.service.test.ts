@@ -732,42 +732,13 @@ describe("financial statement scheduler", () => {
     setIntervalSpy.mockRestore();
   });
 
-  it("delivers the previous local calendar day when the daily schedule is due", async () => {
-    prismaMock.business.findMany.mockResolvedValue([{
-      ...business,
-      financialStatementConfig: {
-        id: "config-1", businessId: "business-1",
-        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
-        emailEnabled: true, whatsappEnabled: false,
-        dailyEnabled: true, dailyHour: 8, dailyMinute: 0,
-        dailyEmailEnabled: true, dailyWhatsappEnabled: false,
-        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
-        annualHour: 8, annualMinute: 0, annualEmailEnabled: true,
-        annualWhatsappEnabled: false,
-      },
-    }]);
-    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
-      id: "recipient-1",
-      whatsappNumber: null,
-      user: {
-        id: "owner-1", email: "owner@example.com", fullName: "Owner",
-        role: "BUSINESS_OWNER", isActive: true,
-      },
-    }]);
-
-    await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
-
-    expect(generationMock.generateBusinessFinancialStatement).toHaveBeenCalledWith({
-      businessId: "business-1",
-      from: new Date("2026-08-31T23:00:00.000Z"),
-      to: new Date("2026-09-01T23:00:00.000Z"),
+  it("does not deliver daily financial statements because daily delivery is operational reporting", async () => {
+    await expect(processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"))).resolves.toEqual({
+      businessesScanned: 0,
     });
-    expect(emailMock.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
-      subject: "Laundry Angel — Daily Financial Statement — September 1, 2026",
-    }));
-    expect(auditMock.recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({
-      action: "financial_statement.daily.processed",
-    }));
+    expect(prismaMock.business.findMany).not.toHaveBeenCalled();
+    expect(generationMock.generateBusinessFinancialStatement).not.toHaveBeenCalled();
+    expect(emailMock.sendEmail).not.toHaveBeenCalled();
   });
 
   it("delivers the previous calendar year using the independent annual schedule", async () => {
@@ -809,67 +780,6 @@ describe("financial statement scheduler", () => {
   });
 
 
-  it("does not send WhatsApp statements when the recipient has no recorded consent", async () => {
-    prismaMock.business.findMany.mockResolvedValue([{
-      ...business,
-      financialStatementConfig: {
-        id: "config-1", businessId: "business-1",
-        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
-        emailEnabled: false, whatsappEnabled: false,
-        dailyEnabled: true, dailyHour: 8, dailyMinute: 0,
-        dailyEmailEnabled: false, dailyWhatsappEnabled: true,
-        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
-        annualHour: 8, annualMinute: 0, annualEmailEnabled: false,
-        annualWhatsappEnabled: false,
-      },
-    }]);
-    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
-      id: "recipient-1",
-      whatsappNumber: "+2348012345678",
-      whatsappOptInAt: null,
-      whatsappOptInSource: null,
-      user: {
-        id: "owner-1", email: null, fullName: "Owner",
-        role: "BUSINESS_OWNER", isActive: true,
-      },
-    }]);
 
-    await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
-
-    expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
-    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
-  });
-
-  it("does not attempt unsupported daily staff WhatsApp statement delivery", async () => {
-    prismaMock.business.findMany.mockResolvedValue([{
-      ...business,
-      financialStatementConfig: {
-        id: "config-1", businessId: "business-1",
-        enabled: true, dayOfMonth: 1, hour: 8, minute: 0,
-        emailEnabled: true, whatsappEnabled: false,
-        dailyEnabled: true, dailyHour: 8, dailyMinute: 0,
-        dailyEmailEnabled: false, dailyWhatsappEnabled: true,
-        annualEnabled: false, annualMonth: 1, annualDayOfMonth: 1,
-        annualHour: 8, annualMinute: 0, annualEmailEnabled: true,
-        annualWhatsappEnabled: false,
-      },
-    }]);
-    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([{
-      id: "recipient-1",
-      whatsappNumber: "+2348012345678",
-      whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"),
-      whatsappOptInSource: "USER_VERBAL",
-      user: {
-        id: "owner-1", email: null, fullName: "Owner",
-        role: "BUSINESS_OWNER", isActive: true,
-      },
-    }]);
-
-    await processDailyFinancialStatements(new Date("2026-09-02T08:00:00.000Z"));
-
-    expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
-    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
-    expect(emailMock.sendEmail).not.toHaveBeenCalled();
-  });
 
 });

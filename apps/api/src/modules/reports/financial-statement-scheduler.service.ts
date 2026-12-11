@@ -53,7 +53,7 @@ type LocalDateParts = {
   minute: number;
 };
 
-type PeriodType = "daily" | "monthly" | "annual";
+type PeriodType = "monthly" | "annual";
 type DeliveryChannel = "EMAIL" | "WHATSAPP";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
@@ -200,12 +200,6 @@ function isMonthlyDue(now: Date, business: BusinessForScheduler) {
   const current = localParts(now, business.timezone);
   if (current.day < config.dayOfMonth) return false;
   return current.day > config.dayOfMonth || isTimeDue(current, config.hour, config.minute);
-}
-
-function isDailyDue(now: Date, business: BusinessForScheduler) {
-  const config = business.financialStatementConfig ?? defaultConfig(business.id);
-  if (!config.dailyEnabled) return false;
-  return isTimeDue(localParts(now, business.timezone), config.dailyHour, config.dailyMinute);
 }
 
 function isAnnualDue(now: Date, business: BusinessForScheduler) {
@@ -488,19 +482,6 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
 
 function periodForBusiness(type: PeriodType, now: Date, business: BusinessForScheduler) {
   const config = business.financialStatementConfig ?? defaultConfig(business.id);
-  if (type === "daily") {
-    const range = previousDayRange(now, business.timezone);
-    return {
-      type,
-      title: "Daily",
-      due: isDailyDue(now, business),
-      from: range.from,
-      to: range.to,
-      label: dayLabel(range.year, range.month, range.day),
-      emailEnabled: config.dailyEmailEnabled,
-      whatsappEnabled: config.dailyWhatsappEnabled,
-    };
-  }
   if (type === "annual") {
     const range = previousYearRange(now, business.timezone);
     return {
@@ -562,8 +543,12 @@ export async function processMonthlyFinancialStatements(now = new Date()) {
   return processSinglePeriod("monthly", now);
 }
 
-export async function processDailyFinancialStatements(now = new Date()) {
-  return processSinglePeriod("daily", now);
+/**
+ * @deprecated Daily delivery belongs to operational reports, never financial statements.
+ * Kept as a safe no-op for compatibility with older integrations.
+ */
+export async function processDailyFinancialStatements(_now = new Date()) {
+  return { businessesScanned: 0 };
 }
 
 export async function processAnnualFinancialStatements(now = new Date()) {
