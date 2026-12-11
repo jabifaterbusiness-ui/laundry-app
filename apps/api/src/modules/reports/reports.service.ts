@@ -10,6 +10,7 @@ export interface ReportsScope {
 export interface ReportsDateRange {
   from?: Date;
   to?: Date;
+  timeZone?: string;
 }
 
 function buildDateWhere(
@@ -273,7 +274,7 @@ export async function getDashboardReport(
   const totalGarments = garments.filter(
     (garment) =>
       (!range.from || garment.createdAt >= range.from) &&
-      (!range.to || garment.createdAt <= range.to),
+      (!range.to || garment.createdAt < range.to),
   ).length;
 
   const refundAmount = refunds._sum.amount ?? 0;
@@ -298,8 +299,9 @@ export async function getDashboardReport(
 
   for (const row of invoiceRows.filter((item) => item.outstanding > 0)) {
     const date = new Date(row.date);
-    const year = String(date.getFullYear());
-    const month = MONTHS[date.getMonth()]!;
+    const dateParts = new Intl.DateTimeFormat("en-US", { timeZone: range.timeZone ?? "Africa/Lagos", year: "numeric", month: "numeric" }).formatToParts(date);
+    const year = dateParts.find((part) => part.type === "year")?.value ?? String(date.getUTCFullYear());
+    const month = MONTHS[Number(dateParts.find((part) => part.type === "month")?.value) - 1]!;
 
     outstandingByYearMonth[year] ??= {};
     outstandingByYearMonth[year][month] ??= {
@@ -466,6 +468,7 @@ export async function normalizeReportDateRange(
   return {
     ...(range.from ? { from: localMidnightAsUtc(range.from, timeZone) } : {}),
     ...(nextDay ? { to: localMidnightAsUtc(nextDay, timeZone) } : {}),
+    timeZone,
   };
 }
 
