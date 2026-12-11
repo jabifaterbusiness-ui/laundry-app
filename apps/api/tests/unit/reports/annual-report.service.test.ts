@@ -181,6 +181,46 @@ describe("getAnnualReport", () => {
     });
   });
 
+  it("buckets transactions by the business-local month at UTC month boundaries", async () => {
+    mocks.invoiceFindMany.mockResolvedValue([]);
+    mocks.paymentFindMany.mockResolvedValue([]);
+    businessReportMock.getBusinessFinancialStatement.mockResolvedValue({
+      period: {
+        from: new Date("2025-12-31T23:00:00.000Z"),
+        to: new Date("2026-12-31T23:00:00.000Z"),
+      },
+      revenue: { grossInvoiced: 100, refunds: 0, netRevenue: 100 },
+      expenses: { explicit: 0, salary: 0, total: 0, byCategory: {} },
+      profitOrLoss: { amount: 100, type: "PROFIT" },
+      branchSummary: {},
+      detail: {
+        invoices: [{
+          id: "boundary-invoice",
+          branchId: "branch-1",
+          invoiceNumber: "BOUNDARY-1",
+          amount: 100,
+          // 23:30 UTC on March 31 is 00:30 on April 1 in Africa/Lagos.
+          createdAt: new Date("2026-03-31T23:30:00.000Z"),
+        }],
+        refunds: [],
+        recognizedExpenses: [],
+        finalizedPayroll: [],
+      },
+    });
+
+    const report = await getAnnualReport({
+      businessId: "business-1",
+      branchId: "branch-1",
+      year: 2026,
+    });
+
+    expect(report.monthlyTrend[3]).toMatchObject({
+      month: "April",
+      grossRevenue: 100,
+    });
+    expect(report.monthlyTrend[2]?.grossRevenue).toBe(0);
+  });
+
   it("does not treat refunds as collections", async () => {
     mocks.paymentFindMany.mockResolvedValue([
       {
