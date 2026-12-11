@@ -1908,6 +1908,11 @@ a {
   color: #16704a;
 }
 
+.subscription-status-scheduled {
+  background: #eaf2ff;
+  color: #2457a7;
+}
+
 .subscription-status-expired {
   background: #fff0ef;
   color: #b42318;
