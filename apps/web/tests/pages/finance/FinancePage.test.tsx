@@ -291,6 +291,36 @@ describe("FinancePage", () => {
     expect(profitArticle).toHaveTextContent("Profit");
   });
 
+  it("applies annual and monthly statement period presets to the statement query", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Gross invoiced");
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const yearStart = `${now.getFullYear()}-01-01`;
+
+    await user.click(screen.getByRole("button", { name: "Annual" }));
+    await waitFor(() => {
+      expect(mockedFinanceApi.getFinancialStatement).toHaveBeenLastCalledWith(
+        { from: yearStart, to: today },
+        { accessToken: "token" },
+        "branch-1",
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    const monthStart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+    await waitFor(() => {
+      expect(mockedFinanceApi.getFinancialStatement).toHaveBeenLastCalledWith(
+        { from: monthStart, to: today },
+        { accessToken: "token" },
+        "branch-1",
+      );
+    });
+  });
+
   it("renders the financial statement with business branding and a PDF print action", async () => {
     renderPage();
 
