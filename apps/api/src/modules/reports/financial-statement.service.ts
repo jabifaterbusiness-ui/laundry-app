@@ -77,7 +77,7 @@ export async function getFinancialStatement(
         status: "POSTED",
         createdAt: {
           gte: range.from,
-          lte: range.to,
+          lt: range.to,
         },
       },
       select: {
@@ -98,7 +98,7 @@ export async function getFinancialStatement(
         status: "APPROVED",
         recognizedAt: {
           gte: range.from,
-          lte: range.to,
+          lt: range.to,
         },
       },
       select: {
@@ -124,7 +124,7 @@ export async function getFinancialStatement(
             gte: range.from,
           },
           periodEnd: {
-            lte: range.to,
+            lt: range.to,
           },
         },
       },
