@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { AuthenticatedUser, TokenPair } from "@laundry-app/shared";
-import { apiFetch } from "../../lib/api-client.js";
+import { ApiError, apiFetch } from "../../lib/api-client.js";
 import {
   createOfflineAuthorization,
   unlockOfflineAuthorization,
@@ -71,8 +71,14 @@ export function LoginPage() {
       }
       setSession({ ...result, offlineEncryptionKey: offlineMaterial?.encryptionKey ?? null, offlineExpiresAt: offlineMaterial?.expiresAt ?? null });
       navigate("/", { replace: true });
-    } catch {
-      setError("Unable to sign in. Please try again.");
+    } catch (loginError) {
+      // Surface the management instruction for an authenticated staff account
+      // blocked by its access schedule. Keep credential failures generic.
+      if (loginError instanceof ApiError && loginError.status === 403) {
+        setError(loginError.message);
+      } else {
+        setError("Unable to sign in. Please try again.");
+      }
     } finally {
       submittedPassword = "";
       clearPassword();
