@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as financeApi from "../../../src/lib/finance-api.js";
 import * as usersApi from "../../../src/lib/users-api.js";
+import * as reportsApi from "../../../src/lib/reports-api.js";
 import { FinancePage } from "../../../src/pages/finance/FinancePage.js";
 import { ApiError } from "../../../src/lib/api-client.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
@@ -47,6 +48,8 @@ vi.mock("../../../src/lib/businesses-api.js", () => ({
   }),
 }));
 
+vi.mock("../../../src/lib/reports-api.js", () => ({ getAnnualReport: vi.fn() }));
+
 vi.mock("../../../src/lib/users-api.js", async () => {
   const actual = await vi.importActual<
     typeof import("../../../src/lib/users-api.js")
@@ -60,6 +63,24 @@ vi.mock("../../../src/lib/users-api.js", async () => {
 
 const mockedFinanceApi = vi.mocked(financeApi);
 const mockedUsersApi = vi.mocked(usersApi);
+const mockedReportsApi = vi.mocked(reportsApi);
+
+
+const annualStatement = {
+  period: { year: new Date().getFullYear(), from: "2026-01-01", to: "2027-01-01" },
+  currencyCode: "NGN",
+  revenue: { grossInvoiced: 1000000, refunds: 0, netRevenue: 1000000 },
+  expenses: { explicit: 100000, salary: 0, total: 100000, byCategory: {} },
+  profitOrLoss: { amount: 900000, type: "PROFIT" as const },
+  collection: {
+    annualInvoiceCount: 10, annualInvoiceAmount: 1000000, annualCollectedAmount: 800000,
+    annualOutstandingAmount: 200000, collectionRate: 80, yearEndOutstandingAmount: 200000,
+  },
+  outstandingByYearMonth: {},
+  monthlyTrend: [{ month: "January", grossRevenue: 1000000, refunds: 0, netRevenue: 1000000, explicitExpenses: 100000, salaryExpense: 0, totalExpenses: 100000, profitOrLoss: 900000 }],
+  branchSummary: {},
+  managementInsights: ["Collection performance was 80.0%."],
+};
 
 const deliveryConfig = {
   id: "config-1",
@@ -233,6 +254,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 
   mockedFinanceApi.getFinancialStatement.mockResolvedValue(statement);
+  mockedReportsApi.getAnnualReport.mockResolvedValue(annualStatement);
   mockedFinanceApi.listExpenses.mockResolvedValue([expense]);
   mockedFinanceApi.createExpense.mockResolvedValue(expense);
   mockedFinanceApi.approveExpense.mockResolvedValue({
