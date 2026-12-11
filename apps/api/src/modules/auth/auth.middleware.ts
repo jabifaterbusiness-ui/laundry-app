@@ -5,7 +5,7 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken } from "./sensitive-authorization.service.js";
 import type { Role } from "@prisma/client";
-import { assertStaffLoginAccess } from "./staff-access.service.js";
+import { assertStaffAccess, assertStaffLoginAccess } from "./staff-access.service.js";
 
 interface AccessTokenPayload {
   sub: string;
@@ -76,11 +76,22 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
 
   if (account.businessId && account.securityRole !== "BUSINESS_OWNER") {
+    const requestedBranchId = req.headers["x-branch-id"];
+    const hasSelectedBranch = typeof requestedBranchId === "string" && requestedBranchId.length > 0;
     try {
-      await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
+      if (hasSelectedBranch) {
+        await assertStaffAccess({
+          businessId: account.businessId,
+          userId: payload.sub,
+          branchId: requestedBranchId,
+        });
+      } else {
+        await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
+      }
     } catch (error) {
-      // A business/user-wide cutoff is a scheduled logout: revoke the entire
-      // session so a refresh token cannot silently resume it next morning.
+      // A business/user-wide cutoff is a scheduled logout. A branch-only
+      // cutoff denies that branch but leaves another permitted branch usable.
+      if (hasSelectedBranch) return next(error);
       try {
         await prisma.refreshToken.updateMany({
           where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
