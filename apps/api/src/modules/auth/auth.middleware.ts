@@ -89,6 +89,9 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       } catch (revokeError) {
         return next(revokeError);
       }
+      if (error instanceof AppError && error.statusCode === 403) {
+        return next(new AppError(error.message, 401));
+      }
       return next(error);
     }
   }
