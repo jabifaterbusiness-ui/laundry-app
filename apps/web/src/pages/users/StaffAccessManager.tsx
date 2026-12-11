@@ -169,7 +169,7 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
   return (
     <section aria-label="Staff access scheduling">
       <h2>Staff access hours and scheduled logout</h2>
-      <p>Set the business default, branch hours, or individual staff hours. More specific settings override broader settings. All times use the business timezone ({policiesQuery.data?.timezone ?? "loading"}); overnight windows and daylight-saving changes are supported.</p>
+      <p>Set the business default, branch hours, or individual staff hours. More specific settings override broader settings. All times use the business timezone ({policiesQuery.data?.timezone ?? "loading"}); overnight windows and daylight-saving changes are supported. Business owner accounts retain access for emergency management.</p>
 
       {policiesQuery.isLoading ? <p>Loading staff access settings...</p> : null}
       {policiesQuery.isError ? <p role="alert">Unable to load staff access settings.</p> : null}
