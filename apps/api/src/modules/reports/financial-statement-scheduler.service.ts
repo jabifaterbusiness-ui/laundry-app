@@ -21,11 +21,6 @@ type BusinessForScheduler = {
     minute: number;
     emailEnabled: boolean;
     whatsappEnabled: boolean;
-    dailyEnabled: boolean;
-    dailyHour: number;
-    dailyMinute: number;
-    dailyEmailEnabled: boolean;
-    dailyWhatsappEnabled: boolean;
     annualEnabled: boolean;
     annualMonth: number;
     annualDayOfMonth: number;
@@ -44,7 +39,7 @@ type LocalDateParts = {
   minute: number;
 };
 
-type PeriodType = "daily" | "monthly" | "annual";
+type PeriodType = "monthly" | "annual";
 type DeliveryChannel = "EMAIL" | "WHATSAPP";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
@@ -112,23 +107,6 @@ function previousMonthRange(now: Date, timezone: string) {
   };
 }
 
-function previousDayRange(now: Date, timezone: string) {
-  const current = localParts(now, timezone);
-  const currentDayStart = zonedMidnightUtc(current.year, current.month, timezone, current.day);
-  const previousLocalDate = new Date(Date.UTC(current.year, current.month - 1, current.day - 1));
-  const previousYear = previousLocalDate.getUTCFullYear();
-  const previousMonth = previousLocalDate.getUTCMonth() + 1;
-  const previousDay = previousLocalDate.getUTCDate();
-  const previousDayStart = zonedMidnightUtc(previousYear, previousMonth, timezone, previousDay);
-  return {
-    from: previousDayStart,
-    to: currentDayStart,
-    year: previousYear,
-    month: previousMonth,
-    day: previousDay,
-  };
-}
-
 function previousYearRange(now: Date, timezone: string) {
   const current = localParts(now, timezone);
   const currentYearStart = zonedMidnightUtc(current.year, 1, timezone);
@@ -149,13 +127,6 @@ function monthLabel(year: number, month: number) {
   }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-function dayLabel(year: number, month: number, day: number) {
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
-}
-
 function defaultConfig(businessId: string) {
   return {
     id: "",
@@ -166,11 +137,6 @@ function defaultConfig(businessId: string) {
     minute: 0,
     emailEnabled: true,
     whatsappEnabled: false,
-    dailyEnabled: false,
-    dailyHour: 8,
-    dailyMinute: 0,
-    dailyEmailEnabled: true,
-    dailyWhatsappEnabled: false,
     annualEnabled: false,
     annualMonth: 1,
     annualDayOfMonth: 1,
@@ -191,12 +157,6 @@ function isMonthlyDue(now: Date, business: BusinessForScheduler) {
   const current = localParts(now, business.timezone);
   if (current.day < config.dayOfMonth) return false;
   return current.day > config.dayOfMonth || isTimeDue(current, config.hour, config.minute);
-}
-
-function isDailyDue(now: Date, business: BusinessForScheduler) {
-  const config = business.financialStatementConfig ?? defaultConfig(business.id);
-  if (!config.dailyEnabled) return false;
-  return isTimeDue(localParts(now, business.timezone), config.dailyHour, config.dailyMinute);
 }
 
 function isAnnualDue(now: Date, business: BusinessForScheduler) {
@@ -422,11 +382,6 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
           minute: true,
           emailEnabled: true,
           whatsappEnabled: true,
-          dailyEnabled: true,
-          dailyHour: true,
-          dailyMinute: true,
-          dailyEmailEnabled: true,
-          dailyWhatsappEnabled: true,
           annualEnabled: true,
           annualMonth: true,
           annualDayOfMonth: true,
@@ -442,19 +397,6 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
 
 function periodForBusiness(type: PeriodType, now: Date, business: BusinessForScheduler) {
   const config = business.financialStatementConfig ?? defaultConfig(business.id);
-  if (type === "daily") {
-    const range = previousDayRange(now, business.timezone);
-    return {
-      type,
-      title: "Daily",
-      due: isDailyDue(now, business),
-      from: range.from,
-      to: range.to,
-      label: dayLabel(range.year, range.month, range.day),
-      emailEnabled: config.dailyEmailEnabled,
-      whatsappEnabled: config.dailyWhatsappEnabled,
-    };
-  }
   if (type === "annual") {
     const range = previousYearRange(now, business.timezone);
     return {
@@ -516,8 +458,10 @@ export async function processMonthlyFinancialStatements(now = new Date()) {
   return processSinglePeriod("monthly", now);
 }
 
-export async function processDailyFinancialStatements(now = new Date()) {
-  return processSinglePeriod("daily", now);
+export async function processDailyFinancialStatements(_now = new Date()) {
+  // Financial statements are monthly, annual or manually generated for a
+  // custom period. Daily operational reporting belongs to the Reports module.
+  return { businessesScanned: 0 };
 }
 
 export async function processAnnualFinancialStatements(now = new Date()) {
@@ -528,7 +472,6 @@ export async function processScheduledFinancialStatements(now = new Date()) {
   const platformConfig = await getPlatformConfig();
   if (!platformConfig.automatedNotificationsEnabled) return { businessesScanned: 0 };
   const businesses = await loadBusinesses();
-  await processPeriodForBusinesses("daily", now, businesses, platformConfig);
   await processPeriodForBusinesses("monthly", now, businesses, platformConfig);
   await processPeriodForBusinesses("annual", now, businesses, platformConfig);
   return { businessesScanned: businesses.length };
@@ -546,7 +489,7 @@ export function startFinancialStatementScheduler() {
   schedulerTimer = setInterval(run, 60_000);
   schedulerTimer.unref?.();
   run();
-  logger.info("Daily, monthly and annual financial statement scheduler started.");
+  logger.info("Monthly and annual financial statement scheduler started.");
 }
 
 export function stopFinancialStatementScheduler() {
