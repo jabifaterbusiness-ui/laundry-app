@@ -321,13 +321,12 @@ export async function sendCustomOperationalReport(input: {
   const emailResults = await Promise.all(emailRecipients.map((recipient) => sendOne({
     business, branch, recipient, ownerUserId: input.userId, periodType: "CUSTOM", period, actorUserId: input.actorUserId,
   })));
-  const whatsappResults = connection?.status === "CONNECTED" && connection.staffReportTemplateName && connection.staffReportTemplateLanguage
-    ? await Promise.all(whatsappRecipients.map((recipient) => sendOneWhatsApp({
-        business, branch, recipient, ownerUserId: input.userId, periodType: "CUSTOM", period,
-        templateName: connection.staffReportTemplateName, templateLanguage: connection.staffReportTemplateLanguage,
-        actorUserId: input.actorUserId,
-      })))
-    : whatsappRecipients.map(() => "FAILED" as const);
+  const whatsappResults = await Promise.all(whatsappRecipients.map((recipient) => sendOneWhatsApp({
+    business, branch, recipient, ownerUserId: input.userId, periodType: "CUSTOM", period,
+    templateName: connection?.status === "CONNECTED" ? connection.staffReportTemplateName : null,
+    templateLanguage: connection?.status === "CONNECTED" ? connection.staffReportTemplateLanguage : null,
+    actorUserId: input.actorUserId,
+  })));
   const results = [...emailResults, ...whatsappResults];
   return {
     submitted: results.filter((result) => result === "SUBMITTED").length,
@@ -370,13 +369,12 @@ export async function processScheduledOperationalReports(now = new Date()) {
           if (emailEnabled && recipient.email) {
             await sendOne({ business, branch, recipient: { id: recipient.id, email: recipient.email }, ownerUserId, periodType: type, period });
           }
-          if (whatsappEnabled && recipient.phone && recipient.consentRecorded && connection?.status === "CONNECTED" &&
-              connection.staffReportTemplateName && connection.staffReportTemplateLanguage) {
+          if (whatsappEnabled && recipient.phone && recipient.consentRecorded) {
             await sendOneWhatsApp({
               business, branch, recipient: { id: recipient.id, phone: recipient.phone, consentRecorded: recipient.consentRecorded },
               ownerUserId, periodType: type, period,
-              templateName: connection.staffReportTemplateName,
-              templateLanguage: connection.staffReportTemplateLanguage,
+              templateName: connection?.status === "CONNECTED" ? connection.staffReportTemplateName : null,
+              templateLanguage: connection?.status === "CONNECTED" ? connection.staffReportTemplateLanguage : null,
             });
           }
         }
