@@ -100,6 +100,7 @@ describe("UsersPage", () => {
     vi.clearAllMocks();
     mockAuthState.user.role = "Business Owner";
     mockAuthState.user.securityRole = "BUSINESS_OWNER";
+    mockAuthState.user.permissions = ["users.view", "users.create", "users.update"];
 
     listUsersMock.mockResolvedValue(users);
     listBranchesMock.mockResolvedValue([
