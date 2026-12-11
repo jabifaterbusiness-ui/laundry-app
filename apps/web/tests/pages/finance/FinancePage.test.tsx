@@ -295,7 +295,7 @@ describe("FinancePage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Financial Statements" })).toBeInTheDocument();
-    expect(screen.getByText("Test Laundry")).toBeInTheDocument();
+    expect(await screen.findByText("Test Laundry")).toBeInTheDocument();
     expect(screen.getByText(/1 Test Street/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Print / Save PDF" })).toBeInTheDocument();
   });
