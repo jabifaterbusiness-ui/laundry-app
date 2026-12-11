@@ -196,3 +196,29 @@ export async function getTodaysReport(
     branchId,
   });
 }
+
+export function emailOperationalReport(
+  input: { recipientEmail: string; from: string; to: string },
+  auth: AuthOptions,
+  branchId: string | null,
+): Promise<{ status: "SUBMITTED"; providerMessageId: string }> {
+  return apiFetch("/reports/email", {
+    method: "POST",
+    accessToken: auth.accessToken,
+    branchId,
+    body: JSON.stringify(input),
+  });
+}
+
+export function emailAnnualOperationalReport(
+  input: { recipientEmail: string; year: number },
+  auth: AuthOptions,
+  branchId: string | null,
+): Promise<{ status: "SUBMITTED"; providerMessageId: string }> {
+  return apiFetch("/reports/annual/email", {
+    method: "POST",
+    accessToken: auth.accessToken,
+    branchId,
+    body: JSON.stringify(input),
+  });
+}

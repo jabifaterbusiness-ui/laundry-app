@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
-import { getAnnualReport, getDashboardReport, type DashboardReport, type AnnualReport } from "../../lib/reports-api.js";
+import { getAnnualReport, getDashboardReport, emailOperationalReport, emailAnnualOperationalReport, type DashboardReport, type AnnualReport } from "../../lib/reports-api.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { downloadExcelXml } from "../../lib/table-export.js";
 import { hasPermission } from "../../lib/permissions.js";
@@ -122,8 +122,11 @@ export function ReportsPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const canViewReports = hasPermission(user, "reports.view");
+  const canManageReports = hasPermission(user, "reports.manage");
 
   const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
   const [from, setFrom] = useState(getFirstDayOfMonth);
   const [to, setTo] = useState(getToday);
   const [appliedRange, setAppliedRange] = useState<{
@@ -149,6 +152,21 @@ export function ReportsPage() {
         canViewReports &&
         /^\d{4}$/.test(annualYear),
     ),
+  });
+
+  const emailReportMutation = useMutation({
+    mutationFn: () => {
+      if (!appliedRange.from || !appliedRange.to) throw new Error("Choose a report date range before emailing.");
+      return emailOperationalReport({ recipientEmail, from: appliedRange.from, to: appliedRange.to }, { accessToken }, activeBranchId);
+    },
+    onSuccess: () => setEmailMessage("Operational report submitted to the email provider."),
+    onError: (error) => setEmailMessage(error instanceof Error ? error.message : "Operational report email could not be submitted."),
+  });
+
+  const emailAnnualReportMutation = useMutation({
+    mutationFn: () => emailAnnualOperationalReport({ recipientEmail, year: Number(annualYear) }, { accessToken }, activeBranchId),
+    onSuccess: () => setEmailMessage("Annual operational report submitted to the email provider."),
+    onError: (error) => setEmailMessage(error instanceof Error ? error.message : "Annual report email could not be submitted."),
   });
 
   const reportQuery = useQuery({
@@ -308,6 +326,17 @@ export function ReportsPage() {
             >
               Download annual report
             </button>
+            {canManageReports && (
+              <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailAnnualReportMutation.mutate(); }}>
+                <label>
+                  Email annual report to
+                  <input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} required />
+                </label>
+                <button type="submit" disabled={emailAnnualReportMutation.isPending || !activeBranchId}>
+                  {emailAnnualReportMutation.isPending ? "Sending…" : "Email annual report"}
+                </button>
+              </form>
+            )}
 
             <h3>Annual financial summary</h3>
             <p>
@@ -428,6 +457,18 @@ export function ReportsPage() {
           >
             Download operational report
           </button>
+          {canManageReports && (
+            <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailReportMutation.mutate(); }}>
+              <label>
+                Email operational report to
+                <input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} required />
+              </label>
+              <button type="submit" disabled={emailReportMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to}>
+                {emailReportMutation.isPending ? "Sending…" : "Email operational report"}
+              </button>
+            </form>
+          )}
+          {emailMessage && <p role="status">{emailMessage}</p>}
 
           <section aria-labelledby="orders-report-heading">
             <h2 id="orders-report-heading">Orders</h2>
