@@ -63,6 +63,56 @@ export function isWithinStaffSchedule(
     (activeDays.has(previousDay) && minuteOfDay < end);
 }
 
+export function localDateTimeToUtc(value: string, timezone: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) throw new AppError("Enter a valid local date and time", 422);
+  const [, yearText, monthText, dayText, hourText, minuteText] = match;
+  const target = {
+    year: Number(yearText), month: Number(monthText), day: Number(dayText),
+    hour: Number(hourText), minute: Number(minuteText),
+  };
+  const naiveUtc = Date.UTC(target.year, target.month - 1, target.day, target.hour, target.minute);
+  if (
+    new Date(naiveUtc).getUTCFullYear() !== target.year ||
+    new Date(naiveUtc).getUTCMonth() + 1 !== target.month ||
+    new Date(naiveUtc).getUTCDate() !== target.day ||
+    target.hour > 23 || target.minute > 59
+  ) throw new AppError("Enter a valid local date and time", 422);
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  let candidate = naiveUtc;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
+    const representedAsUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute),
+    );
+    const delta = naiveUtc - representedAsUtc;
+    if (delta === 0) break;
+    candidate += delta;
+  }
+
+  // Resolve DST ambiguity deterministically to the earlier instant. A local
+  // time skipped by a spring-forward transition is rejected, not shifted.
+  const candidates = [candidate, ...[-180, -120, -90, -60, -30, 30, 60, 90, 120, 180].map((minutes) => candidate + minutes * 60_000)];
+  const matches = candidates.filter((instant) => {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map((part) => [part.type, part.value]));
+    return Number(parts.year) === target.year &&
+      Number(parts.month) === target.month &&
+      Number(parts.day) === target.day &&
+      Number(parts.hour) === target.hour &&
+      Number(parts.minute) === target.minute;
+  }).sort((a, b) => a - b);
+  if (matches.length === 0) {
+    throw new AppError("That local time does not exist because of a daylight-saving clock change", 422);
+  }
+  return new Date(matches[0]);
+}
+
 function selectSchedule(rows: ScheduleRow[], userId: string, branchId?: string) {
   const precedence = [
     (row: ScheduleRow) => row.userId === userId && row.branchId === (branchId ?? null),
