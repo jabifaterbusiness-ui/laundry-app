@@ -265,7 +265,7 @@ export function ReportsPage() {
       <p>
         Business performance and operational summary for the selected branch.
       </p>
-      <p role="note">Email and download delivery are available. WhatsApp report delivery remains disabled until an approved operational-report message template is configured.</p>
+      <p role="note">Email, download and consent-gated WhatsApp delivery are available when a connected business WhatsApp number and approved staff-report template are configured under Communications.</p>
       {branding && (
         <div className="reports-business-branding">
           {branding.logoUrl && <img src={branding.logoUrl} alt={`${branding.name} logo`} />}
@@ -279,7 +279,7 @@ export function ReportsPage() {
       {canManageReports && (
         <section aria-labelledby="operational-schedule-heading">
           <h2 id="operational-schedule-heading">Operational report delivery schedule</h2>
-          <p>Scheduled reports are emailed to the enabled shared recipients configured under Finance. Times use the business timezone.</p>
+          <p>Scheduled reports use the enabled shared recipients configured under Finance. Each period can use email, WhatsApp or both; WhatsApp requires recorded recipient consent. Times use the business timezone.</p>
           {operationalScheduleQuery.isLoading && <p>Loading schedule settings…</p>}
           {operationalScheduleQuery.isError && <p role="alert">Unable to load operational report schedule.</p>}
           {operationalSchedule && (
@@ -287,23 +287,29 @@ export function ReportsPage() {
               <label><input type="checkbox" checked={operationalSchedule.enabled} onChange={(event) => updateOperationalSchedule("enabled", event.target.checked)} /> Enable operational report scheduling</label>
               <fieldset><legend>Daily report</legend>
                 <label><input type="checkbox" checked={operationalSchedule.dailyEnabled} onChange={(event) => updateOperationalSchedule("dailyEnabled", event.target.checked)} /> Enable daily report</label>
+                <label><input type="checkbox" checked={operationalSchedule.dailyEmailEnabled} onChange={(event) => updateOperationalSchedule("dailyEmailEnabled", event.target.checked)} /> Daily email</label>
+                <label><input type="checkbox" checked={operationalSchedule.dailyWhatsappEnabled} onChange={(event) => updateOperationalSchedule("dailyWhatsappEnabled", event.target.checked)} /> Daily WhatsApp</label>
                 <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.dailyHour} onChange={(event) => updateOperationalSchedule("dailyHour", Number(event.target.value))} /></label>
                 <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.dailyMinute} onChange={(event) => updateOperationalSchedule("dailyMinute", Number(event.target.value))} /></label>
               </fieldset>
               <fieldset><legend>Monthly report</legend>
                 <label><input type="checkbox" checked={operationalSchedule.monthlyEnabled} onChange={(event) => updateOperationalSchedule("monthlyEnabled", event.target.checked)} /> Enable monthly report</label>
+                <label><input type="checkbox" checked={operationalSchedule.monthlyEmailEnabled} onChange={(event) => updateOperationalSchedule("monthlyEmailEnabled", event.target.checked)} /> Monthly email</label>
+                <label><input type="checkbox" checked={operationalSchedule.monthlyWhatsappEnabled} onChange={(event) => updateOperationalSchedule("monthlyWhatsappEnabled", event.target.checked)} /> Monthly WhatsApp</label>
                 <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.monthlyDayOfMonth} onChange={(event) => updateOperationalSchedule("monthlyDayOfMonth", Number(event.target.value))} /></label>
                 <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.monthlyHour} onChange={(event) => updateOperationalSchedule("monthlyHour", Number(event.target.value))} /></label>
                 <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.monthlyMinute} onChange={(event) => updateOperationalSchedule("monthlyMinute", Number(event.target.value))} /></label>
               </fieldset>
               <fieldset><legend>Annual report</legend>
                 <label><input type="checkbox" checked={operationalSchedule.annualEnabled} onChange={(event) => updateOperationalSchedule("annualEnabled", event.target.checked)} /> Enable annual report</label>
+                <label><input type="checkbox" checked={operationalSchedule.annualEmailEnabled} onChange={(event) => updateOperationalSchedule("annualEmailEnabled", event.target.checked)} /> Annual email</label>
+                <label><input type="checkbox" checked={operationalSchedule.annualWhatsappEnabled} onChange={(event) => updateOperationalSchedule("annualWhatsappEnabled", event.target.checked)} /> Annual WhatsApp</label>
                 <label>Month <input type="number" min="1" max="12" value={operationalSchedule.annualMonth} onChange={(event) => updateOperationalSchedule("annualMonth", Number(event.target.value))} /></label>
                 <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.annualDayOfMonth} onChange={(event) => updateOperationalSchedule("annualDayOfMonth", Number(event.target.value))} /></label>
                 <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.annualHour} onChange={(event) => updateOperationalSchedule("annualHour", Number(event.target.value))} /></label>
                 <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.annualMinute} onChange={(event) => updateOperationalSchedule("annualMinute", Number(event.target.value))} /></label>
               </fieldset>
-              <p>Email delivery uses the shared Finance recipient list. WhatsApp delivery remains unavailable until an approved staff-report template is configured.</p>
+              <p>Email and WhatsApp use the shared Finance recipient list. Each WhatsApp recipient must have a phone number and recorded consent, and the approved staff-report template must be selected under Communications.</p>
               <button type="submit" disabled={saveOperationalScheduleMutation.isPending || operationalScheduleQuery.isLoading}>{saveOperationalScheduleMutation.isPending ? "Saving…" : "Save operational schedule"}</button>
               {scheduleMessage && <p role="status">{scheduleMessage}</p>}
             </form>
