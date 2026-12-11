@@ -513,7 +513,7 @@ describe("financial statement scheduler", () => {
     expect(staffReportMock.sendStaffReportWhatsApp).not.toHaveBeenCalled();
     expect(prismaMock.financialStatementDelivery.upsert).toHaveBeenCalledOnce();
     expect(prismaMock.financialStatementDelivery.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ status: "FAILED", failureReason: "Financial statement delivery failed." }),
+      data: expect.objectContaining({ status: "FAILED", failureReason: "Delivery failed; retry may be attempted." }),
     }));
   });
 
