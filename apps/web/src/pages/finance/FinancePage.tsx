@@ -680,6 +680,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         </section>
       )}
 
+      {canViewReports && (
       <section className="finance-section finance-annual-report-section" aria-labelledby="finance-annual-report-heading">
         <h2 id="finance-annual-report-heading">Annual financial statement</h2>
         <label>
@@ -721,6 +722,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           </>
         )}
       </section>
+      )}
 
       {statement && canViewReports && (
         <section className="finance-section finance-breakdown-section" aria-labelledby="finance-breakdown-heading">
