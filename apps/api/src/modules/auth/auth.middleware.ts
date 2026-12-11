@@ -4,7 +4,7 @@ import { config } from "../../config/index.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken, revokeSensitiveAuthorizations } from "./sensitive-authorization.service.js";
-import { evaluateStaffAccessDecision } from "../staff-access/staff-access.service.js";
+import { evaluateStaffAccessDecision, getStaffAccessDecision } from "../staff-access/staff-access.service.js";
 import type { Role } from "@prisma/client";
 
 interface AccessTokenPayload {
@@ -104,10 +104,15 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   const accessDecision =
     !account.businessId || account.securityRole === "BUSINESS_OWNER"
       ? { allowed: true as const }
-      : evaluateStaffAccessDecision({
-          business: account.business,
-          user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil },
-        });
+      : account.business
+        ? evaluateStaffAccessDecision({
+            business: account.business,
+            user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil },
+          })
+        : await getStaffAccessDecision({
+            userId: payload.sub,
+            businessId: account.businessId,
+          });
   if (!accessDecision.allowed) {
     await prisma.refreshToken.updateMany({
       where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
