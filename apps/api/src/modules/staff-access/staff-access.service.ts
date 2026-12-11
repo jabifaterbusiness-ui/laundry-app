@@ -32,98 +32,36 @@ function localMinutes(now: Date, timezone: string): number {
   return hour * 60 + minute;
 }
 
-export async function getStaffAccessDecision(input: {
-  userId: string;
-  businessId: string | null;
-  branchId?: string | null;
+type BusinessAccessWindow = {
+  timezone: string;
+  staffAccessWindowEnabled: boolean;
+  staffAccessStartTime: string;
+  staffAccessEndTime: string;
+};
+
+type AccessWindowOverride = {
+  staffAccessWindowEnabled: boolean | null;
+  staffAccessStartTime: string | null;
+  staffAccessEndTime: string | null;
+};
+
+export function evaluateStaffAccessDecision(input: {
+  business: BusinessAccessWindow | null;
+  user: { staffAccessBlockedUntil: Date | null } | null;
+  branch?: AccessWindowOverride | null;
+  userBranch?: AccessWindowOverride | null;
   now?: Date;
 }) {
-  if (!input.businessId) return { allowed: true as const };
   const now = input.now ?? new Date();
-  const [business, user, userBranch, branch] = await Promise.all([
-    prisma.business.findUnique({
-      where: { id: input.businessId },
-      select: {
-        id: true,
-        timezone: true,
-        staffAccessWindowEnabled: true,
-        staffAccessStartTime: true,
-        staffAccessEndTime: true,
-      },
-    }),
-    prisma.user.findFirst({
-      where: { id: input.userId, businessId: input.businessId },
-      select: {
-        staffAccessBlockedUntil: true,
-      },
-    }),
-    input.branchId
-      ? prisma.userBranch.findUnique({
-          where: { userId_branchId: { userId: input.userId, branchId: input.branchId } },
-          select: {
-            staffAccessWindowEnabled: true,
-            staffAccessStartTime: true,
-            staffAccessEndTime: true,
-          },
-        })
-      : Promise.resolve(null),
-    input.branchId
-      ? prisma.branch.findFirst({
-          where: { id: input.branchId, businessId: input.businessId, isActive: true },
-          select: {
-            staffAccessWindowEnabled: true,
-            staffAccessStartTime: true,
-            staffAccessEndTime: true,
-          },
-        })
-      : Promise.resolve(null),
-  ]);
+  const { business, user, branch, userBranch } = input;
 
-  if (!business || !user) {
-    return {
-      allowed: false as const,
-      message: "Your staff access could not be verified. Contact management.",
-    };
-  }
-
-  if (user.staffAccessBlockedUntil && now < user.staffAccessBlockedUntil) {
-    return {
-      allowed: false as const,
-      message: `Your staff access is temporarily restricted until ${user.staffAccessBlockedUntil.toLocaleString()}. Contact management.`,
-    };
-  }
-
-  const enabled =
-    userBranch?.staffAccessWindowEnabled ??
-    branch?.staffAccessWindowEnabled ??
-    business.staffAccessWindowEnabled;
-  if (!enabled) return { allowed: true as const };
-
-  const startTime =
-    userBranch?.staffAccessStartTime ??
-    branch?.staffAccessStartTime ??
-    business.staffAccessStartTime;
-  const endTime =
-    userBranch?.staffAccessEndTime ??
-    branch?.staffAccessEndTime ??
-    business.staffAccessEndTime;
-  const start = minutes(startTime);
-  const end = minutes(endTime);
-
-  if (start < 0 || end < 0 || start >= end) {
-    return {
-      allowed: false as const,
-      message: "Your staff access window is not configured correctly. Contact management.",
-    };
-  }
-
-  const current = localMinutes(now, business.timezone);
-  if (current >= start && current < end) return { allowed: true as const };
-
-  return {
-    allowed: false as const,
-    message: `Staff access is available between ${startTime} and ${endTime} (${business.timezone}). Contact management if you need access.`,
-  };
+  return evaluateStaffAccessDecision({
+    business,
+    user,
+    branch,
+    userBranch,
+    now,
+  });
 }
 
 export async function assertStaffAccessAllowed(input: {
