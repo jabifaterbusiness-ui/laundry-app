@@ -4822,6 +4822,17 @@ a {
 }
 
 
+.app-route-loading {
+  display: grid;
+  min-height: 45vh;
+  place-items: center;
+  padding: 2rem;
+  color: var(--la-text-muted, #667085);
+  font-weight: 700;
+  text-align: center;
+}
+
+
 .finance-business-branding,
 .reports-business-branding {
   display: flex;
