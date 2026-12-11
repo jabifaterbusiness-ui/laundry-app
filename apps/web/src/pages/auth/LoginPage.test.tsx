@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { LoginPage } from "./LoginPage.js";
+import { ApiError } from "../../lib/api-client.js";
 
 const apiFetchMock = vi.hoisted(() => vi.fn());
 const unlockOfflineAuthorizationMock = vi.hoisted(() => vi.fn());
@@ -10,7 +11,9 @@ const navigateMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../lib/api-client.js", () => ({
   apiFetch: apiFetchMock,
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    constructor(message: string, public status: number) { super(message); }
+  },
 }));
 
 vi.mock("../../lib/offline-authorization.js", () => ({
@@ -120,6 +123,30 @@ describe("LoginPage", () => {
       }),
     );
     expect(screen.getByLabelText("Password")).toHaveValue("");
+  });
+
+  it("shows the staff access restriction and management instruction on a blocked login", async () => {
+    apiFetchMock.mockRejectedValueOnce(
+      new ApiError("Your access time has ended. Please contact management.", 403),
+    );
+
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Email or username"), {
+      target: { value: "staff@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "correct-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your access time has ended. Please contact management.",
+    );
   });
 
   it("clears the password after a failed login", async () => {

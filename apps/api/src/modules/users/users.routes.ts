@@ -11,10 +11,21 @@ import {
   list,
   update,
 } from "./users.controller.js";
+import {
+  createStaffAccessOverride,
+  listStaffAccessPolicies,
+  revokeStaffAccessOverride,
+  upsertStaffAccessPolicy,
+} from "../auth/staff-access.controller.js";
 
 export const usersRouter = Router();
 
 usersRouter.use(requireAuth, requireBusinessContext);
+
+usersRouter.get("/staff-access", requirePermission("users.view"), asyncHandler(listStaffAccessPolicies));
+usersRouter.put("/staff-access", requirePermission("users.update"), asyncHandler(upsertStaffAccessPolicy));
+usersRouter.post("/:userId/access-overrides", requirePermission("users.update"), asyncHandler(createStaffAccessOverride));
+usersRouter.patch("/access-overrides/:overrideId/revoke", requirePermission("users.update"), asyncHandler(revokeStaffAccessOverride));
 
 usersRouter.get(
   "/",

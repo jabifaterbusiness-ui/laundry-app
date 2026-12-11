@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/modules/auth/staff-access.service.js", () => ({ assertStaffAccess: vi.fn().mockResolvedValue(undefined), assertStaffLoginAccess: vi.fn().mockResolvedValue(undefined) }));
 import type { Request, Response } from "express";
 
 vi.mock("../../src/lib/prisma.js", () => ({

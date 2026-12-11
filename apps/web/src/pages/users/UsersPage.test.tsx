@@ -21,6 +21,10 @@ vi.mock("../../lib/users-api.js", () => ({
   listBranches: vi.fn(),
   listUsers: vi.fn(),
   updateUser: vi.fn(),
+  listStaffAccessPolicies: vi.fn().mockResolvedValue({ timezone: "Africa/Lagos", schedules: [], overrides: [] }),
+  saveStaffAccessPolicy: vi.fn(),
+  createStaffAccessOverride: vi.fn(),
+  revokeStaffAccessOverride: vi.fn(),
 }));
 
 let mockUser = {
@@ -363,11 +367,9 @@ describe("UsersPage", () => {
 
     renderUsers();
 
-    await screen.findByText("Jane Manager");
+    const managerRow = await screen.findByRole("row", { name: /Jane Manager john@example.com/ });
 
-    expect(
-      screen.queryByRole("button", { name: "Delete" }),
-    ).not.toBeInTheDocument();
+    expect(within(managerRow).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
   it("deletes a managed user after confirmation", async () => {
@@ -380,9 +382,7 @@ describe("UsersPage", () => {
 
     renderUsers();
 
-    await screen.findByText("John Staff");
-
-    const johnRow = screen.getByRole("row", {
+    const johnRow = await screen.findByRole("row", {
       name: /John Staff john@example.com — john\.staff Laundry Supervisor/i,
     });
 
@@ -411,7 +411,7 @@ describe("UsersPage", () => {
 
     renderUsers();
 
-    await screen.findByText("John Staff");
+    await screen.findByRole("row", { name: /John Staff john@example.com — john\.staff Laundry Supervisor/i });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Deactivate" }),

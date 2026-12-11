@@ -5,6 +5,7 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken } from "./sensitive-authorization.service.js";
 import type { Role } from "@prisma/client";
+import { assertStaffAccess, assertStaffLoginAccess } from "./staff-access.service.js";
 
 interface AccessTokenPayload {
   sub: string;
@@ -72,6 +73,51 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
   if (!activeSession) {
     return next(new AppError("Invalid or expired access token", 401));
+  }
+
+  if (account.businessId && account.securityRole !== "BUSINESS_OWNER") {
+    const requestedBranchId = req.headers["x-branch-id"];
+    const hasSelectedBranch = typeof requestedBranchId === "string" && requestedBranchId.length > 0;
+    try {
+      if (hasSelectedBranch) {
+        await assertStaffAccess({
+          businessId: account.businessId,
+          userId: payload.sub,
+          branchId: requestedBranchId,
+        });
+      } else {
+        await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
+      }
+    } catch (error) {
+      // A branch-only cutoff should not sign the user out if another
+      // assigned branch is still open. If every branch is closed, this is a
+      // scheduled logout and the active refresh-token session is revoked now.
+      if (hasSelectedBranch) {
+        if (!(error instanceof AppError) || error.statusCode !== 403) return next(error);
+        try {
+          await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
+          return next(error);
+        } catch (sessionError) {
+          if (!(sessionError instanceof AppError) || sessionError.statusCode !== 403) {
+            return next(sessionError);
+          }
+        }
+      } else if (!(error instanceof AppError) || error.statusCode !== 403) {
+        return next(error);
+      }
+      try {
+        await prisma.refreshToken.updateMany({
+          where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      } catch (revokeError) {
+        return next(revokeError);
+      }
+      if (error instanceof AppError && error.statusCode === 403) {
+        return next(new AppError(error.message, 401));
+      }
+      return next(error);
+    }
   }
 
   // No branchId here by design - see AccessTokenPayload / auth.service.ts.

@@ -5,6 +5,7 @@ import { config } from "../../config/index.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { logger } from "../../lib/logger.js";
 import { AppError } from "../../middleware/error-handler.js";
+import { assertStaffLoginAccess } from "./staff-access.service.js";
 import { sendEmail } from "../email/email.service.js";
 import { getEffectivePermissionCodes } from "../permissions/permissions.service.js";
 import {
@@ -41,6 +42,10 @@ export async function login(req: Request, res: Response) {
 
   if (!user || !user.isActive || !(await verifyPassword(user.passwordHash, password))) {
     throw new AppError("Invalid email or password", 401);
+  }
+
+  if (user.businessId && user.securityRole !== "BUSINESS_OWNER") {
+    await assertStaffLoginAccess({ businessId: user.businessId, userId: user.id });
   }
 
   const tokens = await issueTokenPair(user);

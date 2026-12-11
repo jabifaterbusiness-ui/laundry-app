@@ -128,6 +128,8 @@ model Business {
   subscription            Subscription?
   paymentIdentity         BusinessPaymentIdentity?
   sensitiveAuthorizations SensitiveAuthorization[]
+  staffAccessSchedules StaffAccessSchedule[]
+  staffAccessBlocks StaffAccessBlock[]
 
   isActive         Boolean   @default(true)
   suspendedUntil   DateTime?
@@ -216,6 +218,8 @@ model Branch {
   updatedAt  DateTime @updatedAt
 
   userBranches                UserBranch[]
+  staffAccessSchedules StaffAccessSchedule[]
+  staffAccessBlocks StaffAccessBlock[]
   auditLogs                   AuditLog[]
   orders                      Order[]
   invoices                    Invoice[]
@@ -320,6 +324,8 @@ model User {
   createdBranchResourceShares BranchResourceShare[] @relation("BranchResourceShareCreatedBy")
 
   refreshTokens           RefreshToken[]
+  staffAccessSchedules StaffAccessSchedule[]
+  staffAccessBlocks StaffAccessBlock[]
   passwordResetTokens     PasswordResetToken[]
   sensitiveAuthorizations SensitiveAuthorization[]
   auditLogs               AuditLog[]
@@ -408,6 +414,54 @@ model UserBranch {
   @@index([userId])
   @@index([branchId])
   @@map("user_branches")
+}
+
+// Staff access windows are recurring local-time policies. A policy is scoped
+// to exactly one of: business default, branch override, user override, or
+// user+branch override. More specific scopes take precedence at request time.
+model StaffAccessSchedule {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId   String?
+  branch     Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  daysOfWeek Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  startTime  String
+  endTime    String
+  isEnabled  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([branchId])
+  @@index([userId])
+  @@map("staff_access_schedules")
+}
+
+// Temporary exceptions to a recurring schedule. A blocked override
+// suspends access until its end; an allowed override grants temporary access.
+// Null branchId applies to every branch.
+model StaffAccessBlock {
+  id          String   @id @default(uuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId    String?
+  branch      Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  startsAt    DateTime
+  endsAt      DateTime
+  isAllowed   Boolean  @default(false)
+  reason      String
+  createdById String
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, userId, startsAt, endsAt])
+  @@index([branchId, userId, startsAt, endsAt])
+  @@map("staff_access_blocks")
 }
 
 // Business subscription lifecycle.
