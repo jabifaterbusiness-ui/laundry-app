@@ -2,25 +2,29 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock } = vi.hoisted(() => ({
+const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock, refreshTokenUpdateManyMock, staffAccessDecisionMock, revokeSensitiveAuthorizationsMock } = vi.hoisted(() => ({
   requireSensitiveAuthorizationMock: vi.fn(),
   userFindUniqueMock: vi.fn(),
   refreshTokenFindFirstMock: vi.fn(),
+  refreshTokenUpdateManyMock: vi.fn(),
+  staffAccessDecisionMock: vi.fn(),
+  revokeSensitiveAuthorizationsMock: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     user: { findUnique: userFindUniqueMock },
-    refreshToken: { findFirst: refreshTokenFindFirstMock },
+    refreshToken: { findFirst: refreshTokenFindFirstMock, updateMany: refreshTokenUpdateManyMock },
   },
 }));
 
 vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
-  getStaffAccessDecision: vi.fn().mockResolvedValue({ allowed: true }),
+  getStaffAccessDecision: staffAccessDecisionMock,
 }));
 
 vi.mock("../../src/modules/auth/sensitive-authorization.service.js", () => ({
   requireSensitiveAuthorization: requireSensitiveAuthorizationMock,
+  revokeSensitiveAuthorizations: revokeSensitiveAuthorizationsMock,
 }));
 
 import {
@@ -171,6 +175,9 @@ describe("requireAuth middleware account validity", () => {
     vi.clearAllMocks();
     userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF" });
     refreshTokenFindFirstMock.mockResolvedValue({ id: "refresh-session-1" });
+    refreshTokenUpdateManyMock.mockResolvedValue({ count: 1 });
+    staffAccessDecisionMock.mockResolvedValue({ allowed: true });
+    revokeSensitiveAuthorizationsMock.mockResolvedValue(undefined);
   });
 
   it("accepts a valid access token only when its account is active", async () => {
@@ -193,6 +200,26 @@ describe("requireAuth middleware account validity", () => {
     });
     expect(req.user).toMatchObject({ id: "user-1", businessId: "business-1" });
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("revokes the current session when the staff access window has closed", async () => {
+    staffAccessDecisionMock.mockResolvedValue({
+      allowed: false,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    });
+    const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(refreshTokenUpdateManyMock).toHaveBeenCalledWith({
+      where: { sessionId: "session-1", userId: "user-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(revokeSensitiveAuthorizationsMock).toHaveBeenCalledWith("user-1");
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({
+      statusCode: 401,
+      message: "Staff access is available between 08:00 and 20:00. Contact management.",
+    }));
   });
 
   it("uses current database role and business scope instead of stale JWT claims", async () => {
