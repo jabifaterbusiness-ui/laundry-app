@@ -7,15 +7,13 @@ import "./styles/global.css";
 import { App } from "./App.js";
 import { AuthQueryCacheBoundary } from "./components/auth/AuthQueryCacheBoundary.js";
 
-const updateServiceWorker = registerSW({
+registerSW({
   immediate: true,
   onOfflineReady() {
     window.dispatchEvent(new CustomEvent("app:offline-ready"));
   },
   onNeedRefresh() {
-    window.dispatchEvent(new CustomEvent("app:update-available", {
-      detail: { update: updateServiceWorker },
-    }));
+    window.dispatchEvent(new CustomEvent("app:update-available"));
   },
   onRegisterError(error) {
     window.dispatchEvent(new CustomEvent("app:offline-unavailable", {
