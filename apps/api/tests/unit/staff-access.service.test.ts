@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { businessFindUnique, userFindFirst, branchFindFirst } = vi.hoisted(() => ({
+  businessFindUnique: vi.fn(),
+  userFindFirst: vi.fn(),
+  branchFindFirst: vi.fn(),
+}));
+
+vi.mock("../../src/lib/prisma.js", () => ({
+  prisma: {
+    business: { findUnique: businessFindUnique },
+    user: { findFirst: userFindFirst },
+    branch: { findFirst: branchFindFirst },
+  },
+}));
+
+import { getStaffAccessDecision } from "../../src/modules/staff-access/staff-access.service.js";
+
+describe("staff access window policy", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    businessFindUnique.mockResolvedValue({
+      id: "business-1",
+      timezone: "Africa/Lagos",
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "08:00",
+      staffAccessEndTime: "20:00",
+    });
+    userFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: null,
+      staffAccessStartTime: null,
+      staffAccessEndTime: null,
+      staffAccessBlockedUntil: null,
+    });
+    branchFindFirst.mockResolvedValue(null);
+  });
+
+  it("allows staff inside the business access window in the business timezone", async () => {
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      now: new Date("2026-12-11T18:30:00.000Z"),
+    });
+
+    expect(result).toEqual({ allowed: true });
+  });
+
+  it("blocks staff at the configured logout boundary", async () => {
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      now: new Date("2026-12-11T19:00:00.000Z"),
+    });
+
+    expect(result.allowed).toBe(false);
+    if (!result.allowed) expect(result.message).toContain("08:00 and 20:00");
+  });
+
+  it("uses a branch-specific window in preference to the business default", async () => {
+    branchFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "08:00",
+      staffAccessEndTime: "22:00",
+    });
+
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      branchId: "branch-1",
+      now: new Date("2026-12-11T20:00:00.000Z"),
+    });
+
+    expect(result).toEqual({ allowed: true });
+  });
+
+  it("uses a staff-specific window in preference to the branch window", async () => {
+    branchFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "08:00",
+      staffAccessEndTime: "22:00",
+    });
+    userFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "08:00",
+      staffAccessEndTime: "21:00",
+      staffAccessBlockedUntil: null,
+    });
+
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      branchId: "branch-1",
+      now: new Date("2026-12-11T20:30:00.000Z"),
+    });
+
+    expect(result.allowed).toBe(false);
+  });
+
+  it("blocks a staff member until a management-set future release time", async () => {
+    userFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "08:00",
+      staffAccessEndTime: "21:00",
+      staffAccessBlockedUntil: new Date("2026-12-14T07:00:00.000Z"),
+    });
+
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      now: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    expect(result.allowed).toBe(false);
+    if (!result.allowed) expect(result.message).toContain("Contact management");
+  });
+
+  it("allows access after the temporary block expires when inside the daily window", async () => {
+    userFindFirst.mockResolvedValue({
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "08:00",
+      staffAccessEndTime: "21:00",
+      staffAccessBlockedUntil: new Date("2026-12-14T07:00:00.000Z"),
+    });
+
+    const result = await getStaffAccessDecision({
+      userId: "user-1",
+      businessId: "business-1",
+      now: new Date("2026-12-14T08:00:00.000Z"),
+    });
+
+    expect(result).toEqual({ allowed: true });
+  });
+});
