@@ -37,6 +37,10 @@ vi.mock("../../../src/lib/users-api.js", () => ({
   updateUser: (...args: unknown[]) => updateUserMock(...args),
   activateUser: (...args: unknown[]) => activateUserMock(...args),
   deactivateUser: (...args: unknown[]) => deactivateUserMock(...args),
+  listStaffAccessPolicies: (...args: unknown[]) => Promise.resolve({ timezone: "Africa/Lagos", schedules: [], overrides: [] }),
+  saveStaffAccessPolicy: (...args: unknown[]) => Promise.resolve({}),
+  createStaffAccessOverride: (...args: unknown[]) => Promise.resolve({}),
+  revokeStaffAccessOverride: (...args: unknown[]) => Promise.resolve({}),
 }));
 
 function renderPage() {
