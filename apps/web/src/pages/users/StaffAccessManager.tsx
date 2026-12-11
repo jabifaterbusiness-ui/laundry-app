@@ -246,6 +246,7 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
       <form onSubmit={submitOverride}>
         <fieldset>
           <legend>Temporary staff access / lockout</legend>
+          <p>Enter dates and times in the business timezone shown above, not your device timezone ({policiesQuery.data?.timezone ?? "loading"}).</p>
           <p>Use this for a temporary suspension or a temporary access grant, such as restoring Peter's access at 08:00 after a three-day suspension.</p>
           <label htmlFor="staff-override-user">Staff member</label>
           <select id="staff-override-user" value={overrideUserId} onChange={(event) => setOverrideUserId(event.target.value)}>
@@ -257,9 +258,9 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
             <option value="">All assigned branches</option>
             {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
           </select>
-          <label htmlFor="staff-override-start">Starts</label>
+          <label htmlFor="staff-override-start">Starts (business local time)</label>
           <input id="staff-override-start" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
-          <label htmlFor="staff-override-end">Ends / restore time</label>
+          <label htmlFor="staff-override-end">Ends / restore time (business local time)</label>
           <input id="staff-override-end" type="datetime-local" required value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
           <label>
             <input type="checkbox" checked={isAllowed} onChange={(event) => setIsAllowed(event.target.checked)} />
