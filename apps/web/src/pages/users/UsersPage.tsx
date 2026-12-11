@@ -328,7 +328,7 @@ export function UsersPage() {
             >
               <p>
                 Default and override times use {staffAccessQuery.data.business.timezone}.
-                Staff are signed out when their permitted window closes.
+                Staff are signed out when their permitted window closes. If the end time is earlier than the start time, the window continues overnight (for example, 20:00 to 08:00).
               </p>
               <fieldset>
                 <legend>Business default — all branches</legend>
