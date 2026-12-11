@@ -26,7 +26,7 @@ export function StaffAccessSessionManager() {
     const error = accessStatusQuery.error;
     if (
       error instanceof ApiError &&
-      error.status === 403 &&
+      (error.status === 403 || error.status === 401) &&
       error.message.toLowerCase().includes("staff access")
     ) {
       window.alert(error.message);
