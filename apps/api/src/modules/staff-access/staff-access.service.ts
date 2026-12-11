@@ -55,7 +55,7 @@ export function evaluateStaffAccessDecision(input: {
   const now = input.now ?? new Date();
   const { business, user, branch, userBranch } = input;
 
-  if (!business || !user) {
+  if (!user) {
     return {
       allowed: false as const,
       message: "Your staff access could not be verified. Contact management.",
