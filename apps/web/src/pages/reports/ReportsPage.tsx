@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import "./ReportsPage.css";
 import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
-import { getAnnualReport, getDashboardReport } from "../../lib/reports-api.js";
+import { getDashboardReport } from "../../lib/reports-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
@@ -50,7 +50,6 @@ export function ReportsPage() {
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const canViewReports = hasPermission(user, "reports.view");
 
-  const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
   const [logoSrc, setLogoSrc] = useState<string | null>(null);
 
   const businessBrandingQuery = useQuery({
@@ -89,18 +88,6 @@ export function ReportsPage() {
   }>({
     from: getFirstDayOfMonth(),
     to: getToday(),
-  });
-
-  const annualReportQuery = useQuery({
-    queryKey: ["reports", "annual", activeBranchId, annualYear],
-    queryFn: () => getAnnualReport(Number(annualYear), { accessToken }, activeBranchId),
-    enabled: Boolean(
-      accessToken &&
-        activeBranchId &&
-        canViewReports &&
-        /^\d{4}$/.test(annualYear),
-    ),
-    staleTime: 60_000,
   });
 
   const reportQuery = useQuery({
@@ -235,144 +222,6 @@ export function ReportsPage() {
           </button>
         </section>
       )}
-
-      <section aria-labelledby="annual-report-heading">
-        <h2 id="annual-report-heading">Annual Financial Report</h2>
-
-        <label>
-          Year
-          <input
-            type="number"
-            min="2000"
-            max="2100"
-            value={annualYear}
-            onChange={(event) => setAnnualYear(event.target.value)}
-          />
-        </label>
-
-        {!activeBranchId && <p role="status">Select a branch to view its annual report.</p>}
-        {annualReportQuery.isLoading && <p>Loading annual report...</p>}
-
-        {annualReportQuery.isError && (
-          <p role="alert">
-            {annualReportQuery.error instanceof ApiError
-              ? annualReportQuery.error.message
-              : "Unable to load the annual report."}
-          </p>
-        )}
-
-        {annualReportQuery.data && (
-          <>
-            <p>
-              {annualReportQuery.data.period.year} financial report for the selected branch.
-            </p>
-
-            <h3>Annual financial summary</h3>
-            <p>
-              Gross revenue:{" "}
-              {formatMoney(annualReportQuery.data.revenue.grossInvoiced)}
-            </p>
-            <p>
-              Refunds issued: {formatMoney(annualReportQuery.data.revenue.refunds)}
-            </p>
-            <p>
-              Net revenue:{" "}
-              {formatMoney(annualReportQuery.data.revenue.netRevenue)}
-            </p>
-            <p>
-              Total expenses:{" "}
-              {formatMoney(annualReportQuery.data.expenses.total)}
-            </p>
-            <p>
-              Profit/Loss:{" "}
-              {formatMoney(annualReportQuery.data.profitOrLoss.amount)}
-            </p>
-
-            <h3>Annual collection</h3>
-            <p>
-              Invoices:{" "}
-              {annualReportQuery.data.collection.annualInvoiceCount.toLocaleString()}
-            </p>
-            <p>
-              Total Invoice Value:{" "}
-              {formatMoney(
-                annualReportQuery.data.collection.annualInvoiceAmount,
-              )}
-            </p>
-            <p><small>Value of all invoices issued</small></p>
-            <p>
-              Applied to invoices:{" "}
-              {formatMoney(
-                annualReportQuery.data.collection.annualCollectedAmount,
-              )}
-            </p>
-            <p><small>Customer payments less refunds applied to invoices</small></p>
-            <p>
-              Collection rate:{" "}
-              {annualReportQuery.data.collection.collectionRate.toFixed(1)}%
-            </p>
-            <p>
-              Year-end Unpaid Invoice Balance:{" "}
-              {formatMoney(
-                annualReportQuery.data.collection.yearEndOutstandingAmount,
-              )}
-            </p>
-            <p><small>Amount customers still owe</small></p>
-
-            <h3>Monthly financial trend</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th>Revenue</th>
-                  <th>Expenses</th>
-                  <th>Profit/Loss</th>
-                </tr>
-              </thead>
-              <tbody>
-                {annualReportQuery.data.monthlyTrend.map((month) => (
-                  <tr key={month.month}>
-                    <td>{month.month}</td>
-                    <td>{formatMoney(month.netRevenue)}</td>
-                    <td>{formatMoney(month.totalExpenses)}</td>
-                    <td>{formatMoney(month.profitOrLoss)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <h3>Unpaid invoices by Year → Month</h3>
-            {Object.entries(
-              annualReportQuery.data.outstandingByYearMonth,
-            ).map(([year, months]) => (
-              <div key={year}>
-                <h4>{year}</h4>
-                {Object.entries(months).map(([month, bucket]) => (
-                  <div key={month}>
-                    <strong>{month}</strong>: {bucket.invoiceCount} invoices —{" "}
-                    {formatMoney(bucket.outstandingAmount)}
-                    <ul>
-                      {bucket.invoices.map((invoice) => (
-                        <li key={invoice.invoiceId}>
-                          {invoice.invoiceNumber}:{" "}
-                          {formatMoney(invoice.outstanding)} unpaid
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ))}
-
-          <h3>Management insights</h3>
-            <ul>
-              {annualReportQuery.data.managementInsights.map((insight) => (
-                <li key={insight}>{insight}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
 
       {report && (
         <>
