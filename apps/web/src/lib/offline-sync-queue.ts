@@ -8,7 +8,8 @@ export const OFFLINE_SYNC_DB_NAME = "laundry-app-offline-sync";
 export const OFFLINE_SYNC_DB_VERSION = 1;
 export const OFFLINE_SYNC_STORE = "operations";
 export const OFFLINE_SYNC_MAX_AUTOMATIC_AGE_MS = 48 * 60 * 60 * 1000;
-export const OFFLINE_SYNC_REVIEW_REQUIRED_ERROR = "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.";
+// Keep this message stable: retry eligibility and the review UI use the same reason.
+export const OFFLINE_SYNC_REVIEW_REQUIRED_ERROR = "This operation is outside the 48-hour automatic sync window or its age cannot be verified safely. Review it before retrying.";
 export const OFFLINE_SYNC_RUNTIME_ID = crypto.randomUUID();
 const RECOVERY_MARKER_PREFIX = "laundry-app:offline-sync-recovery";
 const RETRY_BASE_DELAY_MS = 5_000;
