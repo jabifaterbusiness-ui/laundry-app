@@ -5,7 +5,7 @@ import { config } from "../../config/index.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { logger } from "../../lib/logger.js";
 import { AppError } from "../../middleware/error-handler.js";
-import { assertStaffAccess } from "./staff-access.service.js";
+import { assertStaffLoginAccess } from "./staff-access.service.js";
 import { sendEmail } from "../email/email.service.js";
 import { getEffectivePermissionCodes } from "../permissions/permissions.service.js";
 import {
@@ -45,7 +45,7 @@ export async function login(req: Request, res: Response) {
   }
 
   if (user.businessId) {
-    await assertStaffAccess({ businessId: user.businessId, userId: user.id });
+    await assertStaffLoginAccess({ businessId: user.businessId, userId: user.id });
   }
 
   const tokens = await issueTokenPair(user);
