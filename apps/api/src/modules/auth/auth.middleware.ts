@@ -64,6 +64,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         businessId: true,
         securityRole: true,
         staffAccessBlockedUntil: true,
+        securityRole: true,
         business: {
           select: {
             timezone: true,
@@ -104,7 +105,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   const accessDecision = account.businessId
     ? evaluateStaffAccessDecision({
         business: account.business,
-        user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil },
+        user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil, securityRole: account.securityRole },
       })
     : { allowed: true as const };
   if (!accessDecision.allowed) {
