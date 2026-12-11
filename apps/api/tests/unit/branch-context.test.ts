@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 
+vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
+  getStaffAccessDecision: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     userBranch: {
