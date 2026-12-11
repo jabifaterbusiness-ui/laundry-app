@@ -176,7 +176,7 @@ describe("requireAuth middleware account validity", () => {
     userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF", staffAccessBlockedUntil: null, business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" } });
     refreshTokenFindFirstMock.mockResolvedValue({ id: "refresh-session-1" });
     refreshTokenUpdateManyMock.mockResolvedValue({ count: 1 });
-    staffAccessDecisionMock.mockResolvedValue({ allowed: true });
+    staffAccessDecisionMock.mockReturnValue({ allowed: true });
     revokeSensitiveAuthorizationsMock.mockResolvedValue(undefined);
   });
 
@@ -210,7 +210,7 @@ describe("requireAuth middleware account validity", () => {
   });
 
   it("revokes the current session when the staff access window has closed", async () => {
-    staffAccessDecisionMock.mockResolvedValue({
+    staffAccessDecisionMock.mockReturnValue({
       allowed: false,
       message: "Staff access is available between 08:00 and 20:00. Contact management.",
     });
