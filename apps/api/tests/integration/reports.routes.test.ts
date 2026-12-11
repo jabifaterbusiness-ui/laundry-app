@@ -97,6 +97,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
     garment: {
       findMany: vi.fn(),
     },
+    expense: { findMany: vi.fn() },
     userBranch: {
       findUnique: vi.fn(),
     },
@@ -123,6 +124,7 @@ const customerCount = vi.mocked(prisma.customer.count);
 const inventoryStockCount = vi.mocked(prisma.inventoryStock.count);
 const inventoryMovementCount = vi.mocked(prisma.inventoryMovement.count);
 const garmentFindMany = vi.mocked(prisma.garment.findMany);
+const expenseFindMany = vi.mocked(prisma.expense.findMany);
 const userBranchFindUnique = vi.mocked(prisma.userBranch.findUnique);
 const findPermission = vi.mocked(prisma.permission.findUnique);
 const findRoleOverride = vi.mocked(prisma.businessRolePermission.findUnique);
@@ -192,6 +194,7 @@ function mockReportData() {
       invoiceId: "invoice-1",
       amount: 350000,
       type: "PAYMENT",
+      method: "CASH",
     },
   ] as never);
 
@@ -204,6 +207,8 @@ function mockReportData() {
   customerCount.mockResolvedValue(40);
   inventoryStockCount.mockResolvedValue(8);
   inventoryMovementCount.mockResolvedValue(20);
+
+  expenseFindMany.mockResolvedValue([] as never);
 
   garmentFindMany.mockResolvedValue([
     {
