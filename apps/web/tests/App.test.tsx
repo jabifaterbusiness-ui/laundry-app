@@ -4,24 +4,24 @@ import { MemoryRouter } from "react-router-dom";
 import { App } from "../src/App.js";
 
 describe("App routing", () => {
-  it("redirects an unauthenticated user from / to /login", () => {
+  it("redirects an unauthenticated user from / to /login", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
   });
 
-  it("renders the login form at /login", () => {
+  it("renders the login form at /login", async () => {
     render(
       <MemoryRouter initialEntries={["/login"]}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/email/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/password/i)).toBeInTheDocument();
   });
 });
