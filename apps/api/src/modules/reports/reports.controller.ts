@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { AppError } from "../../middleware/error-handler.js";
 import { reportDateRangeSchema } from "./reports.validation.js";
-import { getDashboardReport, getTodaysReport } from "./reports.service.js";
+import { getDashboardReport, getTodaysReport, normalizeReportDateRange } from "./reports.service.js";
 import { getFinancialStatement } from "./financial-statement.service.js";
 import { getAnnualReport } from "./annual-report.service.js";
 import { annualReportYearSchema } from "./reports.validation.js";
@@ -33,16 +33,14 @@ export async function dashboard(req: Request, res: Response) {
   const branchId = requireBranchId(req);
   const range = reportDateRangeSchema.parse(req.query);
 
+  const normalizedRange = await normalizeReportDateRange(businessId, range);
   const report = await getDashboardReport(
     {
       businessId,
       branchId,
       userId: req.user!.id,
     },
-    {
-      ...(range.from !== undefined ? { from: range.from } : {}),
-      ...(range.to !== undefined ? { to: range.to } : {}),
-    },
+    normalizedRange,
   );
 
   res.status(200).json(report);
@@ -66,12 +64,10 @@ export async function collectionStatement(req: Request, res: Response) {
   const branchId = requireBranchId(req);
   const range = reportDateRangeSchema.parse(req.query);
 
+  const normalizedRange = await normalizeReportDateRange(businessId, range);
   const report = await getDashboardReport(
     { businessId, branchId, userId: req.user!.id },
-    {
-      ...(range.from !== undefined ? { from: range.from } : {}),
-      ...(range.to !== undefined ? { to: range.to } : {}),
-    },
+    normalizedRange,
   );
 
   res.status(200).json({
@@ -94,15 +90,13 @@ export async function financialStatement(req: Request, res: Response) {
     );
   }
 
+  const normalizedRange = await normalizeReportDateRange(businessId, range);
+  if (!normalizedRange.from || !normalizedRange.to) {
+    throw new AppError("Both from and to dates are required for a financial statement", 400);
+  }
   const report = await getFinancialStatement(
-    {
-      businessId,
-      branchId,
-    },
-    {
-      from: range.from,
-      to: range.to,
-    },
+    { businessId, branchId },
+    { from: normalizedRange.from, to: normalizedRange.to },
   );
 
   res.status(200).json(report);
