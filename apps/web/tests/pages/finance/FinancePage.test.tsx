@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as financeApi from "../../../src/lib/finance-api.js";
 import * as usersApi from "../../../src/lib/users-api.js";
 import { FinancePage } from "../../../src/pages/finance/FinancePage.js";
+import { ApiError } from "../../../src/lib/api-client.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 
 vi.mock("../../../src/lib/finance-api.js", async () => {
@@ -192,6 +193,7 @@ function renderPage(
     },
   });
 
+  // Resolve the permission gate so delivery-setting queries are enabled in this page test.
   useAuthStore.setState({
     accessToken: "token",
     user: {
@@ -202,6 +204,7 @@ function renderPage(
       permissions,
     },
     activeBranchId: "branch-1",
+    permissionsRefreshing: false,
   });
 
   return render(
@@ -482,7 +485,7 @@ describe("FinancePage", () => {
     expect(within(ownerRow).getByText("owner@example.com")).toBeInTheDocument();
   });
 
-  it("replaces zero when entering monthly and daily delivery minutes", async () => {
+  it("replaces zero when entering monthly delivery minutes", async () => {
     const user = userEvent.setup();
 
     renderPage([
@@ -502,17 +505,10 @@ describe("FinancePage", () => {
       section as HTMLElement,
     ).findByLabelText("Minute");
 
-    const dailyMinute = await within(
-      section as HTMLElement,
-    ).findByLabelText("Daily minute");
-
     await user.click(monthlyMinute);
     await user.keyboard("5");
     expect(monthlyMinute).toHaveValue(5);
 
-    await user.click(dailyMinute);
-    await user.keyboard("25");
-    expect(dailyMinute).toHaveValue(25);
   });
 
   it("saves supported statement schedules while keeping unsupported WhatsApp channels disabled", async () => {
@@ -552,8 +548,8 @@ describe("FinancePage", () => {
     await user.type(minuteInput, "30");
 
     expect(await within(section).findByRole("checkbox", { name: "WhatsApp" })).toBeDisabled();
-    expect(within(section).getByRole("checkbox", { name: "Daily WhatsApp" })).toBeDisabled();
     expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeDisabled();
+    expect(within(section).queryByText(/Daily financial statement delivery/i)).not.toBeInTheDocument();
     expect(within(section).getByText(/WhatsApp financial-statement delivery is temporarily unavailable/i)).toHaveAttribute("role", "note");
 
     await user.click(
@@ -573,11 +569,6 @@ describe("FinancePage", () => {
           minute: 30,
           emailEnabled: true,
           whatsappEnabled: false,
-          dailyEnabled: false,
-          dailyHour: 8,
-          dailyMinute: 0,
-          dailyEmailEnabled: true,
-          dailyWhatsappEnabled: false,
           annualEnabled: false,
           annualMonth: 1,
           annualDayOfMonth: 1,
@@ -589,6 +580,59 @@ describe("FinancePage", () => {
         { accessToken: "token" },
       );
     });
+  });
+
+  it("shows a clear annual date validation message before sending invalid schedule values", async () => {
+    const user = userEvent.setup();
+    renderPage(["reports.view", "expenses.view", "reports.manage"]);
+
+    await screen.findByRole("heading", { name: "Automatic financial statement delivery" });
+    const section = screen.getByRole("heading", {
+      name: "Automatic financial statement delivery",
+    }).closest("section") as HTMLElement;
+    const annualDay = await screen.findByLabelText("Annual day");
+
+    fireEvent.change(annualDay, { target: { value: "29" } });
+    expect(annualDay).toHaveValue(29);
+    const saveButton = within(section).getByRole("button", { name: "Save delivery settings" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    await user.click(saveButton);
+
+    expect(await screen.findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
+    expect(mockedFinanceApi.updateFinancialStatementConfig).not.toHaveBeenCalled();
+  });
+
+  it("shows field-specific validation details when statement scheduling is rejected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(financeApi.updateFinancialStatementConfig).mockRejectedValueOnce(
+      new ApiError("Validation failed", 422, {
+        fieldErrors: { annualDayOfMonth: ["Choose a valid annual day."] },
+        formErrors: [],
+      }),
+    );
+
+    renderPage([
+      "reports.view",
+      "expenses.view",
+      "reports.manage",
+    ]);
+
+    await screen.findByRole("heading", {
+      name: "Automatic financial statement delivery",
+    });
+    await screen.findByRole("button", { name: "Save delivery settings" });
+    const section = screen.getByRole("heading", {
+      name: "Automatic financial statement delivery",
+    }).closest("section");
+    expect(section).not.toBeNull();
+
+    await user.click(within(section as HTMLElement).getByRole("button", {
+      name: "Save delivery settings",
+    }));
+
+    expect(await within(section as HTMLElement).findByText(
+      /Validation failed — annualDayOfMonth: Choose a valid annual day\./,
+    )).toBeInTheDocument();
   });
 
   it("blocks saving enabled delivery when no channel is selected", async () => {
