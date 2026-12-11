@@ -316,7 +316,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           hour: Number(deliveryHour),
           minute: Number(deliveryMinute),
           emailEnabled: deliveryEmailEnabled,
-          whatsappEnabled: false,
+          whatsappEnabled: deliveryWhatsappEnabled,
           dailyEnabled: false,
           dailyHour: 8,
           dailyMinute: 0,
@@ -328,7 +328,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           annualHour: Number(annualDeliveryHour),
           annualMinute: Number(annualDeliveryMinute),
           annualEmailEnabled: annualDeliveryEmailEnabled,
-          annualWhatsappEnabled: false,
+          annualWhatsappEnabled: annualDeliveryWhatsappEnabled,
         },
         { accessToken },
       );
@@ -747,7 +747,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
           {deliveryConfig && (
             <>
-              <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
+              <p role="note">WhatsApp delivery requires a connected business WhatsApp number, an approved staff-report template selected under Communications, and recorded consent for each recipient.</p>
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -876,8 +876,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     <label>
                       <input
                         type="checkbox"
-                        checked={false}
-                        disabled
+                        checked={deliveryWhatsappEnabled}
                         onChange={(event) =>
                           setDeliveryWhatsappEnabled(event.target.checked)
                         }
@@ -945,8 +944,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   </p>
                   <p>
                     <label>
-                      <input type="checkbox" checked={false}
-                        disabled
+                      <input type="checkbox" checked={annualDeliveryWhatsappEnabled}
                         aria-label="Annual WhatsApp"
                         onChange={(event) => setAnnualDeliveryWhatsappEnabled(event.target.checked)} />{" "}
                       WhatsApp
