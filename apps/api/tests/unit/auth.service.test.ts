@@ -1,6 +1,8 @@
 import type { Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../src/modules/auth/staff-access.service.js", () => ({ assertStaffAccess: vi.fn().mockResolvedValue(undefined) }));
+
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     passwordResetToken: {
