@@ -81,6 +81,13 @@ export async function upsertStaffAccessPolicy(req: Request, res: Response) {
     const user = await prisma.user.findFirst({ where: { id: userId, businessId, deletedAt: null }, select: { id: true } });
     if (!user) throw new AppError("User not found in this business", 404);
   }
+  if (userId && branchId) {
+    const membership = await prisma.userBranch.findUnique({
+      where: { userId_branchId: { userId, branchId } },
+      select: { id: true },
+    });
+    if (!membership) throw new AppError("The user is not assigned to this business branch", 400);
+  }
 
   const where = { businessId, branchId, userId };
   const existing = await prisma.staffAccessSchedule.findFirst({ where });
