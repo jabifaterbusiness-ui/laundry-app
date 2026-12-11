@@ -579,6 +579,18 @@ function OrderManagementContent({
   });
 
   const statusMutation = useMutation({
+    onMutate: (input: { status: OrderStatus; notificationChoice: "EMAIL" | "WHATSAPP" | "NONE"; pickupOverrideReason?: string }) => {
+      // Close the confirmation layer before the request starts so the live
+      // processing feedback below it is visible while notification work runs.
+      setLayer("none");
+      setPendingStatus(null);
+      setError(null);
+      setStatusFeedback(
+        input.notificationChoice === "NONE"
+          ? "Updating order status..."
+          : "Updating order status and processing the customer notification. Please wait for the delivery result.",
+      );
+    },
     mutationFn: (input: { status: OrderStatus; notificationChoice: "EMAIL" | "WHATSAPP" | "NONE"; pickupOverrideReason?: string }) =>
       updateOrderStatusWithOfflineQueue(
         order!.id,
