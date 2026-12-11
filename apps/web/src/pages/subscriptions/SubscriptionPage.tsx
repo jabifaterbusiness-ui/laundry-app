@@ -452,11 +452,23 @@ export function SubscriptionPage() {
               <p className="subscription-card-label">Subscription period</p>
               <strong>
                 {formatDate(
+                  subscription.originalStartedAt ?? subscription.createdAt,
+                  subscription.businessTimezone ?? "Africa/Lagos",
+                )}
+              </strong>
+              <span>Original subscription start</span>
+
+              <strong>
+                {formatDate(
                   subscription.startsAt,
                   subscription.businessTimezone ?? "Africa/Lagos",
                 )}
               </strong>
-              <span>Start date</span>
+              <span>
+                {new Date(subscription.startsAt).getTime() > Date.now()
+                  ? "Next paid period starts"
+                  : "Current paid period started"}
+              </span>
 
               <strong>
                 {formatDate(
