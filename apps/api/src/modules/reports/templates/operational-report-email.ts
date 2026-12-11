@@ -31,7 +31,7 @@ export function renderOperationalReportEmail(input: {
   const accent = color(input.accentColor, "#16a085");
   const background = color(input.backgroundColor, "#f2f5f9");
   const text = color(input.textColor, "#17202a");
-  const contacts = [input.address, input.phone, input.email, input.website].filter(Boolean);
+  const contacts = [input.address, input.phone, input.email, input.website].filter((value): value is string => Boolean(value?.trim()));
   const logo = input.businessLogoUrl && /^https:\/\//i.test(input.businessLogoUrl)
     ? '<img src="' + escapeHtml(input.businessLogoUrl) + '" alt="' + escapeHtml(input.businessName) + ' logo" style="max-width:120px;max-height:72px;object-fit:contain;margin-bottom:12px">'
     : "";
