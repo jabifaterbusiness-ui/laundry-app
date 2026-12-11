@@ -15,6 +15,7 @@ import {
 } from "../../lib/users-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
+import { StaffAccessManager } from "./StaffAccessManager.js";
 
 const EMPTY_FORM = {
   fullName: "",
@@ -278,6 +279,14 @@ export function UsersPage() {
           </button>
         ) : null}
       </section>
+
+      {canUpdate && accessToken ? (
+        <StaffAccessManager
+          accessToken={accessToken}
+          users={users}
+          branches={branches}
+        />
+      ) : null}
 
       {usersQuery.isLoading && <p>Loading users...</p>}
 
