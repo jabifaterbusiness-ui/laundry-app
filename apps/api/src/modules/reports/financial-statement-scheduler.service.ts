@@ -6,6 +6,8 @@ import { renderFinancialStatementEmail } from "./templates/financial-statement-e
 import { logger } from "../../lib/logger.js";
 import { getPlatformConfig } from "../platform/platform-config.service.js";
 import { readBusinessLogo } from "../businesses/business-branding.storage.js";
+import { renderFinancialStatementImage } from "./templates/financial-statement-image.js";
+import { sendStaffReportWhatsApp } from "./staff-report-whatsapp-delivery.service.js";
 
 type BusinessForScheduler = {
   id: string;
@@ -48,8 +50,6 @@ type DeliveryChannel = "EMAIL" | "WHATSAPP";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
 const DELIVERY_RETRY_INTERVAL_MS = 15 * 60 * 1000;
-// Staff statements must not use the customer receipt workflow without an approved statement template.
-const FINANCIAL_STATEMENT_WHATSAPP_ENABLED = false;
 const SAFE_DELIVERY_FAILURE_REASON = "Delivery failed; retry may be attempted.";
 
 function safeErrorType(error: unknown) {
@@ -206,11 +206,12 @@ async function deliverOne(
     businessPhone?: string | null;
     businessWebsite?: string | null;
     logo?: Buffer | null;
+    whatsappImage?: Buffer | null;
+    staffReportTemplateName?: string | null;
+    staffReportTemplateLanguage?: string | null;
   },
+  consentRecorded = false,
 ) {
-  if (channel !== "EMAIL") {
-    throw new Error("WhatsApp financial-statement delivery is unavailable until an approved staff statement-template workflow is implemented.");
-  }
   const delivery = await prisma.financialStatementDelivery.upsert({
     where: {
       statementId_recipientId_channel: { statementId, recipientId, channel },
@@ -239,25 +240,46 @@ async function deliverOne(
   });
 
   try {
-    const subject = input.businessName + " — " + input.periodTitle +
-      " Financial Statement — " + input.periodLabel;
-    const result = await sendEmail({
-      to: destination,
-      subject,
-      html: renderFinancialStatementEmail(input),
-      ...(input.logo ? { attachments: [{ filename: "business-logo.png", content: input.logo, contentType: "image/png", contentId: "business-logo" }] } : {}),
-      fromName: input.businessName,
-      replyTo: input.businessEmail,
-      feature: "statement",
-      idempotencyKey: "financial-statement:" + businessId + ":" +
-        statementId + ":" + recipientId + ":" + channel,
-    });
+    let providerMessageId: string;
+    if (channel === "EMAIL") {
+      const subject = input.businessName + " — " + input.periodTitle +
+        " Financial Statement — " + input.periodLabel;
+      const result = await sendEmail({
+        to: destination,
+        subject,
+        html: renderFinancialStatementEmail(input),
+        ...(input.logo ? { attachments: [{ filename: "business-logo.png", content: input.logo, contentType: "image/png", contentId: "business-logo" }] } : {}),
+        fromName: input.businessName,
+        replyTo: input.businessEmail,
+        feature: "statement",
+        idempotencyKey: "financial-statement:" + businessId + ":" +
+          statementId + ":" + recipientId + ":" + channel,
+      });
+      providerMessageId = result.id;
+    } else {
+      if (!input.whatsappImage) throw new Error("The financial statement WhatsApp image could not be prepared.");
+      const result = await sendStaffReportWhatsApp({
+        businessId,
+        phone: destination,
+        templateName: input.staffReportTemplateName ?? null,
+        language: input.staffReportTemplateLanguage ?? null,
+        variables: [
+          input.businessName,
+          input.periodTitle + " Financial Statement",
+          input.periodLabel,
+          input.report.profitOrLoss.type + ": " + Math.abs(input.report.profitOrLoss.amount).toLocaleString("en-NG") + " " + input.currencyCode,
+        ],
+        image: input.whatsappImage,
+        consentRecorded,
+      });
+      providerMessageId = result.providerMessageId;
+    }
 
     await prisma.financialStatementDelivery.update({
       where: { id: delivery.id },
       data: {
         status: channel === "EMAIL" ? "SUBMITTED" : "SENT",
-        providerMessageId: result.id,
+        providerMessageId,
         sentAt: new Date(),
         failureReason: null,
         retryable: false,
@@ -314,6 +336,24 @@ async function processBusinessPeriod(
     },
   });
 
+  const connection = await prisma.whatsAppBusinessConnection.findUnique({
+    where: { businessId: business.id },
+    select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
+  });
+  const staffTemplateReady = connection?.status === "CONNECTED" &&
+    Boolean(connection.staffReportTemplateName && connection.staffReportTemplateLanguage);
+  let whatsappImage: Buffer | null = null;
+  if (period.whatsappEnabled && platformConfig.whatsappMessagingEnabled && staffTemplateReady) {
+    let logo: Buffer | null = null;
+    try { logo = await readBusinessLogo(business.id); } catch { /* Logo is optional for report delivery. */ }
+    whatsappImage = await renderFinancialStatementImage({
+      businessName: business.name,
+      periodTitle: period.title,
+      periodLabel: period.label,
+      currencyCode: business.currencyCode,
+      report,
+    });
+  }
   const input = {
     businessName: business.name,
     businessEmail: business.email,
@@ -321,6 +361,9 @@ async function processBusinessPeriod(
     periodLabel: period.label,
     currencyCode: business.currencyCode,
     report,
+    whatsappImage,
+    staffReportTemplateName: connection?.staffReportTemplateName ?? null,
+    staffReportTemplateLanguage: connection?.staffReportTemplateLanguage ?? null,
   };
 
   for (const recipient of recipients) {
@@ -338,15 +381,15 @@ async function processBusinessPeriod(
     }
 
     if (
-      FINANCIAL_STATEMENT_WHATSAPP_ENABLED &&
       platformConfig.whatsappMessagingEnabled &&
+      staffTemplateReady &&
       period.whatsappEnabled &&
       recipient.whatsappNumber &&
       recipient.whatsappOptInAt &&
       recipient.whatsappOptInSource
     ) {
       try {
-        await deliverOne(business.id, statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, input);
+        await deliverOne(business.id, statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, input, true);
       } catch (error) {
         logger.error({
           errorType: safeErrorType(error),
