@@ -369,9 +369,19 @@ export function SubscriptionPage() {
     Boolean(paymentOptionsQuery.data) || Boolean(cachedBillingConfig);
 
 
+  const subscriptionHasStarted = Boolean(
+    subscription && new Date(subscription.startsAt).getTime() <= Date.now(),
+  );
   const remainingDays = useMemo(
     () => (subscription ? getRemainingDays(subscription.endsAt) : 0),
     [subscription],
+  );
+  const daysUntilStart = useMemo(
+    () =>
+      subscription && !subscriptionHasStarted
+        ? getRemainingDays(subscription.startsAt)
+        : 0,
+    [subscription, subscriptionHasStarted],
   );
 
   if (!canViewSubscription) {
@@ -431,20 +441,28 @@ export function SubscriptionPage() {
                 <p className="subscription-card-label">Current plan</p>
                 <h2>{formatPlan(subscription.plan)}</h2>
                 <p>
-                  {subscription.status === "ACTIVE"
-                    ? "Your business subscription is active."
-                    : "Your subscription has expired."}
+                  {subscription.status !== "ACTIVE"
+                    ? "Your subscription has expired."
+                    : subscriptionHasStarted
+                      ? "Your business subscription is active."
+                      : "Your business subscription is scheduled to start."}
                 </p>
               </div>
 
               <span
                 className={`subscription-status ${
-                  subscription.status === "ACTIVE"
-                    ? "subscription-status-active"
-                    : "subscription-status-expired"
+                  subscription.status !== "ACTIVE"
+                    ? "subscription-status-expired"
+                    : subscriptionHasStarted
+                      ? "subscription-status-active"
+                      : "subscription-status-scheduled"
                 }`}
               >
-                {subscription.status}
+                {subscription.status !== "ACTIVE"
+                  ? subscription.status
+                  : subscriptionHasStarted
+                    ? "ACTIVE"
+                    : "SCHEDULED"}
               </span>
             </article>
 
@@ -468,10 +486,14 @@ export function SubscriptionPage() {
             </article>
 
             <article className="subscription-card">
-              <p className="subscription-card-label">Access remaining</p>
-              <strong>{remainingDays}</strong>
+              <p className="subscription-card-label">
+                {subscriptionHasStarted ? "Access remaining" : "Subscription starts in"}
+              </p>
+              <strong>{subscriptionHasStarted ? remainingDays : daysUntilStart}</strong>
               <span>
-                {remainingDays === 1 ? "day remaining" : "days remaining"}
+                {subscriptionHasStarted
+                  ? remainingDays === 1 ? "day remaining" : "days remaining"
+                  : daysUntilStart === 1 ? "day until start" : "days until start"}
               </span>
             </article>
           </section>

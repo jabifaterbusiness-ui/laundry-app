@@ -114,8 +114,16 @@ export async function createOrRenewSubscription(
 
 export async function requireActiveSubscription(businessId: string) {
   const subscription = await getBusinessSubscription(businessId);
+  const now = new Date();
 
-  if (subscription.status !== "ACTIVE" || subscription.endsAt <= new Date()) {
+  if (subscription.startsAt > now) {
+    throw new AppError(
+      "Business subscription has not started yet. Please try again on or after its start date.",
+      402,
+    );
+  }
+
+  if (subscription.status !== "ACTIVE" || subscription.endsAt <= now) {
     throw new AppError(
       "Business subscription has expired. Please renew to continue.",
       402,
