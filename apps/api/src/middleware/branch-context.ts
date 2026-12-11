@@ -41,7 +41,7 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
   const membership = await prisma.userBranch.findUnique({
     where: { userId_branchId: { userId: req.user.id, branchId } },
     include: {
-      user: { select: { staffAccessBlockedUntil: true } },
+      user: { select: { staffAccessBlockedUntil: true, securityRole: true } },
       branch: {
         include: {
           business: {
