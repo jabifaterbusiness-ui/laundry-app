@@ -7,6 +7,7 @@ import { OfflineSyncManager } from "./components/offline-sync/OfflineSyncManager
 import { OfflineSubscriptionPaymentManager } from "./components/offline-sync/OfflineSubscriptionPaymentManager.js";
 import { SensitiveAuthorizationManager } from "./components/auth/SensitiveAuthorizationManager.js";
 import { SensitiveAuthorizationProvider } from "./components/auth/SensitiveAuthorizationProvider.js";
+import { StaffAccessSessionManager } from "./components/auth/StaffAccessSessionManager.js";
 
 const ForgotPasswordPage = lazy(() =>
   import("./pages/auth/ForgotPasswordPage.js").then((module) => ({ default: module.ForgotPasswordPage })),
@@ -160,6 +161,7 @@ function AuthenticatedLayout() {
         <OfflineSyncManager />
         <OfflineSubscriptionPaymentManager />
         <SensitiveAuthorizationManager />
+        <StaffAccessSessionManager />
         <AppShell>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
