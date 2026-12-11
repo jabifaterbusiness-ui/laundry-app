@@ -5,7 +5,7 @@ import type { Prisma, Role, User } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { config } from "../../config/index.js";
 import { AppError } from "../../middleware/error-handler.js";
-import { assertStaffAccess } from "./staff-access.service.js";
+import { assertStaffLoginAccess } from "./staff-access.service.js";
 
 export async function hashPassword(plain: string): Promise<string> {
   return argon2.hash(plain, { type: argon2.argon2id });
@@ -94,7 +94,7 @@ export async function rotateRefreshToken(rawToken: string) {
     }
 
     if (existing.user.businessId) {
-      await assertStaffAccess({ businessId: existing.user.businessId, userId: existing.user.id });
+      await assertStaffLoginAccess({ businessId: existing.user.businessId, userId: existing.user.id });
     }
 
     // Claim the token with a conditional update. Concurrent refresh requests
