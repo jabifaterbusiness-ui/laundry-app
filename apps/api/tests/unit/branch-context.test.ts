@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 
-vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
-  getStaffAccessDecision: vi.fn().mockResolvedValue({ allowed: true }),
-}));
-
 const { staffAccessDecisionMock } = vi.hoisted(() => ({
   staffAccessDecisionMock: vi.fn(),
 }));
@@ -50,7 +46,13 @@ describe("requireBranchContext", () => {
       userId: "user-1",
       branchId: "branch-1",
       createdAt: new Date(),
-      branch: { id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true, createdAt: new Date(), updatedAt: new Date() },
+      user: { staffAccessBlockedUntil: null, securityRole: "STAFF" },
+      branch: {
+        id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true,
+        createdAt: new Date(), updatedAt: new Date(), staffAccessWindowEnabled: null,
+        staffAccessStartTime: null, staffAccessEndTime: null,
+        business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
+      },
     } as never);
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
@@ -66,7 +68,13 @@ describe("requireBranchContext", () => {
       userId: "user-1",
       branchId: "branch-1",
       createdAt: new Date(),
-      branch: { id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true, createdAt: new Date(), updatedAt: new Date() },
+      user: { staffAccessBlockedUntil: null, securityRole: "STAFF" },
+      branch: {
+        id: "branch-1", businessId: "biz-1", name: "Main", address: null, isActive: true,
+        createdAt: new Date(), updatedAt: new Date(), staffAccessWindowEnabled: null,
+        staffAccessStartTime: null, staffAccessEndTime: null,
+        business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
+      },
     } as never);
     staffAccessDecisionMock.mockResolvedValue({
       allowed: false,
@@ -87,7 +95,13 @@ describe("requireBranchContext", () => {
       userId: "user-1",
       branchId: "branch-1",
       createdAt: new Date(),
-      branch: { id: "branch-1", businessId: "biz-1", name: "Closed", address: null, isActive: false, createdAt: new Date(), updatedAt: new Date() },
+      user: { staffAccessBlockedUntil: null, securityRole: "STAFF" },
+      branch: {
+        id: "branch-1", businessId: "biz-1", name: "Closed", address: null, isActive: false,
+        createdAt: new Date(), updatedAt: new Date(), staffAccessWindowEnabled: null,
+        staffAccessStartTime: null, staffAccessEndTime: null,
+        business: { timezone: "Africa/Lagos", staffAccessWindowEnabled: false, staffAccessStartTime: "08:00", staffAccessEndTime: "20:00" },
+      },
     } as never);
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
