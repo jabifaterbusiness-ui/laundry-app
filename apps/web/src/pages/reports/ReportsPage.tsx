@@ -1,9 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ApiError } from "../../lib/api-client.js";
+import "./ReportsPage.css";
+import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
+import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { getAnnualReport, getDashboardReport } from "../../lib/reports-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
+
+function safeBrandColor(value: string | null | undefined, fallback: string) {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+}
 
 function formatMoney(value: number) {
   return `₦${value.toLocaleString()}`;
@@ -17,14 +23,19 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString();
 }
 
+function toDateInputValue(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function getToday() {
-  return new Date().toISOString().slice(0, 10);
+  return toDateInputValue(new Date());
 }
 
 function getFirstDayOfMonth() {
   const date = new Date();
   date.setDate(1);
-  return date.toISOString().slice(0, 10);
+  return toDateInputValue(date);
 }
 
 export function ReportsPage() {
@@ -34,6 +45,35 @@ export function ReportsPage() {
   const canViewReports = hasPermission(user, "reports.view");
 
   const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
+  const [logoSrc, setLogoSrc] = useState<string | null>(null);
+
+  const businessBrandingQuery = useQuery({
+    queryKey: ["business", "branding", activeBranchId],
+    queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 5 * 60_000,
+  });
+  const branding = businessBrandingQuery.data;
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    if (!accessToken || !branding?.logoUrl) {
+      setLogoSrc(null);
+      return;
+    }
+    void apiFetchBlob("/businesses/logo", { accessToken, branchId: activeBranchId })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (cancelled) URL.revokeObjectURL(objectUrl);
+        else setLogoSrc(objectUrl);
+      })
+      .catch(() => setLogoSrc(null));
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [accessToken, activeBranchId, branding?.logoUrl]);
   const [from, setFrom] = useState(getFirstDayOfMonth);
   const [to, setTo] = useState(getToday);
   const [appliedRange, setAppliedRange] = useState<{
@@ -53,6 +93,7 @@ export function ReportsPage() {
         canViewReports &&
         /^\d{4}$/.test(annualYear),
     ),
+    staleTime: 60_000,
   });
 
   const reportQuery = useQuery({
@@ -67,6 +108,7 @@ export function ReportsPage() {
         activeBranchId,
       ),
     enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 30_000,
   });
 
   function applyDateRange(event: React.FormEvent<HTMLFormElement>) {
@@ -89,7 +131,23 @@ export function ReportsPage() {
 
   return (
     <main>
-      <h1>Reports</h1>
+      <header
+        className="reports-brand-header"
+        style={{
+          backgroundColor: safeBrandColor(branding?.receiptBackgroundColor, "#ffffff"),
+          color: safeBrandColor(branding?.receiptTextColor, "#111827"),
+          borderTop: `5px solid ${safeBrandColor(branding?.receiptPrimaryColor, "#1f7a4d")}`,
+          borderBottom: `2px solid ${safeBrandColor(branding?.receiptAccentColor, "#f59e0b")}`,
+        }}
+      >
+        {logoSrc ? <img src={logoSrc} alt={`${branding?.name ?? "Business"} logo`} className="reports-brand-logo" /> : null}
+        <div>
+          <p className="reports-brand-name">{branding?.name ?? "Business reports"}</p>
+          <h1>Reports</h1>
+          <p>{[branding?.address, branding?.phone, branding?.email, branding?.website].filter(Boolean).join(" · ")}</p>
+        </div>
+        <button type="button" onClick={() => window.print()}>Print report</button>
+      </header>
       <p>
         Business performance and operational summary for the selected branch.
       </p>
@@ -274,7 +332,17 @@ export function ReportsPage() {
               </div>
             ))}
 
-            <h3>Management insights</h3>
+            <h3>Management recommendations</h3>
+          {(annualReportQuery.data.managementRecommendations ?? []).length === 0 ? (
+            <p>No additional actions are indicated by this period's annual financial data.</p>
+          ) : (
+            <ul>
+              {(annualReportQuery.data.managementRecommendations ?? []).map((recommendation) => (
+                <li key={recommendation}>{recommendation}</li>
+              ))}
+            </ul>
+          )}
+          <h3>Management insights</h3>
             <ul>
               {annualReportQuery.data.managementInsights.map((insight) => (
                 <li key={insight}>{insight}</li>
@@ -343,6 +411,37 @@ export function ReportsPage() {
             <p><small>Actual payments collected against invoices</small></p>
             <p>Refunds Issued: {formatMoney(report.payments.refunded)}</p>
             <p>Net Payments Retained: {formatMoney(report.payments.netReceived)}</p>
+            <h3>Payments by method</h3>
+            <ul>
+              <li>Cash: {formatMoney(report.payments.byMethod.CASH)}</li>
+              <li>POS: {formatMoney(report.payments.byMethod.POS)}</li>
+              <li>Bank transfer: {formatMoney(report.payments.byMethod.TRANSFER)}</li>
+              <li>Customer account: {formatMoney(report.payments.byMethod.PAY_FROM_ACCOUNT)}</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="expenses-report-heading">
+            <h2 id="expenses-report-heading">Recognized expenses</h2>
+            <p>Total approved expenses: {formatMoney(report.expenses.total)}</p>
+            {report.expenses.items.length === 0 ? (
+              <p>No approved expenses were recognized in this period.</p>
+            ) : (
+              <table>
+                <thead><tr><th>Expense</th><th>Category</th><th>Incurred</th><th>Amount</th><th>Reference</th><th>Notes</th></tr></thead>
+                <tbody>
+                  {report.expenses.items.map((expense) => (
+                    <tr key={expense.id}>
+                      <td>{expense.description}</td>
+                      <td>{expense.category}</td>
+                      <td>{formatDate(expense.incurredAt)}</td>
+                      <td>{formatMoney(expense.amount)}</td>
+                      <td>{expense.reference || "—"}</td>
+                      <td>{expense.note || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
 
           <section aria-labelledby="customers-report-heading">
