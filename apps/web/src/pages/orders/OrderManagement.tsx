@@ -580,6 +580,7 @@ function OrderManagementContent({
 
   const statusMutation = useMutation({
     onMutate: (input: { status: OrderStatus; notificationChoice: "EMAIL" | "WHATSAPP" | "NONE"; pickupOverrideReason?: string }) => {
+      setPendingStatus(null);
       setError(null);
       setStatusFeedback(
         input.notificationChoice === "NONE"
