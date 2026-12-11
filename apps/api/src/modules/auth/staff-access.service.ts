@@ -134,24 +134,119 @@ function selectSchedule(rows: ScheduleRow[], userId: string, branchId?: string) 
   return null;
 }
 
+type AccessOverrideRow = {
+  id: string;
+  branchId: string | null;
+  isAllowed: boolean;
+  startsAt: Date;
+  createdAt: Date;
+};
+
+async function loadStaffAccessData(input: Omit<StaffAccessInput, "now">, branchIds: string[]) {
+  const branchScopes = branchIds.length
+    ? [{ branchId: { in: branchIds }, userId: null }]
+    : [];
+  const overrideScopes = branchIds.length
+    ? [{ branchId: { in: branchIds } }]
+    : [];
+
+  const [business, schedules, overrides] = await Promise.all([
+    prisma.business.findUnique({
+      where: { id: input.businessId },
+      select: { timezone: true },
+    }),
+    prisma.staffAccessSchedule.findMany({
+      where: {
+        businessId: input.businessId,
+        OR: [
+          { userId: input.userId },
+          ...branchScopes,
+          { userId: null, branchId: null },
+        ],
+      },
+      select: {
+        id: true, branchId: true, userId: true, daysOfWeek: true,
+        startTime: true, endTime: true, isEnabled: true,
+      },
+    }),
+    prisma.staffAccessBlock.findMany({
+      where: {
+        businessId: input.businessId,
+        userId: input.userId,
+        revokedAt: null,
+        startsAt: { lte: input.now ?? new Date() },
+        endsAt: { gt: input.now ?? new Date() },
+        OR: [{ branchId: null }, ...overrideScopes],
+      },
+      orderBy: [{ startsAt: "desc" }, { createdAt: "desc" }],
+      select: { id: true, branchId: true, isAllowed: true, startsAt: true, createdAt: true },
+    }),
+  ]);
+
+  if (!business) {
+    throw new AppError("Staff access could not be verified. Contact management.", 403);
+  }
+  return {
+    timezone: business.timezone || "Africa/Lagos",
+    schedules: schedules as ScheduleRow[],
+    overrides: overrides as AccessOverrideRow[],
+  };
+}
+
+function evaluateStaffAccess(
+  input: StaffAccessInput,
+  data: { timezone: string; schedules: ScheduleRow[]; overrides: AccessOverrideRow[] },
+  now: Date,
+): void {
+  const relevantOverrides = data.overrides
+    .filter((override) => override.branchId === null || override.branchId === (input.branchId ?? null))
+    .sort((a, b) =>
+      Number(b.branchId === input.branchId) - Number(a.branchId === input.branchId) ||
+      b.startsAt.getTime() - a.startsAt.getTime() ||
+      b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+  const activeOverride = relevantOverrides[0];
+  if (activeOverride && !activeOverride.isAllowed) {
+    throw new AppError("Your access is temporarily suspended. Please contact management.", 403);
+  }
+  if (activeOverride?.isAllowed) return;
+
+  const schedule = selectSchedule(data.schedules, input.userId, input.branchId);
+  if (!schedule) return;
+
+  let allowed = false;
+  try {
+    allowed = isWithinStaffSchedule(schedule, now, data.timezone);
+  } catch {
+    throw new AppError("Staff access schedule is invalid. Please contact management.", 403);
+  }
+  if (!allowed) {
+    throw new AppError("Your access time has ended. Please contact management.", 403);
+  }
+}
+
 /**
  * Login and session-wide checks are allowed when at least one assigned branch
- * is currently accessible. Branch-context middleware still enforces the exact
- * selected branch on every branch-scoped request.
+ * is currently accessible. All policy data is loaded once per request rather
+ * than querying the database separately for every branch.
  */
 export async function assertStaffLoginAccess(input: Omit<StaffAccessInput, "branchId">): Promise<void> {
+  const now = input.now ?? new Date();
   const memberships = await prisma.userBranch.findMany({
     where: { userId: input.userId, branch: { is: { businessId: input.businessId, isActive: true } } },
     select: { branchId: true },
   });
-  if (memberships.length === 0) {
-    return assertStaffAccess(input);
+  const branchIds = [...new Set(memberships.map((membership) => membership.branchId))];
+  const data = await loadStaffAccessData({ ...input, now }, branchIds);
+
+  if (branchIds.length === 0) {
+    return evaluateStaffAccess(input, data, now);
   }
 
   let lastError: unknown;
-  for (const membership of memberships) {
+  for (const branchId of branchIds) {
     try {
-      await assertStaffAccess({ ...input, branchId: membership.branchId });
+      evaluateStaffAccess({ ...input, branchId }, data, now);
       return;
     } catch (error) {
       lastError = error;
@@ -168,62 +263,9 @@ export async function assertStaffLoginAccess(input: Omit<StaffAccessInput, "bran
  */
 export async function assertStaffAccess(input: StaffAccessInput): Promise<void> {
   const now = input.now ?? new Date();
-  const [business, schedules, overrides] = await Promise.all([
-    prisma.business.findUnique({
-      where: { id: input.businessId },
-      select: { timezone: true },
-    }),
-    prisma.staffAccessSchedule.findMany({
-      where: {
-        businessId: input.businessId,
-        OR: [
-          { userId: input.userId },
-          ...(input.branchId ? [{ branchId: input.branchId, userId: null }] : []),
-          { userId: null, branchId: null },
-        ],
-      },
-      select: {
-        id: true, branchId: true, userId: true, daysOfWeek: true,
-        startTime: true, endTime: true, isEnabled: true,
-      },
-    }),
-    prisma.staffAccessBlock.findMany({
-      where: {
-        businessId: input.businessId,
-        userId: input.userId,
-        revokedAt: null,
-        startsAt: { lte: now },
-        endsAt: { gt: now },
-        ...(input.branchId
-          ? { OR: [{ branchId: null }, { branchId: input.branchId }] }
-          : { branchId: null }),
-      },
-      orderBy: { startsAt: "desc" },
-      select: { id: true, branchId: true, isAllowed: true },
-    }),
-  ]);
-
-  if (!business) {
-    throw new AppError("Staff access could not be verified. Contact management.", 403);
-  }
-
-  const activeOverride = overrides
-    .sort((a, b) => Number(b.branchId === input.branchId) - Number(a.branchId === input.branchId))[0];
-  if (activeOverride && !activeOverride.isAllowed) {
-    throw new AppError("Your access is temporarily suspended. Please contact management.", 403);
-  }
-  if (activeOverride?.isAllowed) return;
-
-  const schedule = selectSchedule(schedules as ScheduleRow[], input.userId, input.branchId);
-  if (!schedule) return;
-
-  let allowed = false;
-  try {
-    allowed = isWithinStaffSchedule(schedule, now, business.timezone || "Africa/Lagos");
-  } catch {
-    throw new AppError("Staff access schedule is invalid. Please contact management.", 403);
-  }
-  if (!allowed) {
-    throw new AppError("Your access time has ended. Please contact management.", 403);
-  }
+  const data = await loadStaffAccessData(
+    { businessId: input.businessId, userId: input.userId, now },
+    input.branchId ? [input.branchId] : [],
+  );
+  evaluateStaffAccess(input, data, now);
 }
