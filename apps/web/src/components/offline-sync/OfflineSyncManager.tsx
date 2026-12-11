@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { recoverProcessingOfflineSyncOperation, replayOfflineSyncQueue, reviewOfflineSyncOperation } from "../../lib/offline-sync-replay.js";
 import { getOfflineSyncRetryDelayMs } from "../../lib/offline-sync-queue.js";
 import { getCurrentUser } from "../../lib/auth-api.js";
+import { verifyOfflineClock } from "../../lib/offline-authorization.js";
 import { useAuthStore } from "../../state/auth-store.js";
 import { OfflineSyncStatusPanel } from "./OfflineSyncStatusPanel.js";
 
@@ -10,6 +11,29 @@ export function OfflineSyncManager() {
   const user = useAuthStore((state) => state.user);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const offlineMode = useAuthStore((state) => state.offlineMode);
+
+  useEffect(() => {
+    if (!offlineMode || !user?.email) return;
+    let active = true;
+    const verifyLease = async () => {
+      try {
+        await verifyOfflineClock(user.email);
+      } catch (error) {
+        if (!active) return;
+        const message = error instanceof Error
+          ? error.message
+          : "Offline authorization could not be verified. Reconnect and sign in online.";
+        useAuthStore.getState().clearSession();
+        window.dispatchEvent(new CustomEvent("offline-sync:blocked", { detail: message }));
+      }
+    };
+    void verifyLease();
+    const timer = window.setInterval(() => void verifyLease(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [offlineMode, user?.email]);
 
   useEffect(() => {
   if (!accessToken || offlineMode || !user?.businessId || !user.id || !activeBranchId) {
