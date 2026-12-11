@@ -466,7 +466,7 @@ export function SubscriptionPage() {
               </strong>
               <span>
                 {new Date(subscription.startsAt).getTime() > Date.now()
-                  ? "Next paid period starts"
+                  ? "Renewal period starts"
                   : "Current paid period started"}
               </span>
 
