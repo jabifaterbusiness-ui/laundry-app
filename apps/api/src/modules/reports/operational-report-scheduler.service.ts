@@ -7,7 +7,7 @@ import { getDashboardReport } from "./reports.service.js";
 import { renderOperationalReportEmail } from "./templates/operational-report-email.js";
 
 type Parts = { year: number; month: number; day: number; hour: number; minute: number };
-type PeriodType = "DAILY" | "MONTHLY" | "ANNUAL";
+type PeriodType = "DAILY" | "MONTHLY" | "ANNUAL" | "CUSTOM";
 
 function localParts(date: Date, timezone: string): Parts {
   const values = new Intl.DateTimeFormat("en-CA", {
@@ -90,6 +90,7 @@ async function sendOne(input: {
   ownerUserId: string;
   periodType: PeriodType;
   period: { from: Date; to: Date; label: string };
+  actorUserId?: string | null;
 }) {
   const { business, branch, recipient, periodType, period } = input;
   const unique = {
@@ -99,11 +100,11 @@ async function sendOne(input: {
   const existing = await prisma.operationalReportDelivery.findUnique({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
   });
-  if (existing?.status === "SUBMITTED" || existing?.status === "SENT") return;
-  if (existing?.status === "FAILED" && !existing.retryable) return;
-  if (existing && existing.attemptCount >= 5) return;
+  if (existing?.status === "SUBMITTED" || existing?.status === "SENT") return "SKIPPED" as const;
+  if (existing?.status === "FAILED" && !existing.retryable) return "SKIPPED" as const;
+  if (existing && existing.attemptCount >= 5) return "SKIPPED" as const;
   if (existing?.status === "FAILED" && existing.lastAttemptAt &&
-    Date.now() - existing.lastAttemptAt.getTime() < 15 * 60 * 1000) return;
+    Date.now() - existing.lastAttemptAt.getTime() < 15 * 60 * 1000) return "SKIPPED" as const;
 
   const delivery = await prisma.operationalReportDelivery.upsert({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
@@ -143,7 +144,7 @@ async function sendOne(input: {
       html,
       fromName: business.name,
       replyTo: business.email,
-      idempotencyKey: "operational-report:" + delivery.id + ":" + attemptCount,
+      idempotencyKey: "operational-report:" + delivery.id,
       feature: "report",
     });
     await prisma.operationalReportDelivery.update({
@@ -155,10 +156,11 @@ async function sendOne(input: {
       entityType: "OperationalReportDelivery",
       entityId: delivery.id,
       businessId: business.id,
-      actorUserId: null,
+      actorUserId: input.actorUserId ?? null,
       correlationId: null,
       metadata: { branchId: branch.id, recipientId: recipient.id, periodType, channel: "EMAIL" },
     });
+    return "SUBMITTED" as const;
   } catch (error) {
     const retryable = error instanceof EmailDeliveryError ? error.retryable : true;
     await prisma.operationalReportDelivery.update({
@@ -167,6 +169,7 @@ async function sendOne(input: {
     });
     logger.warn({ businessId: business.id, branchId: branch.id, periodType, errorType: error instanceof Error ? error.name : typeof error },
       "Operational report delivery failed.");
+    return "FAILED" as const;
   }
 }
 
@@ -190,6 +193,62 @@ async function loadBusinesses() {
       },
     },
   });
+}
+
+export async function sendCustomOperationalReport(input: {
+  businessId: string;
+  branchId: string;
+  userId: string;
+  actorUserId: string;
+  from: Date;
+  to: Date;
+}) {
+  if (input.from >= input.to) throw new Error("The report start date must be before its end date.");
+  const [business, branch, recipients] = await Promise.all([
+    prisma.business.findUnique({
+      where: { id: input.businessId },
+      select: {
+        id: true, name: true, email: true, phone: true, website: true, address: true,
+        logoUrl: true, receiptPrimaryColor: true, receiptAccentColor: true,
+        receiptBackgroundColor: true, receiptTextColor: true, currencyCode: true,
+      },
+    }),
+    prisma.branch.findFirst({
+      where: { id: input.branchId, businessId: input.businessId, isActive: true },
+      select: { id: true, name: true },
+    }),
+    prisma.financialStatementRecipient.findMany({
+      where: { businessId: input.businessId, enabled: true, user: { isActive: true } },
+      select: { id: true, user: { select: { email: true } } },
+    }),
+  ]);
+  if (!business || !branch) throw new Error("Business or branch could not be found.");
+  const emailRecipients = recipients
+    .filter((recipient) => recipient.user.email)
+    .map((recipient) => ({ id: recipient.id, email: recipient.user.email }));
+  if (emailRecipients.length === 0) {
+    return { submitted: 0, failed: 0, skipped: 0, message: "No enabled email recipients are configured under Finance." };
+  }
+  const period = {
+    from: input.from,
+    to: input.to,
+    label: input.from.toLocaleDateString("en-NG") + " – " + input.to.toLocaleDateString("en-NG"),
+  };
+  const results = await Promise.all(emailRecipients.map((recipient) => sendOne({
+    business,
+    branch,
+    recipient,
+    ownerUserId: input.userId,
+    periodType: "CUSTOM",
+    period,
+    actorUserId: input.actorUserId,
+  })));
+  return {
+    submitted: results.filter((result) => result === "SUBMITTED").length,
+    failed: results.filter((result) => result === "FAILED").length,
+    skipped: results.filter((result) => result === "SKIPPED").length,
+    message: "Custom operational report delivery processed.",
+  };
 }
 
 export async function processScheduledOperationalReports(now = new Date()) {
