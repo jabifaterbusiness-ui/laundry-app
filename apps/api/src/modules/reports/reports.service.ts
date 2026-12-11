@@ -21,7 +21,7 @@ function buildDateWhere(
       ? {
           [field]: {
             ...(range.from ? { gte: range.from } : {}),
-            ...(range.to ? { lte: range.to } : {}),
+            ...(range.to ? { lt: range.to } : {}),
           },
         }
       : {}),
@@ -30,7 +30,7 @@ function buildDateWhere(
 
 function buildPaymentEndWhere(range: ReportsDateRange) {
   return range.to
-    ? { createdAt: { lte: range.to } }
+    ? { createdAt: { lt: range.to } }
     : {};
 }
 
@@ -260,14 +260,14 @@ export async function getDashboardReport(
       garment.status === "PICKED_UP" &&
       garment.pickedUpAt !== null &&
       (!range.from || garment.pickedUpAt >= range.from) &&
-      (!range.to || garment.pickedUpAt <= range.to),
+      (!range.to || garment.pickedUpAt < range.to),
   );
 
   const unpickedGarments = garments.filter(
     (garment) =>
       garment.status !== "PICKED_UP" &&
       (!range.from || garment.createdAt >= range.from) &&
-      (!range.to || garment.createdAt <= range.to),
+      (!range.to || garment.createdAt < range.to),
   );
 
   const totalGarments = garments.filter(
@@ -359,7 +359,7 @@ export async function getDashboardReport(
   return {
     period: {
       from: range.from ?? null,
-      to: range.to ?? null,
+      to: range.to ? new Date(range.to.getTime() - 1) : null,
     },
 
     orders: {
@@ -408,7 +408,7 @@ export async function getDashboardReport(
  * Payment and pickup events are dated by the event timestamp, not by the
  * invoice/order creation date.
  */
-function localMidnightAsUtc(date: Date, timeZone: string) {
+export function localMidnightAsUtc(date: Date, timeZone: string) {
   const target = Date.UTC(
     date.getUTCFullYear(),
     date.getUTCMonth(),
@@ -448,6 +448,25 @@ function localMidnightAsUtc(date: Date, timeZone: string) {
   }
 
   return new Date(candidate);
+}
+
+export async function normalizeReportDateRange(
+  businessId: string,
+  range: ReportsDateRange,
+): Promise<ReportsDateRange> {
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { timezone: true },
+  });
+  const timeZone = business?.timezone ?? "Africa/Lagos";
+  const nextDay = range.to
+    ? new Date(Date.UTC(range.to.getUTCFullYear(), range.to.getUTCMonth(), range.to.getUTCDate() + 1))
+    : undefined;
+
+  return {
+    ...(range.from ? { from: localMidnightAsUtc(range.from, timeZone) } : {}),
+    ...(nextDay ? { to: localMidnightAsUtc(nextDay, timeZone) } : {}),
+  };
 }
 
 export async function getTodaysReport(scope: ReportsScope) {
