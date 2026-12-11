@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   businessFindUnique: vi.fn(),
   invoiceFindMany: vi.fn(),
   paymentFindMany: vi.fn(),
+  expenseFindMany: vi.fn(),
   paymentAggregate: vi.fn(),
   paymentCount: vi.fn(),
   customerCount: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("../../../src/lib/prisma.js", () => ({
       aggregate: mocks.orderAggregate,
     },
     invoice: { findMany: mocks.invoiceFindMany },
+    expense: { findMany: mocks.expenseFindMany },
     payment: {
       findMany: mocks.paymentFindMany,
       aggregate: mocks.paymentAggregate,
@@ -60,6 +62,7 @@ describe("reports.service", () => {
     mocks.businessFindUnique.mockResolvedValue({ timezone: "Africa/Lagos" });
     mocks.invoiceFindMany.mockResolvedValue([]);
     mocks.paymentFindMany.mockResolvedValue([]);
+    mocks.expenseFindMany.mockResolvedValue([]);
     mocks.paymentAggregate.mockResolvedValue({
       _sum: { amount: null },
     });
@@ -176,16 +179,31 @@ describe("reports.service", () => {
         invoiceId: "invoice-1",
         amount: 350000,
         type: "PAYMENT",
+        method: "CASH",
       },
       {
         invoiceId: "invoice-1",
         amount: 25000,
         type: "REFUND",
+        method: "CASH",
       },
       {
         invoiceId: "invoice-2",
         amount: 100000,
         type: "PAYMENT",
+        method: "TRANSFER",
+      },
+    ]);
+    mocks.expenseFindMany.mockResolvedValue([
+      {
+        id: "expense-1",
+        category: "RENT",
+        description: "Shop rent",
+        amount: 45000,
+        incurredAt: from,
+        recognizedAt: from,
+        reference: "RENT-001",
+        note: "Receipt ref: RENT-001",
       },
     ]);
 
@@ -259,6 +277,75 @@ describe("reports.service", () => {
       received: 450000,
       refunded: 25000,
       netReceived: 425000,
+      byMethod: {
+        CASH: 350000,
+        POS: 0,
+        TRANSFER: 100000,
+        PAY_FROM_ACCOUNT: 0,
+      },
+    });
+    expect(result.expenses).toEqual({
+      total: 45000,
+      items: [{
+        id: "expense-1",
+        category: "RENT",
+        description: "Shop rent",
+        amount: 45000,
+        incurredAt: from,
+        recognizedAt: from,
+        reference: "RENT-001",
+        note: "Receipt ref: RENT-001",
+      }],
+    });
+
+    expect(mocks.paymentFindMany).toHaveBeenCalledTimes(2);
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: "business-1",
+          branchId: "branch-1",
+          invoiceId: { in: ["invoice-1", "invoice-2"] },
+          status: "POSTED",
+          createdAt: { lte: to },
+        }),
+      }),
+    );
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: "business-1",
+          branchId: "branch-1",
+          type: "PAYMENT",
+          status: "POSTED",
+          createdAt: { gte: from, lte: to },
+        }),
+      }),
+    );
+  });
+
+  it("includes payments received in the selected period even when the invoice was created earlier", async () => {
+    mocks.invoiceFindMany.mockResolvedValue([]);
+    mocks.paymentFindMany.mockResolvedValue([
+      { amount: 27500, method: "POS", type: "PAYMENT" },
+    ]);
+
+    const result = await getDashboardReport(
+      { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+      { from, to },
+    );
+
+    expect(result.invoices.total).toBe(0);
+    expect(result.payments.received).toBe(27500);
+    expect(result.payments.byMethod.POS).toBe(27500);
+    expect(mocks.paymentFindMany).toHaveBeenCalledWith({
+      where: {
+        businessId: "business-1",
+        branchId: "branch-1",
+        status: "POSTED",
+        type: "PAYMENT",
+        createdAt: { gte: from, lte: to },
+      },
+      select: { amount: true, method: true, type: true },
     });
   });
 
