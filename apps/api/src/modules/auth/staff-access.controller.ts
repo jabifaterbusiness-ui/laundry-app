@@ -80,8 +80,9 @@ export async function upsertStaffAccessPolicy(req: Request, res: Response) {
     if (!branch) throw new AppError("Branch not found in this business", 404);
   }
   if (userId) {
-    const user = await prisma.user.findFirst({ where: { id: userId, businessId, deletedAt: null }, select: { id: true } });
+    const user = await prisma.user.findFirst({ where: { id: userId, businessId, deletedAt: null }, select: { id: true, securityRole: true } });
     if (!user) throw new AppError("User not found in this business", 404);
+    if (user.securityRole === "BUSINESS_OWNER") throw new AppError("Business owner accounts cannot be restricted by staff schedules", 400);
   }
   if (userId && branchId) {
     const membership = await prisma.userBranch.findUnique({
@@ -118,8 +119,9 @@ export async function createStaffAccessOverride(req: Request, res: Response) {
   const { businessId, actorUserId } = context(req);
   const { userId } = z.object({ userId: idSchema }).parse(req.params);
   const input = overrideSchema.parse(req.body);
-  const user = await prisma.user.findFirst({ where: { id: userId, businessId, deletedAt: null }, select: { id: true } });
+  const user = await prisma.user.findFirst({ where: { id: userId, businessId, deletedAt: null }, select: { id: true, securityRole: true } });
   if (!user) throw new AppError("User not found in this business", 404);
+  if (user.securityRole === "BUSINESS_OWNER") throw new AppError("Business owner accounts cannot be restricted by staff schedules", 400);
 
   if (input.branchId) {
     const membership = await prisma.userBranch.findUnique({
