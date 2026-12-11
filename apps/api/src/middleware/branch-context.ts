@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "./error-handler.js";
 import { evaluateStaffAccessDecision, getStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
+import { revokeSensitiveAuthorizations } from "../modules/auth/sensitive-authorization.service.js";
 
 const BRANCH_HEADER = "x-branch-id";
 
@@ -86,7 +87,21 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
               branchId,
             });
   if (!accessDecision.allowed) {
-    throw new AppError(accessDecision.message, 403);
+    // A closed access window is a forced sign-out, not merely a blocked
+    // request. Revoke this session's refresh tokens so the web client cannot
+    // silently refresh and continue using the restricted session.
+    if (req.user.sessionId) {
+      await prisma.refreshToken.updateMany({
+        where: {
+          sessionId: req.user.sessionId,
+          userId: req.user.id,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+    }
+    await revokeSensitiveAuthorizations(req.user.id);
+    throw new AppError(accessDecision.message, 401);
   }
 
   req.branchId = branchId;
