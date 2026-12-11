@@ -18,12 +18,15 @@ import {
   updateFinancialStatementRecipient,
   removeFinancialStatementRecipient,
   type FinancialStatementConfig,
+  type FinancialStatement,
 } from "../../lib/finance-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { getCurrentUser } from "../../lib/auth-api.js";
 import { ApiError } from "../../lib/api-client.js";
 import { listUsers } from "../../lib/users-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
+import { getBusinessBranding, type BusinessBranding } from "../../lib/businesses-api.js";
+import { downloadExcelXml } from "../../lib/table-export.js";
 
 function dateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -61,6 +64,70 @@ function formatDateTime(value: string | null): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+function startOfCurrentYear(): string {
+  const now = new Date();
+  return dateInputValue(new Date(now.getFullYear(), 0, 1));
+}
+
+type StatementExportRow = {
+  section: string;
+  item: string;
+  value: string | number;
+};
+
+function exportFinancialStatement(
+  statement: FinancialStatement,
+  business: BusinessBranding | undefined,
+  from: string,
+  to: string,
+) {
+  const rows: StatementExportRow[] = [
+    { section: "Business", item: "Name", value: business?.name ?? "LaundryAngel" },
+    { section: "Business", item: "Address", value: business?.address ?? "" },
+    { section: "Business", item: "Phone", value: business?.phone ?? "" },
+    { section: "Business", item: "Email", value: business?.email ?? "" },
+    { section: "Business", item: "Website", value: business?.website ?? "" },
+    { section: "Business", item: "Logo URL", value: business?.logoUrl ?? "" },
+    { section: "Period", item: "From", value: statement.period.from },
+    { section: "Period", item: "To", value: statement.period.to },
+    { section: "Revenue", item: "Gross invoiced", value: statement.revenue.grossInvoiced },
+    { section: "Revenue", item: "Refunds", value: statement.revenue.refunds },
+    { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
+    { section: "Expenses", item: "Explicit expenses", value: statement.expenses.explicit },
+    { section: "Expenses", item: "Salary", value: statement.expenses.salary },
+    { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
+    { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
+  ];
+
+  for (const [category, amount] of Object.entries(statement.expenses.byCategory)) {
+    rows.push({ section: "Expense category", item: label(category), value: amount });
+  }
+  for (const invoice of statement.detail.invoices) {
+    rows.push({ section: "Invoice", item: invoice.invoiceNumber, value: invoice.amount });
+  }
+  for (const refund of statement.detail.refunds) {
+    rows.push({ section: "Refund", item: refund.invoiceId, value: refund.amount });
+  }
+  for (const expense of statement.detail.recognizedExpenses) {
+    rows.push({ section: "Recognized expense", item: expense.description || label(expense.category), value: expense.amount });
+  }
+  for (const payroll of statement.detail.finalizedPayroll) {
+    rows.push({ section: "Finalized payroll", item: payroll.employeeId, value: payroll.grossPay });
+  }
+
+  const title = `${business?.name ?? "LaundryAngel"} Financial Statement — ${from} to ${to}`;
+  downloadExcelXml(
+    title,
+    `Financial_Statement_${from}_${to}`,
+    [
+      { header: "Section", value: (row) => row.section },
+      { header: "Item", value: (row) => row.item },
+      { header: "Value", value: (row) => row.value },
+    ],
+    rows,
+  );
 }
 
 function label(value: string): string {
@@ -172,6 +239,12 @@ enabled: Boolean(accessToken && businessId && userId && activeBranchId && canVie
         { accessToken },
         activeBranchId,
       ),
+  });
+
+  const businessBrandingQuery = useQuery({
+    queryKey: ["finance", "business-branding", businessId, activeBranchId],
+    queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && businessId && activeBranchId && canViewReports && !permissionsRefreshing),
   });
 
   const expensesQuery = useQuery({
@@ -454,6 +527,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
   };
 
   const statement = statementQuery.data;
+  const businessBranding = businessBrandingQuery.data;
   const expenses = expensesQuery.data ?? [];
   const deliveryConfig = deliveryConfigQuery.data;
   const deliveryRecipients = deliveryRecipientsQuery.data ?? [];
@@ -524,10 +598,26 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           Financial performance, recognized expenses, and expense approvals for
           the selected branch.
         </p>
+        {businessBranding && (
+          <div className="finance-business-branding">
+            {businessBranding.logoUrl && (
+              <img src={businessBranding.logoUrl} alt={`${businessBranding.name} logo`} />
+            )}
+            <div>
+              <strong>{businessBranding.name}</strong>
+              <span>{[businessBranding.address, businessBranding.phone, businessBranding.email].filter(Boolean).join(" · ")}</span>
+            </div>
+          </div>
+        )}
       </header>
 
       <section className="finance-section finance-period-section" aria-labelledby="finance-period-heading">
         <h2 id="finance-period-heading">Statement period</h2>
+        <div className="finance-period-presets">
+          <button type="button" onClick={() => { setFrom(startOfCurrentMonth()); setTo(dateInputValue(new Date())); }}>This month</button>
+          <button type="button" onClick={() => { setFrom(startOfCurrentYear()); setTo(dateInputValue(new Date())); }}>This year</button>
+          <span>Choose a custom date range below.</span>
+        </div>
         <div>
           <label>
             From{" "}
@@ -591,6 +681,12 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             Period: {formatDate(statement.period.from)} to{" "}
             {formatDate(statement.period.to)}
           </p>
+          <button
+            type="button"
+            onClick={() => exportFinancialStatement(statement, businessBranding, from, to)}
+          >
+            Download financial statement
+          </button>
         </section>
       )}
 
