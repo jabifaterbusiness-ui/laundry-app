@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWithinStaffSchedule } from "../../src/modules/auth/staff-access.service.js";
+import { isWithinStaffSchedule, localDateTimeToUtc } from "../../src/modules/auth/staff-access.service.js";
 
 describe("isWithinStaffSchedule", () => {
   const weekday = {
@@ -32,5 +32,19 @@ describe("isWithinStaffSchedule", () => {
 
   it("treats a disabled, more-specific schedule as an explicit unrestricted override", () => {
     expect(isWithinStaffSchedule({ ...weekday, isEnabled: false }, new Date("2026-12-14T23:00:00.000Z"), "Africa/Lagos")).toBe(true);
+  });
+});
+
+describe("localDateTimeToUtc", () => {
+  it("converts temporary override times using the business timezone", () => {
+    expect(localDateTimeToUtc("2026-12-14T08:00", "Africa/Lagos").toISOString()).toBe("2026-12-14T07:00:00.000Z");
+  });
+
+  it("rejects a local time skipped by a daylight-saving transition", () => {
+    expect(() => localDateTimeToUtc("2026-03-08T02:30", "America/New_York")).toThrow(/daylight-saving/);
+  });
+
+  it("resolves an ambiguous daylight-saving time to the earlier instant", () => {
+    expect(localDateTimeToUtc("2026-11-01T01:30", "America/New_York").toISOString()).toBe("2026-11-01T05:30:00.000Z");
   });
 });
