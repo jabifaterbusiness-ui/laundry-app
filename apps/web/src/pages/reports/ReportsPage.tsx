@@ -203,7 +203,7 @@ export function ReportsPage() {
 
   const customOperationalDeliveryMutation = useMutation({
     mutationFn: (range: { from: string; to: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
-    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + " email(s) submitted, " + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
+    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + " delivery(ies) submitted, " + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
     onError: (error: Error) => setCustomDeliveryMessage(error.message || "The operational report could not be sent to shared recipients."),
   });
 
@@ -411,7 +411,7 @@ export function ReportsPage() {
             >
               Download annual report
             </button>
-            {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: annualYear + "-01-01", to: annualYear + "-12-31" }); }}>Email annual report to shared recipients</button>}
+            {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: annualYear + "-01-01", to: annualYear + "-12-31" }); }}>Send annual report to shared recipients</button>}
             {canManageReports && (
               <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailAnnualReportMutation.mutate(); }}>
                 <label>
@@ -543,7 +543,7 @@ export function ReportsPage() {
           >
             Download operational report
           </button>
-          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Email custom-period report to shared recipients</button>}
+          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Send custom-period report to shared recipients</button>}
           {customDeliveryMessage && <p role="status">{customDeliveryMessage}</p>}
           {canManageReports && (
             <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailReportMutation.mutate(); }}>
