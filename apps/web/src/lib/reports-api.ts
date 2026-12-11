@@ -222,3 +222,24 @@ export function emailAnnualOperationalReport(
     body: JSON.stringify(input),
   });
 }
+
+
+export interface OperationalReportConfig {
+  id: string; businessId: string; enabled: boolean;
+  dailyEnabled: boolean; dailyHour: number; dailyMinute: number; dailyEmailEnabled: boolean; dailyWhatsappEnabled: boolean;
+  monthlyEnabled: boolean; monthlyDayOfMonth: number; monthlyHour: number; monthlyMinute: number; monthlyEmailEnabled: boolean; monthlyWhatsappEnabled: boolean;
+  annualEnabled: boolean; annualMonth: number; annualDayOfMonth: number; annualHour: number; annualMinute: number; annualEmailEnabled: boolean; annualWhatsappEnabled: boolean;
+  createdAt: string; updatedAt: string;
+}
+
+export async function sendCustomOperationalReport(range: { from: string; to: string }, auth: AuthOptions, branchId: string | null): Promise<{ submitted: number; failed: number; skipped: number; message: string }> {
+  return apiFetch("/reports/operational-delivery/send", { method: "POST", accessToken: auth.accessToken, branchId, body: JSON.stringify(range) });
+}
+
+export async function getOperationalReportConfig(auth: AuthOptions): Promise<OperationalReportConfig> {
+  return apiFetch<OperationalReportConfig>("/reports/operational-delivery/config", { accessToken: auth.accessToken });
+}
+
+export async function updateOperationalReportConfig(config: Omit<OperationalReportConfig, "id" | "businessId" | "createdAt" | "updatedAt">, auth: AuthOptions): Promise<OperationalReportConfig> {
+  return apiFetch<OperationalReportConfig>("/reports/operational-delivery/config", { method: "PUT", accessToken: auth.accessToken, body: JSON.stringify(config) });
+}

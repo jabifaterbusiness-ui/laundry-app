@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
-import { getAnnualReport, getDashboardReport, emailOperationalReport, emailAnnualOperationalReport, type DashboardReport, type AnnualReport } from "../../lib/reports-api.js";
+import { getAnnualReport, getDashboardReport, emailOperationalReport, emailAnnualOperationalReport, sendCustomOperationalReport, getOperationalReportConfig, updateOperationalReportConfig, type OperationalReportConfig, type DashboardReport, type AnnualReport } from "../../lib/reports-api.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
 import { downloadExcelXml } from "../../lib/table-export.js";
 import { hasPermission } from "../../lib/permissions.js";
@@ -123,10 +123,14 @@ export function ReportsPage() {
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const canViewReports = hasPermission(user, "reports.view");
   const canManageReports = hasPermission(user, "reports.manage");
+  const queryClient = useQueryClient();
 
   const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
   const [recipientEmail, setRecipientEmail] = useState("");
   const [emailMessage, setEmailMessage] = useState("");
+  const [customDeliveryMessage, setCustomDeliveryMessage] = useState("");
+  const [operationalSchedule, setOperationalSchedule] = useState<OperationalReportConfig | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState("");
   const [from, setFrom] = useState(getFirstDayOfMonth);
   const [to, setTo] = useState(getToday);
   const [appliedRange, setAppliedRange] = useState<{
@@ -142,6 +146,17 @@ export function ReportsPage() {
     queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
     enabled: Boolean(accessToken && user?.businessId && activeBranchId && canViewReports),
   });
+
+  const operationalScheduleQuery = useQuery({
+    queryKey: ["reports", "operational-schedule", user?.businessId],
+    queryFn: () => getOperationalReportConfig({ accessToken }),
+    enabled: Boolean(accessToken && user?.businessId && canManageReports),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (operationalScheduleQuery.data) setOperationalSchedule(operationalScheduleQuery.data);
+  }, [operationalScheduleQuery.data]);
 
   const annualReportQuery = useQuery({
     queryKey: ["reports", "annual", activeBranchId, annualYear],
@@ -168,6 +183,31 @@ export function ReportsPage() {
     onSuccess: () => setEmailMessage("Annual operational report submitted to the email provider."),
     onError: (error) => setEmailMessage(error instanceof Error ? error.message : "Annual report email could not be submitted."),
   });
+
+  const saveOperationalScheduleMutation = useMutation({
+    mutationFn: () => {
+      if (!operationalSchedule) throw new Error("Operational report settings are not loaded.");
+      const { id: _id, businessId: _businessId, createdAt: _createdAt, updatedAt: _updatedAt, ...config } = operationalSchedule;
+      return updateOperationalReportConfig(config, { accessToken });
+    },
+    onSuccess: (config) => {
+      setOperationalSchedule(config);
+      setScheduleMessage("Operational report schedule saved.");
+      queryClient.setQueryData(["reports", "operational-schedule", user?.businessId], config);
+    },
+    onError: (error: Error) => setScheduleMessage(error.message || "Unable to save the operational report schedule."),
+  });
+
+  const customOperationalDeliveryMutation = useMutation({
+    mutationFn: (range: { from: string; to: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
+    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + " email(s) submitted, " + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
+    onError: (error: Error) => setCustomDeliveryMessage(error.message || "The operational report could not be sent to shared recipients."),
+  });
+
+  function updateOperationalSchedule<K extends keyof OperationalReportConfig>(key: K, value: OperationalReportConfig[K]) {
+    setOperationalSchedule((current) => current ? { ...current, [key]: value } : current);
+    setScheduleMessage("");
+  }
 
   const reportQuery = useQuery({
     queryKey: ["reports", "dashboard", activeBranchId, appliedRange],
@@ -231,6 +271,41 @@ export function ReportsPage() {
             <span>{businessDetails.join(" · ")}</span>
           </div>
         </div>
+      )}
+
+      {canManageReports && (
+        <section aria-labelledby="operational-schedule-heading">
+          <h2 id="operational-schedule-heading">Operational report delivery schedule</h2>
+          <p>Scheduled reports are emailed to the enabled shared recipients configured under Finance. Times use the business timezone.</p>
+          {operationalScheduleQuery.isLoading && <p>Loading schedule settings…</p>}
+          {operationalScheduleQuery.isError && <p role="alert">Unable to load operational report schedule.</p>}
+          {operationalSchedule && (
+            <form onSubmit={(event) => { event.preventDefault(); saveOperationalScheduleMutation.mutate(); }}>
+              <label><input type="checkbox" checked={operationalSchedule.enabled} onChange={(event) => updateOperationalSchedule("enabled", event.target.checked)} /> Enable operational report scheduling</label>
+              <fieldset><legend>Daily report</legend>
+                <label><input type="checkbox" checked={operationalSchedule.dailyEnabled} onChange={(event) => updateOperationalSchedule("dailyEnabled", event.target.checked)} /> Enable daily report</label>
+                <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.dailyHour} onChange={(event) => updateOperationalSchedule("dailyHour", Number(event.target.value))} /></label>
+                <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.dailyMinute} onChange={(event) => updateOperationalSchedule("dailyMinute", Number(event.target.value))} /></label>
+              </fieldset>
+              <fieldset><legend>Monthly report</legend>
+                <label><input type="checkbox" checked={operationalSchedule.monthlyEnabled} onChange={(event) => updateOperationalSchedule("monthlyEnabled", event.target.checked)} /> Enable monthly report</label>
+                <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.monthlyDayOfMonth} onChange={(event) => updateOperationalSchedule("monthlyDayOfMonth", Number(event.target.value))} /></label>
+                <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.monthlyHour} onChange={(event) => updateOperationalSchedule("monthlyHour", Number(event.target.value))} /></label>
+                <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.monthlyMinute} onChange={(event) => updateOperationalSchedule("monthlyMinute", Number(event.target.value))} /></label>
+              </fieldset>
+              <fieldset><legend>Annual report</legend>
+                <label><input type="checkbox" checked={operationalSchedule.annualEnabled} onChange={(event) => updateOperationalSchedule("annualEnabled", event.target.checked)} /> Enable annual report</label>
+                <label>Month <input type="number" min="1" max="12" value={operationalSchedule.annualMonth} onChange={(event) => updateOperationalSchedule("annualMonth", Number(event.target.value))} /></label>
+                <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.annualDayOfMonth} onChange={(event) => updateOperationalSchedule("annualDayOfMonth", Number(event.target.value))} /></label>
+                <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.annualHour} onChange={(event) => updateOperationalSchedule("annualHour", Number(event.target.value))} /></label>
+                <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.annualMinute} onChange={(event) => updateOperationalSchedule("annualMinute", Number(event.target.value))} /></label>
+              </fieldset>
+              <p>Email delivery uses the shared Finance recipient list. WhatsApp delivery remains unavailable until an approved staff-report template is configured.</p>
+              <button type="submit" disabled={saveOperationalScheduleMutation.isPending || operationalScheduleQuery.isLoading}>{saveOperationalScheduleMutation.isPending ? "Saving…" : "Save operational schedule"}</button>
+              {scheduleMessage && <p role="status">{scheduleMessage}</p>}
+            </form>
+          )}
+        </section>
       )}
 
       <section aria-labelledby="reports-period-heading">
@@ -327,6 +402,7 @@ export function ReportsPage() {
             >
               Download annual report
             </button>
+            {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: annualYear + "-01-01", to: annualYear + "-12-31" }); }}>Email annual report to shared recipients</button>}
             {canManageReports && (
               <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailAnnualReportMutation.mutate(); }}>
                 <label>
@@ -458,6 +534,8 @@ export function ReportsPage() {
           >
             Download operational report
           </button>
+          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Email custom-period report to shared recipients</button>}
+          {customDeliveryMessage && <p role="status">{customDeliveryMessage}</p>}
           {canManageReports && (
             <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailReportMutation.mutate(); }}>
               <label>
