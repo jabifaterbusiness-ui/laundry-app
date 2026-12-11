@@ -304,7 +304,8 @@ describe("FinancePage", () => {
     expect(await screen.findByText("Gross invoiced")).toBeInTheDocument();
     expect(screen.getByText("₦125,000.00")).toBeInTheDocument();
     expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
-    const profitArticle = screen
+    const financialOverview = screen.getByRole("region", { name: "Financial overview" });
+    const profitArticle = within(financialOverview)
       .getByRole("heading", { name: "Profit / Loss" })
       .closest("article");
 
