@@ -50,6 +50,11 @@ export interface DashboardReport {
     received: number;
     refunded: number;
     netReceived: number;
+    byMethod: { CASH: number; POS: number; TRANSFER: number; PAY_FROM_ACCOUNT: number };
+  };
+  expenses: {
+    total: number;
+    items: Array<{ id: string; description: string; category: string; incurredAt: string; amount: number; reference: string | null; note: string | null }>;
   };
   pickup: {
     pickedUpCount: number;

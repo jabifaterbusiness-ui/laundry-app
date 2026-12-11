@@ -55,6 +55,9 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
     { section: "Payments", item: "Received", value: report.payments.received },
     { section: "Payments", item: "Refunded", value: report.payments.refunded },
     { section: "Payments", item: "Net received", value: report.payments.netReceived },
+    ...Object.entries(report.payments.byMethod).map(([method, amount]) => ({ section: "Payments by method", item: method, value: amount })),
+    { section: "Expenses", item: "Recognized approved expenses", value: report.expenses.total },
+    ...report.expenses.items.map((expense) => ({ section: "Expenses", item: expense.description + " (" + expense.category + ")", value: expense.amount })),
     { section: "Pickup", item: "Picked up garments", value: report.pickup.pickedUpCount },
     { section: "Pickup", item: "Unpicked garments", value: report.pickup.unpickedCount },
     { section: "Customers", item: "Active customers", value: report.customers.active },
@@ -601,6 +604,26 @@ export function ReportsPage() {
             <p><small>Actual payments collected against invoices</small></p>
             <p>Refunds Issued: {formatMoney(report.payments.refunded)}</p>
             <p>Net Payments Retained: {formatMoney(report.payments.netReceived)}</p>
+            <h3>Payments by method</h3>
+            <ul>
+              <li>Cash: {formatMoney(report.payments.byMethod.CASH)}</li>
+              <li>POS: {formatMoney(report.payments.byMethod.POS)}</li>
+              <li>Bank transfer: {formatMoney(report.payments.byMethod.TRANSFER)}</li>
+              <li>Customer account: {formatMoney(report.payments.byMethod.PAY_FROM_ACCOUNT)}</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="expenses-report-heading">
+            <h2 id="expenses-report-heading">Recognized expenses</h2>
+            <p>Total approved expenses: {formatMoney(report.expenses.total)}</p>
+            {report.expenses.items.length === 0 ? <p>No approved expenses were recognized in this period.</p> : (
+              <table>
+                <thead><tr><th>Expense</th><th>Category</th><th>Incurred</th><th>Amount</th><th>Reference</th><th>Notes</th></tr></thead>
+                <tbody>{report.expenses.items.map((expense) => (
+                  <tr key={expense.id}><td>{expense.description}</td><td>{expense.category}</td><td>{formatDate(expense.incurredAt)}</td><td>{formatMoney(expense.amount)}</td><td>{expense.reference || "—"}</td><td>{expense.note || "—"}</td></tr>
+                ))}</tbody>
+              </table>
+            )}
           </section>
 
           <section aria-labelledby="customers-report-heading">

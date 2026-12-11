@@ -170,7 +170,7 @@ export async function getDashboardReport(
 
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
-  const [payments, refunds] = await Promise.all([
+  const [invoicePayments, periodPayments, expenses] = await Promise.all([
     invoiceIds.length
       ? prisma.payment.findMany({
           where: {
@@ -180,32 +180,23 @@ export async function getDashboardReport(
             status: "POSTED",
             ...buildPaymentEndWhere(range),
           },
-          select: {
-            invoiceId: true,
-            amount: true,
-            type: true,
-          },
+          select: { invoiceId: true, amount: true, type: true },
         })
       : Promise.resolve([]),
-
-    prisma.payment.aggregate({
-      where: {
-        businessId: scope.businessId,
-        branchId: scope.branchId,
-        status: "POSTED",
-        type: "REFUND",
-        invoiceId: { in: invoiceIds },
-        ...dateWhere,
-      },
-      _sum: {
-        amount: true,
-      },
+    prisma.payment.findMany({
+      where: { businessId: scope.businessId, branchId: scope.branchId, status: "POSTED", ...dateWhere },
+      select: { amount: true, type: true, method: true },
+    }),
+    prisma.expense.findMany({
+      where: { businessId: scope.businessId, branchId: scope.branchId, status: "APPROVED", ...buildDateWhere(range, "recognizedAt") },
+      select: { id: true, description: true, category: true, incurredAt: true, amount: true, reference: true, note: true },
+      orderBy: { recognizedAt: "desc" },
     }),
   ]);
 
   const netPaidByInvoice = new Map<string, number>();
 
-  for (const payment of payments) {
+  for (const payment of invoicePayments) {
     const current = netPaidByInvoice.get(payment.invoiceId) ?? 0;
 
     netPaidByInvoice.set(
@@ -239,11 +230,19 @@ export async function getDashboardReport(
     0,
   );
 
-  const grossReceived = payments.reduce(
-    (sum, payment) =>
-      sum + (payment.type === "PAYMENT" ? payment.amount : 0),
+  const grossReceived = periodPayments.reduce(
+    (sum, payment) => sum + (payment.type === "PAYMENT" ? payment.amount : 0),
     0,
   );
+  const refundAmount = periodPayments.reduce(
+    (sum, payment) => sum + (payment.type === "REFUND" ? payment.amount : 0),
+    0,
+  );
+  const byMethod = { CASH: 0, POS: 0, TRANSFER: 0, PAY_FROM_ACCOUNT: 0 };
+  for (const payment of periodPayments) {
+    if (payment.type === "PAYMENT") byMethod[payment.method] += payment.amount;
+  }
+  const recognizedExpenseTotal = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   const invoiced = invoiceRows.reduce(
     (sum, row) => sum + row.amount,
@@ -276,7 +275,7 @@ export async function getDashboardReport(
       (!range.to || garment.createdAt <= range.to),
   ).length;
 
-  const refundAmount = refunds._sum.amount ?? 0;
+
 
   const outstandingByYearMonth: Record<
     string,
@@ -354,6 +353,10 @@ export async function getDashboardReport(
     pickupGarments.length > 0
       ? `${pickupGarments.length.toLocaleString()} garments were picked up during the selected period.`
       : "No garment pickup events were recorded during the selected period.",
+
+    recognizedExpenseTotal > 0
+      ? `Approved recognized expenses total ₦${recognizedExpenseTotal.toLocaleString()}.`
+      : "No approved recognized expenses were recorded during the selected period.",
   ];
 
   return {
@@ -380,7 +383,10 @@ export async function getDashboardReport(
       received: grossReceived,
       refunded: refundAmount,
       netReceived: grossReceived - refundAmount,
+      byMethod,
     },
+
+    expenses: { total: recognizedExpenseTotal, items: expenses },
 
     pickup: {
       pickedUpCount: pickupGarments.length,

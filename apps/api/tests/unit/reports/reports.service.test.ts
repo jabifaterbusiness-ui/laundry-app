@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   inventoryMovementCount: vi.fn(),
   garmentFindMany: vi.fn(),
   garmentCount: vi.fn(),
+  expenseFindMany: vi.fn(),
 }));
 
 vi.mock("../../../src/lib/prisma.js", () => ({
@@ -34,6 +35,7 @@ vi.mock("../../../src/lib/prisma.js", () => ({
     inventoryStock: { count: mocks.inventoryStockCount },
     inventoryMovement: { count: mocks.inventoryMovementCount },
     garment: { findMany: mocks.garmentFindMany, count: mocks.garmentCount },
+    expense: { findMany: mocks.expenseFindMany },
   },
 }));
 
@@ -70,6 +72,7 @@ describe("reports.service", () => {
     mocks.garmentFindMany.mockResolvedValue([]);
     mocks.paymentCount.mockResolvedValue(0);
     mocks.garmentCount.mockResolvedValue(0);
+    mocks.expenseFindMany.mockResolvedValue([]);
   });
 
   it("reports payment and pickup events recorded today in the active branch", async () => {
@@ -171,23 +174,22 @@ describe("reports.service", () => {
       },
     ]);
 
-    mocks.paymentFindMany.mockResolvedValue([
-      {
-        invoiceId: "invoice-1",
-        amount: 350000,
-        type: "PAYMENT",
-      },
-      {
-        invoiceId: "invoice-1",
-        amount: 25000,
-        type: "REFUND",
-      },
-      {
-        invoiceId: "invoice-2",
-        amount: 100000,
-        type: "PAYMENT",
-      },
-    ]);
+    mocks.paymentFindMany
+      .mockResolvedValueOnce([
+        { invoiceId: "invoice-1", amount: 350000, type: "PAYMENT" },
+        { invoiceId: "invoice-1", amount: 25000, type: "REFUND" },
+        { invoiceId: "invoice-2", amount: 100000, type: "PAYMENT" },
+      ])
+      .mockResolvedValueOnce([
+        { invoiceId: "invoice-1", amount: 350000, type: "PAYMENT", method: "CASH" },
+        { invoiceId: "invoice-1", amount: 25000, type: "REFUND", method: "POS" },
+        { invoiceId: "invoice-2", amount: 100000, type: "PAYMENT", method: "TRANSFER" },
+        { invoiceId: "old-invoice", amount: 50000, type: "PAYMENT", method: "POS" },
+      ]);
+    mocks.expenseFindMany.mockResolvedValue([{
+      id: "expense-1", description: "Detergent", category: "INVENTORY", incurredAt: new Date("2026-09-08T10:00:00.000Z"),
+      amount: 70000, reference: "SUP-77", note: "Bulk detergent",
+    }]);
 
     mocks.paymentAggregate.mockResolvedValue({
       _sum: { amount: 25000 },
@@ -256,10 +258,16 @@ describe("reports.service", () => {
     });
 
     expect(result.payments).toEqual({
-      received: 450000,
+      received: 500000,
       refunded: 25000,
-      netReceived: 425000,
+      netReceived: 475000,
+      byMethod: { CASH: 350000, POS: 50000, TRANSFER: 100000, PAY_FROM_ACCOUNT: 0 },
     });
+    expect(result.expenses).toEqual({
+      total: 70000,
+      items: [{ id: "expense-1", description: "Detergent", category: "INVENTORY", incurredAt: new Date("2026-09-08T10:00:00.000Z"), amount: 70000, reference: "SUP-77", note: "Bulk detergent" }],
+    });
+    expect(mocks.expenseFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ businessId: "business-1", branchId: "branch-1", status: "APPROVED" }) }));
   });
 
   it("excludes void invoices from collection reporting", async () => {
