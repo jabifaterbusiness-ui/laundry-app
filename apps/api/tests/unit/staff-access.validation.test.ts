@@ -29,7 +29,7 @@ describe("staff access policy validation", () => {
     }).success).toBe(false);
     expect(staffAccessPolicyUpdateSchema.safeParse({
       ...overnightPolicy,
-      staff: [{ ...overnightPolicy.staff[0], startTime: "08:00", endTime: "08:00" }],
+      staff: [{ userId: "11111111-1111-4111-8111-111111111111", enabled: true, startTime: "08:00", endTime: "08:00", blockedUntil: null }],
     }).success).toBe(false);
   });
 });
