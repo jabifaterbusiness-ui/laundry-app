@@ -55,7 +55,7 @@ export async function getFinancialStatement(
         status: "ISSUED",
         createdAt: {
           gte: range.from,
-          lte: range.to,
+          lt: range.to,
         },
       },
       select: {
@@ -192,7 +192,7 @@ export async function getFinancialStatement(
   return {
     period: {
       from: range.from,
-      to: range.to,
+      to: new Date(range.to.getTime() - 1),
     },
 
     revenue: {
