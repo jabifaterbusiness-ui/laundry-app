@@ -265,6 +265,10 @@ async function loadTestWorkspaceState(branchId = "branch-a") {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  // Finish Zustand persistence rehydration before injecting the in-memory
+  // offline workspace key; otherwise late rehydration can replace that key
+  // between save and restore and make AES-GCM snapshots appear corrupt.
+  await useAuthStore.persist.rehydrate();
   localStorage.removeItem(
     "laundry-app:sos-workspaces:business-a:user-a:branch-a",
   );
