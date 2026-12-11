@@ -102,6 +102,8 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
             return next(sessionError);
           }
         }
+      } else if (!(error instanceof AppError) || error.statusCode !== 403) {
+        return next(error);
       }
       try {
         await prisma.refreshToken.updateMany({
