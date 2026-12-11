@@ -12,8 +12,8 @@ describe("isWithinStaffSchedule", () => {
   it("uses the business timezone and inclusive opening/exclusive closing boundary", () => {
     expect(isWithinStaffSchedule(weekday, new Date("2026-12-14T06:59:00.000Z"), "Africa/Lagos")).toBe(false);
     expect(isWithinStaffSchedule(weekday, new Date("2026-12-14T07:00:00.000Z"), "Africa/Lagos")).toBe(true);
-    expect(isWithinStaffSchedule(weekday, new Date("2026-12-14T19:59:00.000Z"), "Africa/Lagos")).toBe(true);
-    expect(isWithinStaffSchedule(weekday, new Date("2026-12-14T20:00:00.000Z"), "Africa/Lagos")).toBe(false);
+    expect(isWithinStaffSchedule(weekday, new Date("2026-12-14T18:59:00.000Z"), "Africa/Lagos")).toBe(true);
+    expect(isWithinStaffSchedule(weekday, new Date("2026-12-14T19:00:00.000Z"), "Africa/Lagos")).toBe(false);
   });
 
   it("keeps overnight access open after midnight based on the start day", () => {
