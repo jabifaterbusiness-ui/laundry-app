@@ -163,8 +163,9 @@ describe("UsersPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Staff access windows" })).toBeInTheDocument();
     expect(getStaffAccessPolicyMock).toHaveBeenCalledWith("test-token", "branch-1");
+    const defaultHoursToggle = await screen.findByLabelText("Enforce default staff access hours");
 
-    fireEvent.click(screen.getByLabelText("Enforce default staff access hours"));
+    fireEvent.click(defaultHoursToggle);
     fireEvent.change(screen.getByLabelText("Access starts"), {
       target: { value: "08:00" },
     });
