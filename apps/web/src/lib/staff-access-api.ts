@@ -68,3 +68,10 @@ export function updateStaffAccessPolicy(
     body: JSON.stringify(input),
   });
 }
+
+export function getStaffAccessStatus(accessToken: string, branchId: string) {
+  return apiFetch<{ allowed: boolean }>("/staff-access/me", {
+    accessToken,
+    branchId,
+  });
+}
