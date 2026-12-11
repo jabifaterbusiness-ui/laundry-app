@@ -110,6 +110,16 @@ export async function updateFinancialStatementConfig(
   actorUserId: string,
   correlationId: string | null,
 ) {
+  if (input.whatsappEnabled || input.dailyWhatsappEnabled || input.annualWhatsappEnabled) {
+    const connection = await prisma.whatsAppBusinessConnection.findUnique({
+      where: { businessId },
+      select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
+    });
+    if (connection?.status !== "CONNECTED" || !connection.staffReportTemplateName || !connection.staffReportTemplateLanguage) {
+      throw new AppError("Connect WhatsApp and select an approved staff-report template under Communications before enabling WhatsApp statement delivery", 422);
+    }
+  }
+
   const config = await prisma.financialStatementConfig.upsert({
     where: { businessId },
     create: {
