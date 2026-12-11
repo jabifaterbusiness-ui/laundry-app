@@ -277,6 +277,46 @@ describe("ReportsPage", () => {
     );
   });
 
+  it("applies daily, monthly and annual operational report presets to the query", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Total orders: 12");
+    const today = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const todayValue = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    const monthStart = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
+    const yearStart = `${today.getFullYear()}-01-01`;
+    const branchId = "33333333-3333-4333-8333-333333333333";
+
+    await user.click(screen.getByRole("button", { name: "Daily" }));
+    await waitFor(() => {
+      expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
+        { from: todayValue, to: todayValue },
+        { accessToken: "test-token" },
+        branchId,
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    await waitFor(() => {
+      expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
+        { from: monthStart, to: todayValue },
+        { accessToken: "test-token" },
+        branchId,
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Annual" }));
+    await waitFor(() => {
+      expect(reportsApi.getDashboardReport).toHaveBeenLastCalledWith(
+        { from: yearStart, to: todayValue },
+        { accessToken: "test-token" },
+        branchId,
+      );
+    });
+  });
+
   it("applies a selected date range", async () => {
     const user = userEvent.setup();
     renderPage();
