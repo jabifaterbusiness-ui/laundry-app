@@ -258,3 +258,84 @@ export function removeUserFromBranch(
     accessToken,
   });
 }
+
+
+export type StaffAccessScope = "BUSINESS" | "BRANCH" | "USER";
+
+export interface StaffAccessPolicy {
+  id: string;
+  businessId: string;
+  branchId: string | null;
+  userId: string | null;
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+  isEnabled: boolean;
+  branch?: { id: string; name: string } | null;
+  user?: { id: string; fullName: string; email: string } | null;
+}
+
+export interface StaffAccessOverride {
+  id: string;
+  userId: string;
+  branchId: string | null;
+  startsAt: string;
+  endsAt: string;
+  isAllowed: boolean;
+  reason: string;
+  user?: { id: string; fullName: string; email: string };
+  branch?: { id: string; name: string } | null;
+}
+
+export interface StaffAccessData {
+  schedules: StaffAccessPolicy[];
+  overrides: StaffAccessOverride[];
+}
+
+export function listStaffAccessPolicies(accessToken: string) {
+  return apiFetch<StaffAccessData>("/users/staff-access", { accessToken });
+}
+
+export function saveStaffAccessPolicy(
+  input: {
+    scope: StaffAccessScope;
+    branchId?: string;
+    userId?: string;
+    daysOfWeek: number[];
+    startTime: string;
+    endTime: string;
+    isEnabled: boolean;
+  },
+  accessToken: string,
+) {
+  return apiFetch<StaffAccessPolicy>("/users/staff-access", {
+    method: "PUT",
+    accessToken,
+    body: JSON.stringify(input),
+  });
+}
+
+export function createStaffAccessOverride(
+  userId: string,
+  input: {
+    branchId?: string;
+    startsAt: string;
+    endsAt: string;
+    isAllowed: boolean;
+    reason: string;
+  },
+  accessToken: string,
+) {
+  return apiFetch<StaffAccessOverride>(`/users/${userId}/access-overrides`, {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify(input),
+  });
+}
+
+export function revokeStaffAccessOverride(overrideId: string, accessToken: string) {
+  return apiFetch<{ id: string; revokedAt: string }>(`/users/access-overrides/${overrideId}/revoke`, {
+    method: "PATCH",
+    accessToken,
+  });
+}
