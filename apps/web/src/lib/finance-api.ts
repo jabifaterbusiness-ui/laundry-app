@@ -54,6 +54,13 @@ export interface FinancialStatement {
     amount: number;
     type: "PROFIT" | "LOSS";
   };
+  collection: {
+    invoiceCount: number;
+    invoiceAmount: number;
+    collectedAmount: number;
+    outstandingAmount: number;
+    collectionRate: number;
+  };
   detail: {
     invoices: Array<{
       id: string;
