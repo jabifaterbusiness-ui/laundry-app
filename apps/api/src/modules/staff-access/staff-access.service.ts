@@ -47,7 +47,7 @@ type AccessWindowOverride = {
 
 export function evaluateStaffAccessDecision(input: {
   business: BusinessAccessWindow | null;
-  user: { staffAccessBlockedUntil: Date | null } | null;
+  user: { staffAccessBlockedUntil: Date | null; securityRole?: string } | null;
   branch?: AccessWindowOverride | null;
   userBranch?: AccessWindowOverride | null;
   now?: Date;
@@ -60,6 +60,10 @@ export function evaluateStaffAccessDecision(input: {
       allowed: false as const,
       message: "Your staff access could not be verified. Contact management.",
     };
+  }
+
+  if (user.securityRole === "BUSINESS_OWNER" || user.securityRole === "PLATFORM_ADMIN") {
+    return { allowed: true as const };
   }
 
   if (user.staffAccessBlockedUntil && now < user.staffAccessBlockedUntil) {
@@ -132,7 +136,7 @@ export async function getStaffAccessDecision(input: {
     }),
     prisma.user.findFirst({
       where: { id: input.userId, businessId: input.businessId },
-      select: { staffAccessBlockedUntil: true },
+      select: { staffAccessBlockedUntil: true, securityRole: true },
     }),
     input.branchId
       ? prisma.userBranch.findUnique({
@@ -196,7 +200,7 @@ export async function getStaffAccessPolicy(businessId: string, branchId: string)
     prisma.userBranch.findMany({
       where: {
         branchId,
-        user: { businessId, isActive: true, deletedAt: null },
+        user: { businessId, isActive: true, deletedAt: null, securityRole: { not: "BUSINESS_OWNER" } },
       },
       select: {
         staffAccessWindowEnabled: true,
@@ -209,6 +213,7 @@ export async function getStaffAccessPolicy(businessId: string, branchId: string)
             email: true,
             role: true,
             staffAccessBlockedUntil: true,
+            securityRole: true,
           },
         },
       },
