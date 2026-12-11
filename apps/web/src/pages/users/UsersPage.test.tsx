@@ -411,7 +411,7 @@ describe("UsersPage", () => {
 
     renderUsers();
 
-    await screen.findByRole("row", { name: /John Staff john@example.com — john\\.staff Laundry Supervisor/i });
+    await screen.findByRole("row", { name: /John Staff john@example.com — john\.staff Laundry Supervisor/i });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Deactivate" }),
