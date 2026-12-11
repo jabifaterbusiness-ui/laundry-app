@@ -94,12 +94,14 @@ const report = {
     stockItems: 31,
     movements: 76,
   },
+  expenses: { total: 0, items: [] },
   pickup: {
     pickedUpCount: 70,
     unpickedCount: 30,
     totalGarments: 100,
   },
   managementInsights: [],
+  managementRecommendations: [],
 };
 
 function renderDashboard() {
