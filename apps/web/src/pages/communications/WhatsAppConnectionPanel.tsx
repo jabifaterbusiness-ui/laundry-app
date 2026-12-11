@@ -5,6 +5,7 @@ import {
   disconnectWhatsAppConnection,
   getWhatsAppConnection,
   saveWhatsAppReceiptTemplate,
+  saveWhatsAppStaffReportTemplate,
 } from "../../lib/communications-api.js";
 import { getApprovedWhatsAppTemplates } from "../../lib/whatsapp-inbox-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
@@ -28,6 +29,7 @@ export function WhatsAppConnectionPanel() {
   const [sdkReady, setSdkReady] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [receiptTemplateSelection, setReceiptTemplateSelection] = useState("");
+  const [staffReportTemplateSelection, setStaffReportTemplateSelection] = useState("");
   const codeRef = useRef<string | null>(null);
   const assetRef = useRef<SignupAsset | null>(null);
   const submittedRef = useRef(false);
@@ -44,7 +46,7 @@ export function WhatsAppConnectionPanel() {
     enabled: Boolean(accessToken && businessId && connectionQuery.data?.connection?.status === "CONNECTED"),
   });
 
-  useEffect(() => { codeRef.current = null; assetRef.current = null; submittedRef.current = false; setSdkReady(false); setFeedback(""); setReceiptTemplateSelection(""); }, [businessId]);
+  useEffect(() => { codeRef.current = null; assetRef.current = null; submittedRef.current = false; setSdkReady(false); setFeedback(""); setReceiptTemplateSelection(""); setStaffReportTemplateSelection(""); }, [businessId]);
   useEffect(() => {
     const connection = connectionQuery.data?.connection;
     setReceiptTemplateSelection(
@@ -53,6 +55,15 @@ export function WhatsAppConnectionPanel() {
         : "",
     );
   }, [businessId, connectionQuery.data?.connection?.receiptTemplateName, connectionQuery.data?.connection?.receiptTemplateLanguage]);
+
+  useEffect(() => {
+    const connection = connectionQuery.data?.connection;
+    setStaffReportTemplateSelection(
+      connection?.staffReportTemplateName && connection.staffReportTemplateLanguage
+        ? `${connection.staffReportTemplateName}|${connection.staffReportTemplateLanguage}`
+        : "",
+    );
+  }, [businessId, connectionQuery.data?.connection?.staffReportTemplateName, connectionQuery.data?.connection?.staffReportTemplateLanguage]);
 
   const receiptTemplateMutation = useMutation({
     mutationFn: () => {
@@ -69,6 +80,23 @@ export function WhatsAppConnectionPanel() {
       await queryClient.invalidateQueries({ queryKey: ["whatsapp", "connection", businessId] });
     },
     onError: (error) => setFeedback(error instanceof Error ? error.message : "Unable to save the receipt template."),
+  });
+
+  const staffReportTemplateMutation = useMutation({
+    mutationFn: () => {
+      const selected = approvedTemplatesQuery.data?.data.find((template) =>
+        `${template.name}|${template.language}` === staffReportTemplateSelection,
+      );
+      return saveWhatsAppStaffReportTemplate({
+        templateName: selected?.name ?? null,
+        language: selected?.language ?? null,
+      }, { accessToken });
+    },
+    onSuccess: async () => {
+      setFeedback("WhatsApp staff-report template settings saved.");
+      await queryClient.invalidateQueries({ queryKey: ["whatsapp", "connection", businessId] });
+    },
+    onError: (error) => setFeedback(error instanceof Error ? error.message : "Unable to save the staff-report template."),
   });
 
   const connectMutation = useMutation({
@@ -264,6 +292,40 @@ export function WhatsAppConnectionPanel() {
             style={{ marginTop: 10, border: 0, borderRadius: 9, padding: "9px 14px", background: "#0f766e", color: "#fff", fontWeight: 700 }}
           >
             {receiptTemplateMutation.isPending ? "Saving…" : "Save receipt template"}
+          </button>
+        </div>
+      ) : null}
+      {connection ? (
+        <div style={{ marginTop: 14, padding: 14, border: "1px solid #dbeafe", borderRadius: 12, background: "#fff" }}>
+          <h3 style={{ margin: "0 0 6px" }}>Financial and operational report delivery</h3>
+          <p style={{ margin: "0 0 10px", color: "#64748b", fontSize: 13 }}>
+            Choose an approved UTILITY template with an IMAGE header and exactly four body variables. LaundryAngel attaches the complete branded report image and fills the text variables in this order: business name, report type, reporting period, and summary.
+          </p>
+          <label style={{ display: "block" }}>
+            Approved staff-report template
+            <select
+              value={staffReportTemplateSelection}
+              onChange={(event) => setStaffReportTemplateSelection(event.target.value)}
+              style={{ display: "block", width: "100%", marginTop: 6, padding: 9 }}
+            >
+              <option value="">Choose a staff-report template</option>
+              {(approvedTemplatesQuery.data?.data ?? [])
+                .filter((template) => template.category === "UTILITY" && template.headerFormat === "IMAGE" && template.bodyVariableCount === 4)
+                .map((template) => (
+                  <option key={template.id} value={`${template.name}|${template.language}`}>
+                    {template.name} · {template.language}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {!staffReportTemplateSelection && <small style={{ display: "block", color: "#b45309", marginTop: 6 }}>WhatsApp report delivery stays unavailable until an approved staff-report template is selected here and each recipient has recorded consent.</small>}
+          <button
+            type="button"
+            disabled={staffReportTemplateMutation.isPending || approvedTemplatesQuery.isLoading || !staffReportTemplateSelection}
+            onClick={() => staffReportTemplateMutation.mutate()}
+            style={{ marginTop: 10, border: 0, borderRadius: 9, padding: "9px 14px", background: "#0f766e", color: "#fff", fontWeight: 700 }}
+          >
+            {staffReportTemplateMutation.isPending ? "Saving…" : "Save staff-report template"}
           </button>
         </div>
       ) : null}
