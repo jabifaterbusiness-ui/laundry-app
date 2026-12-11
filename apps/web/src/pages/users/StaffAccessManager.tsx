@@ -72,8 +72,8 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
   const overrideMutation = useMutation({
     mutationFn: () => createStaffAccessOverride(overrideUserId, {
       ...(overrideBranchId ? { branchId: overrideBranchId } : {}),
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: new Date(endsAt).toISOString(),
+      startsAt,
+      endsAt,
       isAllowed,
       reason,
     }, accessToken),
@@ -169,7 +169,7 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
   return (
     <section aria-label="Staff access scheduling">
       <h2>Staff access hours and scheduled logout</h2>
-      <p>Set the business default, branch hours, or individual staff hours. More specific settings override broader settings. Recurring times use the business timezone; overnight windows and daylight-saving changes are supported.</p>
+      <p>Set the business default, branch hours, or individual staff hours. More specific settings override broader settings. All times use the business timezone ({policiesQuery.data?.timezone ?? "loading"}); overnight windows and daylight-saving changes are supported.</p>
 
       {policiesQuery.isLoading ? <p>Loading staff access settings...</p> : null}
       {policiesQuery.isError ? <p role="alert">Unable to load staff access settings.</p> : null}
@@ -277,7 +277,7 @@ export function StaffAccessManager({ accessToken, users, branches }: Props) {
           <ul>
             {overrides.map((override) => (
               <li key={override.id}>
-                {override.user?.fullName ?? "Staff"} — {override.isAllowed ? "temporary access grant" : "temporary lockout"} — {new Date(override.startsAt).toLocaleString()} to {new Date(override.endsAt).toLocaleString()} — {override.reason}
+                {override.user?.fullName ?? "Staff"} — {override.isAllowed ? "temporary access grant" : "temporary lockout"} — {new Intl.DateTimeFormat(undefined, { timeZone: policiesQuery.data?.timezone ?? "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }).format(new Date(override.startsAt))} to {new Intl.DateTimeFormat(undefined, { timeZone: policiesQuery.data?.timezone ?? "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }).format(new Date(override.endsAt))} — {override.reason}
                 <button type="button" disabled={revokeMutation.isPending} onClick={() => revokeMutation.mutate(override.id)}>Revoke</button>
               </li>
             ))}
