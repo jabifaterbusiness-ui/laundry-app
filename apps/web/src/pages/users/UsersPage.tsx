@@ -34,7 +34,6 @@ export function UsersPage() {
   const currentUser = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
 
-  const isOwner = currentUser?.securityRole === "BUSINESS_OWNER";
   const canView = hasPermission(currentUser, "users.view");
   const canCreate = hasPermission(currentUser, "users.create");
   const canUpdate = hasPermission(currentUser, "users.update");
@@ -73,7 +72,7 @@ export function UsersPage() {
 
   const branchesQuery = useQuery({
     queryKey: ["branches", "active"],
-    enabled: isOwner,
+    enabled: canUpdate,
     queryFn: () => listBranches(accessToken ?? ""),
   });
 
