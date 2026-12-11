@@ -1,0 +1,37 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ApiError } from "../../lib/api-client.js";
+import { getStaffAccessStatus } from "../../lib/staff-access-api.js";
+import { useAuthStore } from "../../state/auth-store.js";
+
+/**
+ * Re-check the active branch access window periodically so an idle session
+ * is signed out shortly after management's scheduled logout time. API
+ * middleware remains authoritative and enforces the window on every request.
+ */
+export function StaffAccessSessionManager() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const activeBranchId = useAuthStore((state) => state.activeBranchId);
+  const clearSession = useAuthStore((state) => state.clearSession);
+
+  const accessStatusQuery = useQuery({
+    queryKey: ["staff-access-session", activeBranchId],
+    queryFn: () => getStaffAccessStatus(accessToken ?? "", activeBranchId ?? ""),
+    enabled: Boolean(accessToken && activeBranchId),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const error = accessStatusQuery.error;
+    if (
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.message.toLowerCase().includes("staff access")
+    ) {
+      clearSession();
+    }
+  }, [accessStatusQuery.error, clearSession]);
+
+  return null;
+}
