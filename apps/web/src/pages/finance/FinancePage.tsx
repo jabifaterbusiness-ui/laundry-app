@@ -542,14 +542,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     setDeliveryHour(String(deliveryConfig.hour));
     setDeliveryMinute(String(deliveryConfig.minute));
     setDeliveryEmailEnabled(deliveryConfig.emailEnabled);
-    setDeliveryWhatsappEnabled(false);
+    setDeliveryWhatsappEnabled(deliveryConfig.whatsappEnabled);
     setAnnualDeliveryEnabled(deliveryConfig.annualEnabled);
     setAnnualDeliveryMonth(String(deliveryConfig.annualMonth));
     setAnnualDeliveryDay(String(deliveryConfig.annualDayOfMonth));
     setAnnualDeliveryHour(String(deliveryConfig.annualHour));
     setAnnualDeliveryMinute(String(deliveryConfig.annualMinute));
     setAnnualDeliveryEmailEnabled(deliveryConfig.annualEmailEnabled);
-    setAnnualDeliveryWhatsappEnabled(false);
+    setAnnualDeliveryWhatsappEnabled(deliveryConfig.annualWhatsappEnabled);
   }, [deliveryConfig, deliveryConfigMutation.isPending]);
 
   useLayoutEffect(() => {
