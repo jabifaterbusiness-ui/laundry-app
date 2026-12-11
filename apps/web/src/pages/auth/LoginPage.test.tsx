@@ -46,7 +46,7 @@ describe("LoginPage", () => {
     );
 
     expect(screen.getByText(/can be unlocked after a page reload or browser restart/i)).toBeInTheDocument();
-    expect(screen.getByText(/does not delete saved drafts or queued work/i)).toBeInTheDocument();
+    expect(screen.getByText(/saved drafts and queued work are retained/i)).toBeInTheDocument();
     expect(screen.getByText(/current account, business, branch, and permissions are checked before any sync/i)).toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /unlock saved workspace offline/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/connect and sign in online/i);
-    expect(screen.getByRole("alert")).toHaveTextContent(/does not delete saved drafts or queued work/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/saved drafts and queued work are retained/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/current account, business, branch, and permissions/i);
     expect(password).toHaveValue("");
   });
