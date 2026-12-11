@@ -3,7 +3,7 @@ import {
   requireAuth,
   requireBusinessContext,
 } from "../auth/auth.middleware.js";
-import { requirePermission } from "../../middleware/permissions.js";
+import { requireAnyPermission, requirePermission } from "../../middleware/permissions.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
 import {
   getBranding,
@@ -24,7 +24,7 @@ businessesRouter.use(
 
 businessesRouter.get(
   "/branding",
-  requirePermission("business.view"),
+  requireAnyPermission(["business.view", "reports.view"]),
   asyncHandler(getBranding),
 );
 
