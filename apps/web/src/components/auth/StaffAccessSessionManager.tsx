@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
 import { getStaffAccessStatus } from "../../lib/staff-access-api.js";
+import { revokeSession } from "../../lib/auth-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
 /**
@@ -11,6 +12,7 @@ import { useAuthStore } from "../../state/auth-store.js";
  */
 export function StaffAccessSessionManager() {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const refreshToken = useAuthStore((state) => state.refreshToken);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const clearSession = useAuthStore((state) => state.clearSession);
   const user = useAuthStore((state) => state.user);
@@ -32,13 +34,19 @@ export function StaffAccessSessionManager() {
       error.message.toLowerCase().includes("staff access")
     ) {
       window.alert(error.message);
-      if (error.status === 401 || (user?.branches.length ?? 0) <= 1) {
+      if (error.status === 401) {
         clearSession();
+      } else if ((user?.branches.length ?? 0) <= 1) {
+        if (refreshToken) {
+          void revokeSession(refreshToken).catch(() => undefined).finally(clearSession);
+        } else {
+          clearSession();
+        }
       } else {
         setActiveBranch(null);
       }
     }
-  }, [accessStatusQuery.error, clearSession, setActiveBranch, user?.branches.length]);
+  }, [accessStatusQuery.error, clearSession, refreshToken, setActiveBranch, user?.branches.length]);
 
   return null;
 }
