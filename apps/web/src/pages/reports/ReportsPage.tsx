@@ -222,6 +222,7 @@ export function ReportsPage() {
       <p>
         Business performance and operational summary for the selected branch.
       </p>
+      <p role="note">Email and download delivery are available. WhatsApp report delivery remains disabled until an approved operational-report message template is configured.</p>
       {branding && (
         <div className="reports-business-branding">
           {branding.logoUrl && <img src={branding.logoUrl} alt={`${branding.name} logo`} />}
