@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
-import { getAnnualReport, getDashboardReport } from "../../lib/reports-api.js";
+import { getAnnualReport, getDashboardReport, type DashboardReport, type AnnualReport } from "../../lib/reports-api.js";
+import { getBusinessBranding } from "../../lib/businesses-api.js";
+import { downloadExcelXml } from "../../lib/table-export.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
@@ -17,14 +19,102 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString();
 }
 
+function dateInputValue(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function getToday() {
-  return new Date().toISOString().slice(0, 10);
+  return dateInputValue(new Date());
 }
 
 function getFirstDayOfMonth() {
   const date = new Date();
   date.setDate(1);
-  return date.toISOString().slice(0, 10);
+  return dateInputValue(date);
+}
+
+function getFirstDayOfYear() {
+  const date = new Date();
+  return dateInputValue(new Date(date.getFullYear(), 0, 1));
+}
+
+type ReportExportRow = { section: string; item: string; value: string | number };
+
+function exportOperationalReport(report: DashboardReport, businessName: string, businessDetails: string[]) {
+  const rows: ReportExportRow[] = [
+    { section: "Business", item: "Name", value: businessName },
+    ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
+    { section: "Period", item: "From", value: report.period.from ?? "All available data" },
+    { section: "Period", item: "To", value: report.period.to ?? "All available data" },
+    { section: "Orders", item: "Total orders", value: report.orders.total },
+    { section: "Invoices", item: "Invoice count", value: report.invoices.total },
+    { section: "Invoices", item: "Total invoice value", value: report.invoices.totalAmount },
+    { section: "Invoices", item: "Outstanding balance", value: report.invoices.outstandingAmount },
+    { section: "Invoices", item: "Collected amount", value: report.invoices.collectedAmount },
+    { section: "Invoices", item: "Collection rate (%)", value: report.invoices.collectionRate },
+    { section: "Payments", item: "Received", value: report.payments.received },
+    { section: "Payments", item: "Refunded", value: report.payments.refunded },
+    { section: "Payments", item: "Net received", value: report.payments.netReceived },
+    { section: "Pickup", item: "Picked up garments", value: report.pickup.pickedUpCount },
+    { section: "Pickup", item: "Unpicked garments", value: report.pickup.unpickedCount },
+    { section: "Customers", item: "Active customers", value: report.customers.active },
+    { section: "Inventory", item: "Stock items", value: report.inventory.stockItems },
+    { section: "Inventory", item: "Movements", value: report.inventory.movements },
+  ];
+  for (const invoice of report.invoices.collectionStatement) {
+    rows.push({ section: "Invoice collection", item: invoice.invoiceNumber, value: invoice.collected });
+  }
+  for (const insight of report.managementInsights) {
+    rows.push({ section: "Management insight", item: insight, value: "" });
+  }
+  const from = report.period.from?.slice(0, 10) ?? "all";
+  const to = report.period.to?.slice(0, 10) ?? "data";
+  downloadExcelXml(
+    `${businessName} Operational Report — ${from} to ${to}`,
+    `Operational_Report_${from}_${to}`,
+    [
+      { header: "Section", value: (row) => row.section },
+      { header: "Item", value: (row) => row.item },
+      { header: "Value", value: (row) => row.value },
+    ],
+    rows,
+  );
+}
+
+function exportAnnualOperationalReport(report: AnnualReport, businessName: string, businessDetails: string[]) {
+  const rows: ReportExportRow[] = [
+    { section: "Business", item: "Name", value: businessName },
+    ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
+    { section: "Period", item: "Year", value: report.period.year },
+    { section: "Revenue", item: "Gross invoiced", value: report.revenue.grossInvoiced },
+    { section: "Revenue", item: "Refunds", value: report.revenue.refunds },
+    { section: "Revenue", item: "Net revenue", value: report.revenue.netRevenue },
+    { section: "Expenses", item: "Total expenses", value: report.expenses.total },
+    { section: "Profit / Loss", item: report.profitOrLoss.type, value: report.profitOrLoss.amount },
+    { section: "Collection", item: "Invoice count", value: report.collection.annualInvoiceCount },
+    { section: "Collection", item: "Invoice amount", value: report.collection.annualInvoiceAmount },
+    { section: "Collection", item: "Collected amount", value: report.collection.annualCollectedAmount },
+    { section: "Collection", item: "Outstanding balance", value: report.collection.yearEndOutstandingAmount },
+    { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
+  ];
+  for (const month of report.monthlyTrend) {
+    rows.push({ section: "Monthly trend", item: `${month.month} revenue`, value: month.netRevenue });
+    rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
+    rows.push({ section: "Monthly trend", item: `${month.month} profit / loss`, value: month.profitOrLoss });
+  }
+  for (const insight of report.managementInsights) {
+    rows.push({ section: "Management insight", item: insight, value: "" });
+  }
+  downloadExcelXml(
+    `${businessName} Annual Operational Report — ${report.period.year}`,
+    `Annual_Operational_Report_${report.period.year}`,
+    [
+      { header: "Section", value: (row) => row.section },
+      { header: "Item", value: (row) => row.item },
+      { header: "Value", value: (row) => row.value },
+    ],
+    rows,
+  );
 }
 
 export function ReportsPage() {
@@ -42,6 +132,12 @@ export function ReportsPage() {
   }>({
     from: getFirstDayOfMonth(),
     to: getToday(),
+  });
+
+  const brandingQuery = useQuery({
+    queryKey: ["reports", "business-branding", user?.businessId, activeBranchId],
+    queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && user?.businessId && activeBranchId && canViewReports),
   });
 
   const annualReportQuery = useQuery({
@@ -86,6 +182,21 @@ export function ReportsPage() {
   }
 
   const report = reportQuery.data;
+  const branding = brandingQuery.data;
+  const businessName = branding?.name ?? "LaundryAngel";
+  const businessDetails = [branding?.address, branding?.phone, branding?.email, branding?.website].filter((value): value is string => Boolean(value));
+
+  function applyPreset(preset: "daily" | "monthly" | "annual") {
+    const today = getToday();
+    const range = preset === "daily"
+      ? { from: today, to: today }
+      : preset === "monthly"
+        ? { from: getFirstDayOfMonth(), to: today }
+        : { from: getFirstDayOfYear(), to: today };
+    setFrom(range.from);
+    setTo(range.to);
+    setAppliedRange(range);
+  }
 
   return (
     <main>
@@ -93,9 +204,24 @@ export function ReportsPage() {
       <p>
         Business performance and operational summary for the selected branch.
       </p>
+      {branding && (
+        <div className="reports-business-branding">
+          {branding.logoUrl && <img src={branding.logoUrl} alt={`${branding.name} logo`} />}
+          <div>
+            <strong>{branding.name}</strong>
+            <span>{businessDetails.join(" · ")}</span>
+          </div>
+        </div>
+      )}
 
       <section aria-labelledby="reports-period-heading">
         <h2 id="reports-period-heading">Report period</h2>
+        <div className="reports-period-presets" aria-label="Report period presets">
+          <button type="button" onClick={() => applyPreset("daily")}>Daily</button>
+          <button type="button" onClick={() => applyPreset("monthly")}>Monthly</button>
+          <button type="button" onClick={() => applyPreset("annual")}>Annual</button>
+          <span>Or choose a custom date range.</span>
+        </div>
 
         <form onSubmit={applyDateRange}>
           <label>
@@ -176,6 +302,12 @@ export function ReportsPage() {
             <p>
               {annualReportQuery.data.period.year} financial report for the selected branch.
             </p>
+            <button
+              type="button"
+              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails)}
+            >
+              Download annual report
+            </button>
 
             <h3>Annual financial summary</h3>
             <p>
@@ -290,6 +422,12 @@ export function ReportsPage() {
             Showing {formatDate(report.period.from)} to{" "}
             {formatDate(report.period.to)}
           </p>
+          <button
+            type="button"
+            onClick={() => exportOperationalReport(report, businessName, businessDetails)}
+          >
+            Download operational report
+          </button>
 
           <section aria-labelledby="orders-report-heading">
             <h2 id="orders-report-heading">Orders</h2>
