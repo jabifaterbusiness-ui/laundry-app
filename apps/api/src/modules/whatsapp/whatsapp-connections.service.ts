@@ -38,6 +38,7 @@ export async function getWhatsAppConnectionStatus(businessId: string) {
       verifiedName: true, status: true, connectedAt: true, tokenExpiresAt: true,
       lastVerifiedAt: true, lastError: true,
       receiptTemplateName: true, receiptTemplateLanguage: true,
+      staffReportTemplateName: true, staffReportTemplateLanguage: true,
     },
   });
   const requiredSettings = [
@@ -93,6 +94,40 @@ export async function updateWhatsAppReceiptTemplate(
     where: { businessId },
     data: { receiptTemplateName: selected.name, receiptTemplateLanguage: selected.language },
     select: { receiptTemplateName: true, receiptTemplateLanguage: true },
+  });
+}
+
+export async function updateWhatsAppStaffReportTemplate(
+  businessId: string,
+  templateName: string | null,
+  language: string | null,
+) {
+  if (templateName === null && language === null) {
+    return prisma.whatsAppBusinessConnection.update({
+      where: { businessId },
+      data: { staffReportTemplateName: null, staffReportTemplateLanguage: null },
+      select: { staffReportTemplateName: true, staffReportTemplateLanguage: true },
+    });
+  }
+  if (!templateName?.trim() || !language?.trim()) {
+    throw new AppError("Choose both an approved staff-report template and its language", 422);
+  }
+  const connection = await prisma.whatsAppBusinessConnection.findUnique({
+    where: { businessId },
+    select: { status: true },
+  });
+  if (!connection || connection.status !== "CONNECTED") {
+    throw new AppError("Connect this business's WhatsApp number before choosing a staff-report template", 409);
+  }
+  const templates = await listApprovedWhatsAppTemplates(businessId);
+  const selected = templates.find((item) => item.name === templateName && item.language === language);
+  if (!selected || selected.category !== "UTILITY" || selected.headerFormat !== "IMAGE" || selected.bodyVariableCount !== 4) {
+    throw new AppError("Choose an approved UTILITY template with an IMAGE header and exactly four BODY variables for business name, report type, reporting period, and summary", 422);
+  }
+  return prisma.whatsAppBusinessConnection.update({
+    where: { businessId },
+    data: { staffReportTemplateName: selected.name, staffReportTemplateLanguage: selected.language },
+    select: { staffReportTemplateName: true, staffReportTemplateLanguage: true },
   });
 }
 
@@ -154,7 +189,7 @@ export async function completeWhatsAppEmbeddedSignup(input: {
         encryptedAccessToken: encryptWhatsAppAccessToken(accessToken), tokenExpiresAt: expiresAt,
         status: "CONNECTED", connectedAt: new Date(), lastVerifiedAt: new Date(), lastError: null,
       },
-      select: { id: true, wabaId: true, phoneNumberId: true, displayPhoneNumber: true, verifiedName: true, status: true, connectedAt: true, tokenExpiresAt: true, receiptTemplateName: true, receiptTemplateLanguage: true },
+      select: { id: true, wabaId: true, phoneNumberId: true, displayPhoneNumber: true, verifiedName: true, status: true, connectedAt: true, tokenExpiresAt: true, receiptTemplateName: true, receiptTemplateLanguage: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
     });
     return connection;
   } catch (error) {
