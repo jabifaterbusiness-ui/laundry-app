@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "./error-handler.js";
-import { getStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
+import { evaluateStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
 
 const BRANCH_HEADER = "x-branch-id";
 
@@ -40,7 +40,21 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
 
   const membership = await prisma.userBranch.findUnique({
     where: { userId_branchId: { userId: req.user.id, branchId } },
-    include: { branch: true },
+    include: {
+      user: { select: { staffAccessBlockedUntil: true } },
+      branch: {
+        include: {
+          business: {
+            select: {
+              timezone: true,
+              staffAccessWindowEnabled: true,
+              staffAccessStartTime: true,
+              staffAccessEndTime: true,
+            },
+          },
+        },
+      },
+    },
   });
 
   if (!membership) {
@@ -51,10 +65,11 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
     throw new AppError("You do not have access to this branch", 403);
   }
 
-  const accessDecision = await getStaffAccessDecision({
-    userId: req.user.id,
-    businessId: req.user.businessId,
-    branchId,
+  const accessDecision = evaluateStaffAccessDecision({
+    business: membership.branch.business,
+    user: membership.user,
+    branch: membership.branch,
+    userBranch: membership,
   });
   if (!accessDecision.allowed) {
     return next(new AppError(accessDecision.message, 403));
