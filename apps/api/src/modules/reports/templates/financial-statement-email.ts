@@ -22,6 +22,10 @@ export function renderFinancialStatementEmail(input: {
   periodTitle?: string;
   periodLabel: string;
   currencyCode: string;
+  businessAddress?: string | null;
+  businessPhone?: string | null;
+  businessWebsite?: string | null;
+  logo?: Buffer | null;
   report: Awaited<ReturnType<typeof getBusinessFinancialStatement>>;
 }) {
   const { report } = input;
@@ -46,7 +50,9 @@ export function renderFinancialStatementEmail(input: {
 <html>
   <body style="margin:0;padding:24px;background:#f5f7fa;font-family:Arial,sans-serif;color:#17202a">
     <div style="max-width:720px;margin:0 auto;background:#fff;border-radius:12px;padding:28px">
+      ${input.logo ? '<img src="cid:business-logo" alt="Business logo" style="max-width:180px;max-height:80px;object-fit:contain;margin-bottom:16px" />' : ""}
       <h1 style="margin:0 0 6px">${escapeHtml(input.businessName)}</h1>
+      <p style="margin:0 0 16px;color:#667085;font-size:13px">${[input.businessAddress, input.businessPhone, input.businessWebsite].filter(Boolean).map((value) => escapeHtml(value!)).join(" · ")}</p>
       <p style="margin:0 0 24px;color:#667085">
         ${escapeHtml(periodTitle)} Financial Statement — ${escapeHtml(input.periodLabel)}
       </p>
