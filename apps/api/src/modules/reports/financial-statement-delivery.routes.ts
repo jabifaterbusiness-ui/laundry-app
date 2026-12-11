@@ -12,6 +12,7 @@ import {
   removeStatementRecipient,
   updateStatementConfig,
   updateStatementRecipient,
+  sendStatementNow,
 } from "./financial-statement-delivery.controller.js";
 
 export const financialStatementDeliveryRouter = Router();
@@ -55,4 +56,10 @@ financialStatementDeliveryRouter.delete(
   "/recipients/:recipientId",
   requirePermission("reports.manage"),
   asyncHandler(removeStatementRecipient),
+);
+
+financialStatementDeliveryRouter.post(
+  "/send-now",
+  requirePermission("reports.manage"),
+  asyncHandler(sendStatementNow),
 );
