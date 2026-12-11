@@ -84,7 +84,7 @@ function selectSchedule(rows: ScheduleRow[], userId: string, branchId?: string) 
  */
 export async function assertStaffLoginAccess(input: Omit<StaffAccessInput, "branchId">): Promise<void> {
   const memberships = await prisma.userBranch.findMany({
-    where: { userId: input.userId, branch: { businessId: input.businessId, isActive: true } },
+    where: { userId: input.userId, branch: { is: { businessId: input.businessId, isActive: true } } },
     select: { branchId: true },
   });
   if (memberships.length === 0) {
