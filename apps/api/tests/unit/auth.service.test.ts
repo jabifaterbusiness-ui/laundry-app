@@ -20,6 +20,10 @@ const { prismaMock } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("../../src/modules/staff-access/staff-access.service.js", () => ({
+  getStaffAccessDecision: vi.fn().mockResolvedValue({ allowed: true }),
+}));
+
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: prismaMock,
 }));
