@@ -73,7 +73,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
       branchId,
       status: "ISSUED",
       createdAt: {
-        lte: to,
+        lt: to,
       },
     },
     select: {
