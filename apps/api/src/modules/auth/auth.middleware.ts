@@ -64,7 +64,6 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         businessId: true,
         securityRole: true,
         staffAccessBlockedUntil: true,
-        securityRole: true,
         business: {
           select: {
             timezone: true,
@@ -102,12 +101,13 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
-  const accessDecision = account.businessId
-    ? evaluateStaffAccessDecision({
-        business: account.business,
-        user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil, securityRole: account.securityRole },
-      })
-    : { allowed: true as const };
+  const accessDecision =
+    !account.businessId || account.securityRole === "BUSINESS_OWNER"
+      ? { allowed: true as const }
+      : evaluateStaffAccessDecision({
+          business: account.business,
+          user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil },
+        });
   if (!accessDecision.allowed) {
     await prisma.refreshToken.updateMany({
       where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
