@@ -32,6 +32,7 @@ import { financialStatementDeliveryRouter } from "./modules/reports/financial-st
 import { searchRouter } from "./modules/search/search.routes.js";
 import { quickOperationsRouter } from "./modules/quick-operations/quick-operations.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
+import { staffAccessRouter } from "./modules/staff-access/staff-access.routes.js";
 import { syncRouter } from "./modules/sync/sync.routes.js";
 import { whatsappRouter } from "./modules/whatsapp/whatsapp.routes.js";
 import { whatsappConnectionsRouter } from "./modules/whatsapp/whatsapp-connections.routes.js";
@@ -126,6 +127,7 @@ export function createApp() {
   mountProtectedTenantRoute("/search", searchRouter);
   mountProtectedTenantRoute("/quick-operations", quickOperationsRouter);
   mountProtectedTenantRoute("/users", usersRouter);
+  mountProtectedTenantRoute("/staff-access", staffAccessRouter);
   mountProtectedTenantRoute("/sync", syncRouter);
 
   app.use("/api/v1", v1);
