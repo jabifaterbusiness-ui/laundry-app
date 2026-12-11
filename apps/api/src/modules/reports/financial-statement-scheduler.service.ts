@@ -5,6 +5,7 @@ import { generateBusinessFinancialStatement } from "./business-financial-stateme
 import { renderFinancialStatementEmail } from "./templates/financial-statement-email.js";
 import { logger } from "../../lib/logger.js";
 import { getPlatformConfig } from "../platform/platform-config.service.js";
+import { readBusinessLogo } from "../businesses/business-branding.storage.js";
 
 type BusinessForScheduler = {
   id: string;
@@ -12,6 +13,9 @@ type BusinessForScheduler = {
   email: string | null;
   timezone: string;
   currencyCode: string;
+  address: string | null;
+  phone: string | null;
+  website: string | null;
   financialStatementConfig: {
     id: string;
     businessId: string;
@@ -198,6 +202,10 @@ async function deliverOne(
     periodLabel: string;
     currencyCode: string;
     report: Awaited<ReturnType<typeof generateBusinessFinancialStatement>>["report"];
+    businessAddress?: string | null;
+    businessPhone?: string | null;
+    businessWebsite?: string | null;
+    logo?: Buffer | null;
   },
 ) {
   if (channel !== "EMAIL") {
@@ -211,14 +219,14 @@ async function deliverOne(
     update: { destination },
   });
 
-  if (delivery.status === "SENT" || delivery.status === "SUBMITTED") return;
-  if (delivery.status === "FAILED" && !delivery.retryable) return;
-  if (delivery.attemptCount >= MAX_DELIVERY_ATTEMPTS) return;
+  if (delivery.status === "SENT" || delivery.status === "SUBMITTED") return false;
+  if (delivery.status === "FAILED" && !delivery.retryable) return false;
+  if (delivery.attemptCount >= MAX_DELIVERY_ATTEMPTS) return false;
   if (
     delivery.status === "FAILED" &&
     delivery.lastAttemptAt &&
     Date.now() - delivery.lastAttemptAt.getTime() < DELIVERY_RETRY_INTERVAL_MS
-  ) return;
+  ) return false;
 
   await prisma.financialStatementDelivery.update({
     where: { id: delivery.id },
@@ -237,6 +245,7 @@ async function deliverOne(
       to: destination,
       subject,
       html: renderFinancialStatementEmail(input),
+      ...(input.logo ? { attachments: [{ filename: "business-logo.png", content: input.logo, contentType: "image/png", contentId: "business-logo" }] } : {}),
       fromName: input.businessName,
       replyTo: input.businessEmail,
       feature: "statement",
@@ -254,6 +263,7 @@ async function deliverOne(
         retryable: false,
       },
     });
+    return true;
   } catch (error) {
     await prisma.financialStatementDelivery.update({
       where: { id: delivery.id },
@@ -363,6 +373,41 @@ async function processBusinessPeriod(
   });
 }
 
+function parseLocalDate(value: string) {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  if (!match) throw new Error("Choose a valid reporting date.");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) throw new Error("Choose a valid reporting date.");
+  return { year, month, day };
+}
+
+export async function sendCustomFinancialStatementNow(input: { businessId: string; from: string; to: string; actorUserId: string; correlationId: string | null }) {
+  const business = await prisma.business.findUnique({ where: { id: input.businessId }, select: { id: true, name: true, email: true, phone: true, address: true, website: true, timezone: true, currencyCode: true } });
+  if (!business) throw new Error("Business not found");
+  if (input.from > input.to) throw new Error("The statement start date must be before or equal to the end date.");
+  const start = parseLocalDate(input.from);
+  const finish = parseLocalDate(input.to);
+  const from = zonedMidnightUtc(start.year, start.month, business.timezone, start.day);
+  const dayAfter = new Date(Date.UTC(finish.year, finish.month - 1, finish.day + 1));
+  const to = zonedMidnightUtc(dayAfter.getUTCFullYear(), dayAfter.getUTCMonth() + 1, business.timezone, dayAfter.getUTCDate());
+  const generated = await generateBusinessFinancialStatement({ businessId: business.id, from, to });
+  await ensureOwnerRecipients(business.id);
+  const recipients = await prisma.financialStatementRecipient.findMany({ where: { businessId: business.id, enabled: true, user: { isActive: true } }, select: { id: true, user: { select: { id: true, email: true, isActive: true } } } });
+  const emailRecipients = recipients.filter((recipient) => recipient.user.isActive && recipient.user.email);
+  const logo = await readBusinessLogo(business.id).catch(() => null);
+  const deliveryInput = { businessName: business.name, businessEmail: business.email, businessAddress: business.address, businessPhone: business.phone, businessWebsite: business.website, logo, periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to, currencyCode: business.currencyCode, report: generated.report };
+  let submitted = 0;
+  let failed = 0;
+  for (const recipient of emailRecipients) {
+    try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email!, deliveryInput)) submitted += 1; }
+    catch { failed += 1; }
+  }
+  await recordAuditEvent({ action: "financial_statement.custom_period.delivery_requested", entityType: "FinancialStatement", entityId: generated.statement.id, businessId: business.id, actorUserId: input.actorUserId, correlationId: input.correlationId, metadata: { from: input.from, to: input.to, recipients: emailRecipients.length, submitted, failed, channel: "EMAIL" } });
+  return { statementId: generated.statement.id, recipients: emailRecipients.length, submitted, failed };
+}
 async function loadBusinesses(): Promise<BusinessForScheduler[]> {
   return prisma.business.findMany({
     where: { isActive: true },
@@ -372,6 +417,9 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
       email: true,
       timezone: true,
       currencyCode: true,
+      address: true,
+      phone: true,
+      website: true,
       financialStatementConfig: {
         select: {
           id: true,
