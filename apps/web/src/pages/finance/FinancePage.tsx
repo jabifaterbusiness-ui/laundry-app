@@ -21,9 +21,14 @@ import {
 } from "../../lib/finance-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { getCurrentUser } from "../../lib/auth-api.js";
-import { ApiError } from "../../lib/api-client.js";
+import { getBusinessBranding } from "../../lib/businesses-api.js";
+import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
 import { listUsers } from "../../lib/users-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
+
+function safeBrandColor(value: string | null | undefined, fallback: string) {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+}
 
 function dateInputValue(date: Date): string {
   // Date inputs represent calendar dates, not UTC instants. Avoid converting
@@ -130,6 +135,7 @@ export function FinancePage() {
   const [permissionsRefreshing, setPermissionsRefreshing] = useState(
     Boolean(accessToken),
   );
+  const [logoSrc, setLogoSrc] = useState<string | null>(null);
 
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [deliveryDay, setDeliveryDay] = useState("1");
@@ -162,6 +168,34 @@ export function FinancePage() {
   const canRecognizeExpense = hasPermission(user, "expenses.recognize");
   const canVoidExpense = hasPermission(user, "expenses.void");
   const canManageReports = hasPermission(user, "reports.manage");
+
+  const businessBrandingQuery = useQuery({
+    queryKey: ["business", "branding", activeBranchId],
+    queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 5 * 60_000,
+  });
+  const branding = businessBrandingQuery.data;
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    if (!accessToken || !branding?.logoUrl) {
+      setLogoSrc(null);
+      return;
+    }
+    void apiFetchBlob("/businesses/logo", { accessToken, branchId: activeBranchId })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (cancelled) URL.revokeObjectURL(objectUrl);
+        else setLogoSrc(objectUrl);
+      })
+      .catch(() => setLogoSrc(null));
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [accessToken, activeBranchId, branding?.logoUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -528,13 +562,24 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
   return (
     <main className="page-container finance-page">
-      <header>
-        <h1>Finance</h1>
-        <p>
-          Financial performance, recognized expenses, and expense approvals for
-          the selected branch.
-        </p>
+      <header
+        className="finance-brand-header"
+        style={{
+          backgroundColor: safeBrandColor(branding?.receiptBackgroundColor, "#ffffff"),
+          color: safeBrandColor(branding?.receiptTextColor, "#111827"),
+          borderTop: `5px solid ${safeBrandColor(branding?.receiptPrimaryColor, "#1f7a4d")}`,
+          borderBottom: `2px solid ${safeBrandColor(branding?.receiptAccentColor, "#f59e0b")}`,
+        }}
+      >
+        {logoSrc ? <img src={logoSrc} alt={`${branding?.name ?? "Business"} logo`} className="finance-brand-logo" /> : null}
+        <div>
+          <p className="finance-brand-name">{branding?.name ?? "Business"}</p>
+          <h1>Financial Statements</h1>
+          <p>{[branding?.address, branding?.phone, branding?.email, branding?.website].filter(Boolean).join(" · ")}</p>
+        </div>
+        <button className="finance-print-button" type="button" onClick={() => window.print()}>Print / Save PDF</button>
       </header>
+      <p>Financial performance, recognized expenses, and expense approvals for the selected branch.</p>
 
       <section className="finance-section finance-period-section" aria-labelledby="finance-period-heading">
         <h2 id="finance-period-heading">Statement period</h2>
