@@ -6,8 +6,12 @@ import { ReportsPage } from "../../../src/pages/reports/ReportsPage.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 import { ApiError } from "../../../src/lib/api-client.js";
 import * as reportsApi from "../../../src/lib/reports-api.js";
+import * as businessesApi from "../../../src/lib/businesses-api.js";
 
 vi.mock("../../../src/lib/reports-api.js");
+vi.mock("../../../src/lib/businesses-api.js", () => ({
+  getBusinessBranding: vi.fn(),
+}));
 
 const report = {
   period: {
@@ -54,6 +58,25 @@ const report = {
     received: 90000,
     refunded: 5000,
     netReceived: 85000,
+    byMethod: {
+      CASH: 50000,
+      POS: 15000,
+      TRANSFER: 20000,
+      PAY_FROM_ACCOUNT: 5000,
+    },
+  },
+  expenses: {
+    total: 25000,
+    items: [{
+      id: "expense-1",
+      category: "RENT",
+      description: "Shop rent",
+      amount: 25000,
+      incurredAt: "2026-09-03T00:00:00.000Z",
+      recognizedAt: "2026-09-04T00:00:00.000Z",
+      reference: "RENT-001",
+      note: "Receipt ref: RENT-001",
+    }],
   },
   pickup: {
     pickedUpCount: 8,
@@ -70,6 +93,9 @@ const report = {
     stockItems: 8,
     movements: 17,
   },
+  managementRecommendations: [
+    "Follow up on outstanding customer balances and agree payment dates for overdue invoices.",
+  ],
 };
 
 const annualReport = {
@@ -139,6 +165,20 @@ function renderPage() {
 describe("ReportsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(businessesApi.getBusinessBranding).mockResolvedValue({
+      id: "business-1",
+      name: "LaundryAngel Demo",
+      phone: "08000000000",
+      email: "owner@example.com",
+      website: "https://laundryangel.example",
+      address: "Minna",
+      logoUrl: null,
+      receiptPrimaryColor: "#1f7a4d",
+      receiptAccentColor: "#f59e0b",
+      receiptBackgroundColor: "#ffffff",
+      receiptTextColor: "#111827",
+      receiptHeaderStyle: "standard",
+    });
 
     useAuthStore.setState({
       user: {
@@ -165,6 +205,14 @@ describe("ReportsPage", () => {
     vi.mocked(reportsApi.getAnnualReport).mockResolvedValue(annualReport);
   });
 
+  it("renders business identity and contact details on operational reports", async () => {
+    renderPage();
+
+    expect(await screen.findByText("LaundryAngel Demo")).toBeInTheDocument();
+    expect(screen.getByText(/Minna · 08000000000 · owner@example.com/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Print report" })).toBeInTheDocument();
+  });
+
   it("loads and displays the dashboard report", async () => {
     renderPage();
 
@@ -176,6 +224,12 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Actual payments collected against invoices")).toBeInTheDocument();
     expect(screen.getByText("Refunds Issued: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Net Payments Retained: ₦85,000")).toBeInTheDocument();
+    expect(screen.getByText("Cash: ₦50,000")).toBeInTheDocument();
+    expect(screen.getByText("POS: ₦15,000")).toBeInTheDocument();
+    expect(screen.getByText("Bank transfer: ₦20,000")).toBeInTheDocument();
+    expect(screen.getByText("Total approved expenses: ₦25,000")).toBeInTheDocument();
+    expect(screen.getByText("Shop rent")).toBeInTheDocument();
+    expect(screen.getByText("RENT-001")).toBeInTheDocument();
     expect(screen.getByText("Active customers: 24")).toBeInTheDocument();
     expect(screen.getByText("Stock items: 8")).toBeInTheDocument();
     expect(screen.getByText("Movements: 17")).toBeInTheDocument();
