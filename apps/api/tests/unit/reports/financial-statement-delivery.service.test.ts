@@ -17,6 +17,7 @@ const { prismaMock, auditMock } = vi.hoisted(() => ({
     user: {
       findFirst: vi.fn(),
     },
+    whatsAppBusinessConnection: { findUnique: vi.fn() },
   },
   auditMock: {
     recordAuditEvent: vi.fn(),
