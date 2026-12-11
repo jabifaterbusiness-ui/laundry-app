@@ -30,7 +30,7 @@ export function StaffAccessSessionManager() {
       error.message.toLowerCase().includes("staff access")
     ) {
       window.alert(error.message);
-      clearSession();
+      if (error.status === 401) clearSession();
     }
   }, [accessStatusQuery.error, clearSession]);
 
