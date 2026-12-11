@@ -288,6 +288,7 @@ export interface StaffAccessOverride {
 }
 
 export interface StaffAccessData {
+  timezone: string;
   schedules: StaffAccessPolicy[];
   overrides: StaffAccessOverride[];
 }
