@@ -5,7 +5,7 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken } from "./sensitive-authorization.service.js";
 import type { Role } from "@prisma/client";
-import { assertStaffAccess } from "./staff-access.service.js";
+import { assertStaffLoginAccess } from "./staff-access.service.js";
 
 interface AccessTokenPayload {
   sub: string;
@@ -77,7 +77,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
   if (account.businessId) {
     try {
-      await assertStaffAccess({ businessId: account.businessId, userId: payload.sub });
+      await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
     } catch (error) {
       // A business/user-wide cutoff is a scheduled logout: revoke the entire
       // session so a refresh token cannot silently resume it next morning.
