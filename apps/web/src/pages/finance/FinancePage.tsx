@@ -680,6 +680,48 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         </section>
       )}
 
+      <section className="finance-section finance-annual-report-section" aria-labelledby="finance-annual-report-heading">
+        <h2 id="finance-annual-report-heading">Annual financial statement</h2>
+        <label>
+          Statement year
+          <input type="number" min="2000" max="2100" value={annualYear} onChange={(event) => setAnnualYear(event.target.value)} />
+        </label>
+        {!activeBranchId && <p role="status">Select a branch to view its annual financial statement.</p>}
+        {annualReportQuery.isLoading && <p>Loading annual financial statement…</p>}
+        {annualReportQuery.isError && (
+          <p role="alert">{annualReportQuery.error instanceof ApiError ? annualReportQuery.error.message : "Unable to load the annual financial statement."}</p>
+        )}
+        {annualReportQuery.data && (
+          <>
+            <p>{annualReportQuery.data.period.year} financial statement for the selected branch.</p>
+            <div className="finance-kpi-grid">
+              <article className="finance-kpi finance-kpi-revenue"><h3>Gross revenue</h3><strong>{formatMoney(annualReportQuery.data.revenue.grossInvoiced)}</strong></article>
+              <article className="finance-kpi finance-kpi-refunds"><h3>Refunds</h3><strong>{formatMoney(annualReportQuery.data.revenue.refunds)}</strong></article>
+              <article className="finance-kpi finance-kpi-net"><h3>Net revenue</h3><strong>{formatMoney(annualReportQuery.data.revenue.netRevenue)}</strong></article>
+              <article className="finance-kpi finance-kpi-expenses"><h3>Total expenses</h3><strong>{formatMoney(annualReportQuery.data.expenses.total)}</strong></article>
+              <article className="finance-kpi finance-kpi-profit"><h3>Profit / Loss</h3><strong>{formatMoney(annualReportQuery.data.profitOrLoss.amount)} {label(annualReportQuery.data.profitOrLoss.type)}</strong></article>
+            </div>
+            <h3>Annual collection</h3>
+            <p>Invoices: {annualReportQuery.data.collection.annualInvoiceCount.toLocaleString()}</p>
+            <p>Total invoice value: {formatMoney(annualReportQuery.data.collection.annualInvoiceAmount)}</p>
+            <p>Applied to invoices: {formatMoney(annualReportQuery.data.collection.annualCollectedAmount)}</p>
+            <p>Collection rate: {annualReportQuery.data.collection.collectionRate.toFixed(1)}%</p>
+            <p>Year-end unpaid invoice balance: {formatMoney(annualReportQuery.data.collection.yearEndOutstandingAmount)}</p>
+            <h3>Monthly financial trend</h3>
+            <div className="finance-table-wrap">
+              <table className="finance-table">
+                <thead><tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit / Loss</th></tr></thead>
+                <tbody>{annualReportQuery.data.monthlyTrend.map((month) => (
+                  <tr key={month.month}><td>{month.month}</td><td>{formatMoney(month.netRevenue)}</td><td>{formatMoney(month.totalExpenses)}</td><td>{formatMoney(month.profitOrLoss)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <h3>Management insights</h3>
+            <ul>{annualReportQuery.data.managementInsights.map((insight) => <li key={insight}>{insight}</li>)}</ul>
+          </>
+        )}
+      </section>
+
       {statement && canViewReports && (
         <section className="finance-section finance-breakdown-section" aria-labelledby="finance-breakdown-heading">
           <h2 id="finance-breakdown-heading">Expense breakdown</h2>
