@@ -408,8 +408,8 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       { accessToken, branchId: activeBranchId },
     ),
     enabled: Boolean(accessToken && activeBranchId && (canCreateOrder || canUpdateOrder)),
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   const customerFromUrlQuery = useQuery({
