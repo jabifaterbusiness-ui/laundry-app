@@ -25,8 +25,16 @@ const MONTHS = [
   "December",
 ];
 
-function monthKey(date: Date) {
-  return date.getUTCMonth();
+function monthKey(date: Date, timeZone: string) {
+  const month = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    month: "numeric",
+  }).formatToParts(date).find((part) => part.type === "month")?.value;
+  const index = Number(month) - 1;
+  if (!Number.isInteger(index) || index < 0 || index > 11) {
+    throw new Error("Unable to determine the report month in the business timezone");
+  }
+  return index;
 }
 
 function emptyMonth(month: string) {
@@ -181,21 +189,21 @@ export async function getAnnualReport(input: AnnualReportInput) {
   const monthly = MONTHS.map((month) => emptyMonth(month));
 
   for (const invoice of report.detail.invoices) {
-    monthly[monthKey(new Date(invoice.createdAt))]!.grossRevenue +=
+    monthly[monthKey(new Date(invoice.createdAt), timeZone)]!.grossRevenue +=
       invoice.amount;
   }
 
   for (const refund of report.detail.refunds) {
-    monthly[monthKey(new Date(refund.createdAt))]!.refunds += refund.amount;
+    monthly[monthKey(new Date(refund.createdAt), timeZone)]!.refunds += refund.amount;
   }
 
   for (const expense of report.detail.recognizedExpenses) {
-    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt))]!
+    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt), timeZone)]!
       .explicitExpenses += expense.amount;
   }
 
   for (const payroll of report.detail.finalizedPayroll) {
-    monthly[monthKey(new Date(payroll.periodStart))]!.salaryExpense +=
+    monthly[monthKey(new Date(payroll.periodStart), timeZone)]!.salaryExpense +=
       payroll.grossPay;
   }
 
