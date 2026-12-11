@@ -510,7 +510,11 @@ describe("financial statement scheduler", () => {
 
     expect(emailMock.sendEmail).not.toHaveBeenCalled();
     expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
-    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
+    expect(staffReportMock.sendStaffReportWhatsApp).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).toHaveBeenCalledOnce();
+    expect(prismaMock.financialStatementDelivery.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "FAILED", failureReason: "Financial statement delivery failed." }),
+    }));
   });
 
   it("does not resend a delivery already marked SENT", async () => {
@@ -696,9 +700,12 @@ describe("financial statement scheduler", () => {
     await processMonthlyFinancialStatements(new Date("2026-09-01T08:00:00.000Z"));
 
     expect(whatsappMock.sendWhatsAppReceipt).not.toHaveBeenCalled();
-    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
-    expect(prismaMock.financialStatementDelivery.update).not.toHaveBeenCalled();
-    expect(loggerMock.error).not.toHaveBeenCalled();
+    expect(staffReportMock.sendStaffReportWhatsApp).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).toHaveBeenCalledOnce();
+    expect(prismaMock.financialStatementDelivery.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "FAILED" }),
+    }));
+    expect(loggerMock.error).toHaveBeenCalledWith(expect.objectContaining({ channel: "WHATSAPP" }), "Financial statement delivery failed");
   });
 
   it("classifies monthly business processing failures without logging exception text", async () => {
