@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import "./ReportsPage.css";
 import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
 import { getBusinessBranding } from "../../lib/businesses-api.js";
-import { getDashboardReport } from "../../lib/reports-api.js";
+import { getDashboardReport, getOperationalReportConfig, updateOperationalReportConfig, type OperationalReportConfig } from "../../lib/reports-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
@@ -49,8 +49,12 @@ export function ReportsPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const canViewReports = hasPermission(user, "reports.view");
+  const canManageReports = hasPermission(user, "reports.manage");
+  const queryClient = useQueryClient();
 
   const [logoSrc, setLogoSrc] = useState<string | null>(null);
+  const [operationalSchedule, setOperationalSchedule] = useState<OperationalReportConfig | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState("");
 
   const businessBrandingQuery = useQuery({
     queryKey: ["business", "branding", activeBranchId],
@@ -59,6 +63,40 @@ export function ReportsPage() {
     staleTime: 5 * 60_000,
   });
   const branding = businessBrandingQuery.data;
+
+  const operationalScheduleQuery = useQuery({
+    queryKey: ["reports", "operational-schedule", user?.businessId],
+    queryFn: () => getOperationalReportConfig({ accessToken }),
+    enabled: Boolean(accessToken && user?.businessId && canViewReports),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (operationalScheduleQuery.data) setOperationalSchedule(operationalScheduleQuery.data);
+  }, [operationalScheduleQuery.data]);
+
+  const saveOperationalScheduleMutation = useMutation({
+    mutationFn: () => {
+      if (!operationalSchedule) throw new Error("Operational report settings are not loaded.");
+      const { id: _id, businessId: _businessId, createdAt: _createdAt, updatedAt: _updatedAt, ...config } = operationalSchedule;
+      return updateOperationalReportConfig(config, { accessToken });
+    },
+    onSuccess: (config) => {
+      setOperationalSchedule(config);
+      setScheduleMessage("Operational report schedule saved.");
+      queryClient.setQueryData(["reports", "operational-schedule", user?.businessId], config);
+    },
+    onError: (error: Error) => setScheduleMessage(error.message || "Unable to save the operational report schedule."),
+  });
+
+  function updateOperationalSchedule<K extends keyof OperationalReportConfig>(
+    key: K,
+    value: OperationalReportConfig[K],
+  ) {
+    setOperationalSchedule((current) => current ? { ...current, [key]: value } : current);
+    setScheduleMessage("");
+  }
+
 
   useEffect(() => {
     let cancelled = false;
@@ -157,6 +195,62 @@ export function ReportsPage() {
       <p>
         Business performance and operational summary for the selected branch.
       </p>
+
+      {canManageReports && (
+        <section className="reports-period-section" aria-labelledby="operational-schedule-heading">
+          <h2 id="operational-schedule-heading">Operational report delivery schedule</h2>
+          <p>Scheduled reports are emailed to the enabled shared recipients configured under Finance. Times use the business timezone.</p>
+          {operationalScheduleQuery.isLoading && <p>Loading schedule settings…</p>}
+          {operationalScheduleQuery.isError && <p role="alert">Unable to load operational report schedule.</p>}
+          {operationalSchedule && (
+            <form onSubmit={(event) => { event.preventDefault(); saveOperationalScheduleMutation.mutate(); }}>
+              <label>
+                <input type="checkbox" checked={operationalSchedule.enabled}
+                  onChange={(event) => updateOperationalSchedule("enabled", event.target.checked)} />
+                Enable operational report scheduling
+              </label>
+              <fieldset>
+                <legend>Daily report</legend>
+                <label><input type="checkbox" checked={operationalSchedule.dailyEnabled}
+                  onChange={(event) => updateOperationalSchedule("dailyEnabled", event.target.checked)} /> Enable daily report</label>
+                <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.dailyHour}
+                  onChange={(event) => updateOperationalSchedule("dailyHour", Number(event.target.value))} /></label>
+                <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.dailyMinute}
+                  onChange={(event) => updateOperationalSchedule("dailyMinute", Number(event.target.value))} /></label>
+              </fieldset>
+              <fieldset>
+                <legend>Monthly report</legend>
+                <label><input type="checkbox" checked={operationalSchedule.monthlyEnabled}
+                  onChange={(event) => updateOperationalSchedule("monthlyEnabled", event.target.checked)} /> Enable monthly report</label>
+                <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.monthlyDayOfMonth}
+                  onChange={(event) => updateOperationalSchedule("monthlyDayOfMonth", Number(event.target.value))} /></label>
+                <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.monthlyHour}
+                  onChange={(event) => updateOperationalSchedule("monthlyHour", Number(event.target.value))} /></label>
+                <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.monthlyMinute}
+                  onChange={(event) => updateOperationalSchedule("monthlyMinute", Number(event.target.value))} /></label>
+              </fieldset>
+              <fieldset>
+                <legend>Annual report</legend>
+                <label><input type="checkbox" checked={operationalSchedule.annualEnabled}
+                  onChange={(event) => updateOperationalSchedule("annualEnabled", event.target.checked)} /> Enable annual report</label>
+                <label>Month <input type="number" min="1" max="12" value={operationalSchedule.annualMonth}
+                  onChange={(event) => updateOperationalSchedule("annualMonth", Number(event.target.value))} /></label>
+                <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.annualDayOfMonth}
+                  onChange={(event) => updateOperationalSchedule("annualDayOfMonth", Number(event.target.value))} /></label>
+                <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.annualHour}
+                  onChange={(event) => updateOperationalSchedule("annualHour", Number(event.target.value))} /></label>
+                <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.annualMinute}
+                  onChange={(event) => updateOperationalSchedule("annualMinute", Number(event.target.value))} /></label>
+              </fieldset>
+              <p>Email delivery uses the shared Finance recipient list. WhatsApp delivery remains unavailable until an approved staff-report template is configured.</p>
+              <button type="submit" disabled={saveOperationalScheduleMutation.isPending || operationalScheduleQuery.isLoading}>
+                {saveOperationalScheduleMutation.isPending ? "Saving…" : "Save operational schedule"}
+              </button>
+              {scheduleMessage && <p role="status">{scheduleMessage}</p>}
+            </form>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="reports-period-heading">
         <h2 id="reports-period-heading">Report period</h2>
