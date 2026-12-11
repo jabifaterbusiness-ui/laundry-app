@@ -107,7 +107,7 @@ jobs:
           {
             echo "## OVH image package built"
             echo
-            echo "- Approved source: `$RELEASE_SHA`"
+            printf '%s\\n' "- Approved source: $RELEASE_SHA"
             echo "- API and web images were built on a GitHub-hosted runner."
             echo "- Web build used the production public key secret; no private grant key was supplied."
             echo "- Images are packaged as workflow artifacts only; no registry push or deployment occurred."
