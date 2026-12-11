@@ -19,6 +19,7 @@ const brandingSelect = {
   website: true,
   address: true,
   logoUrl: true,
+  timezone: true,
   receiptPrimaryColor: true,
   receiptAccentColor: true,
   receiptBackgroundColor: true,
