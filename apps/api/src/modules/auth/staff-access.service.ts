@@ -79,11 +79,16 @@ export function localDateTimeToUtc(value: string, timezone: string): Date {
     target.hour > 23 || target.minute > 59
   ) throw new AppError("Enter a valid local date and time", 422);
 
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  });
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+  } catch {
+    throw new AppError("The business timezone is invalid. Contact management.", 503);
+  }
   let candidate = naiveUtc;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map((part) => [part.type, part.value]));
