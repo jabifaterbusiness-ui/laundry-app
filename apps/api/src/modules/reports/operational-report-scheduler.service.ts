@@ -101,6 +101,9 @@ async function sendOne(input: {
   });
   if (existing?.status === "SUBMITTED" || existing?.status === "SENT") return;
   if (existing?.status === "FAILED" && !existing.retryable) return;
+  if (existing && existing.attemptCount >= 5) return;
+  if (existing?.status === "FAILED" && existing.lastAttemptAt &&
+    Date.now() - existing.lastAttemptAt.getTime() < 15 * 60 * 1000) return;
 
   const delivery = await prisma.operationalReportDelivery.upsert({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
