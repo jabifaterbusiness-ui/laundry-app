@@ -9,6 +9,7 @@ import {
   listOfflineSyncOperations,
   listOfflineSyncOperationsForActor,
   retryOfflineSyncOperation,
+  OFFLINE_SYNC_REVIEW_REQUIRED_ERROR,
   updateOfflineSyncOperation,
   offlineSyncRetryDelayMs,
 } from "../src/lib/offline-sync-queue.js";
@@ -425,7 +426,7 @@ describe("offline-sync-queue", () => {
     });
     await updateOfflineSyncOperation(operation.id!, {
       status: "CONFLICT",
-      lastError: "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.",
+      lastError: OFFLINE_SYNC_REVIEW_REQUIRED_ERROR,
     });
 
     await expect(retryOfflineSyncOperation(operation.id!, {
