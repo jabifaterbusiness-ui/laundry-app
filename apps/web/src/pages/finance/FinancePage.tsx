@@ -649,6 +649,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             <>
               <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
               <form
+                noValidate
                 onSubmit={(event) => {
                   event.preventDefault();
 
