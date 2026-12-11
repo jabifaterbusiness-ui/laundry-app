@@ -10,12 +10,12 @@ staffAccessRouter.use(requireBranchContext);
 
 staffAccessRouter.get(
   "/",
-  requirePermission("users.manage"),
+  requirePermission("users.manage_permissions"),
   asyncHandler(getPolicy),
 );
 
 staffAccessRouter.put(
   "/",
-  requirePermission("users.manage"),
+  requirePermission("users.manage_permissions"),
   asyncHandler(updatePolicy),
 );
