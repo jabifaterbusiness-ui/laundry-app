@@ -20,21 +20,6 @@ export const financialStatementConfigSchema = z.object({
   annualEmailEnabled: z.boolean(),
   annualWhatsappEnabled: z.boolean(),
 }).superRefine((value, ctx) => {
-  const unsupportedWhatsAppChannels = [
-    ["whatsappEnabled", value.whatsappEnabled],
-    ["dailyWhatsappEnabled", value.dailyWhatsappEnabled],
-    ["annualWhatsappEnabled", value.annualWhatsappEnabled],
-  ] as const;
-  for (const [field, enabled] of unsupportedWhatsAppChannels) {
-    if (enabled) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [field],
-        message: "WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Use email delivery instead.",
-      });
-    }
-  }
-
   if (
     value.enabled &&
     !value.emailEnabled &&
