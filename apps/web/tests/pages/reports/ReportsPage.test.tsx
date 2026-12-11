@@ -203,7 +203,7 @@ describe("ReportsPage", () => {
       user: state.user ? { ...state.user, permissions: ["reports.view", "reports.manage"] } : state.user,
     }));
     renderPage();
-    await screen.findByRole("heading", { name: "Operational report delivery schedule" });
+    await screen.findByRole("button", { name: "Save operational schedule" });
     await user.click(screen.getByRole("button", { name: "Save operational schedule" }));
     await waitFor(() => expect(reportsApi.updateOperationalReportConfig).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: true, dailyEnabled: true, monthlyEnabled: true, annualEnabled: true }),
