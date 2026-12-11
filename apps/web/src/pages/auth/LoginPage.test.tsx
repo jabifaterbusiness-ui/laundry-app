@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { LoginPage } from "./LoginPage.js";
+import { ApiError } from "../../lib/api-client.js";
 
 const apiFetchMock = vi.hoisted(() => vi.fn());
 const unlockOfflineAuthorizationMock = vi.hoisted(() => vi.fn());
@@ -126,7 +127,7 @@ describe("LoginPage", () => {
 
   it("shows the staff access restriction and management instruction on a blocked login", async () => {
     apiFetchMock.mockRejectedValueOnce(
-      new (class extends Error { status = 403; })("Your access time has ended. Please contact management."),
+      new ApiError("Your access time has ended. Please contact management.", 403),
     );
 
     render(
