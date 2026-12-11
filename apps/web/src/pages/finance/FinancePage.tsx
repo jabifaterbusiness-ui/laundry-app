@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "react";
+import "./FinancePage.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   EXPENSE_CATEGORIES,
