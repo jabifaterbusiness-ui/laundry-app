@@ -1,0 +1,104 @@
+.reports-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.reports-brand-header > div {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.reports-brand-header p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.reports-brand-header h1 {
+  margin: 2px 0 4px;
+}
+
+.reports-brand-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.reports-brand-logo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  flex: 0 0 76px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.reports-brand-header button {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .reports-brand-header {
+    align-items: flex-start;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .reports-brand-logo {
+    width: 60px;
+    height: 60px;
+    flex-basis: 60px;
+  }
+
+  .reports-brand-header button {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .topbar,
+  .sidebar,
+  .mobile-nav-overlay,
+  .offline-status-notice,
+  .cloud-backup-progress-banner,
+  .global-inbox-popup-backdrop,
+  .session-warning-backdrop,
+  .reports-brand-header button,
+  .page-container form,
+  .page-container button {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-layout,
+  .main-content,
+  .page-container {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .reports-brand-header {
+    break-inside: avoid;
+    border-radius: 0;
+  }
+
+  table,
+  tr {
+    break-inside: avoid;
+  }
+}
