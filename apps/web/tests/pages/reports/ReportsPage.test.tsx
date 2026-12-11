@@ -1,13 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportsPage } from "../../../src/pages/reports/ReportsPage.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 import { ApiError } from "../../../src/lib/api-client.js";
 import * as reportsApi from "../../../src/lib/reports-api.js";
+import * as businessesApi from "../../../src/lib/businesses-api.js";
 
 vi.mock("../../../src/lib/reports-api.js");
+vi.mock("../../../src/lib/businesses-api.js", () => ({
+  getBusinessBranding: vi.fn(),
+}));
 
 const report = {
   period: {
@@ -54,6 +58,25 @@ const report = {
     received: 90000,
     refunded: 5000,
     netReceived: 85000,
+    byMethod: {
+      CASH: 50000,
+      POS: 15000,
+      TRANSFER: 20000,
+      PAY_FROM_ACCOUNT: 5000,
+    },
+  },
+  expenses: {
+    total: 25000,
+    items: [{
+      id: "expense-1",
+      category: "RENT",
+      description: "Shop rent",
+      amount: 25000,
+      incurredAt: "2026-09-03T00:00:00.000Z",
+      recognizedAt: "2026-09-04T00:00:00.000Z",
+      reference: "RENT-001",
+      note: "Receipt ref: RENT-001",
+    }],
   },
   pickup: {
     pickedUpCount: 8,
@@ -70,6 +93,9 @@ const report = {
     stockItems: 8,
     movements: 17,
   },
+  managementRecommendations: [
+    "Follow up on outstanding customer balances and agree payment dates for overdue invoices.",
+  ],
 };
 
 const annualReport = {
@@ -139,6 +165,20 @@ function renderPage() {
 describe("ReportsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(businessesApi.getBusinessBranding).mockResolvedValue({
+      id: "business-1",
+      name: "LaundryAngel Demo",
+      phone: "08000000000",
+      email: "owner@example.com",
+      website: "https://laundryangel.example",
+      address: "Minna",
+      logoUrl: null,
+      receiptPrimaryColor: "#1f7a4d",
+      receiptAccentColor: "#f59e0b",
+      receiptBackgroundColor: "#ffffff",
+      receiptTextColor: "#111827",
+      receiptHeaderStyle: "standard",
+    });
 
     useAuthStore.setState({
       user: {
@@ -165,6 +205,14 @@ describe("ReportsPage", () => {
     vi.mocked(reportsApi.getAnnualReport).mockResolvedValue(annualReport);
   });
 
+  it("renders business identity and contact details on operational reports", async () => {
+    renderPage();
+
+    expect(await screen.findByText("LaundryAngel Demo")).toBeInTheDocument();
+    expect(screen.getByText(/Minna · 08000000000 · owner@example.com/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Print report" })).toBeInTheDocument();
+  });
+
   it("loads and displays the dashboard report", async () => {
     renderPage();
 
@@ -176,51 +224,68 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Actual payments collected against invoices")).toBeInTheDocument();
     expect(screen.getByText("Refunds Issued: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Net Payments Retained: ₦85,000")).toBeInTheDocument();
+    expect(screen.getByText("Cash: ₦50,000")).toBeInTheDocument();
+    expect(screen.getByText("POS: ₦15,000")).toBeInTheDocument();
+    expect(screen.getByText("Bank transfer: ₦20,000")).toBeInTheDocument();
+    expect(screen.getByText("Total approved expenses: ₦25,000")).toBeInTheDocument();
+    expect(screen.getByText("Shop rent")).toBeInTheDocument();
+    expect(screen.getByText("RENT-001")).toBeInTheDocument();
     expect(screen.getByText("Active customers: 24")).toBeInTheDocument();
     expect(screen.getByText("Stock items: 8")).toBeInTheDocument();
     expect(screen.getByText("Movements: 17")).toBeInTheDocument();
   });
 
-  it("loads and displays the annual financial report", async () => {
+  it("keeps financial statements out of operational reports", () => {
+    renderPage();
+    expect(screen.queryByText("Annual Financial Report")).not.toBeInTheDocument();
+  });
+
+  it("applies daily, monthly and annual operational report presets to the query", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    expect(
-      await screen.findByText("Annual Financial Report"),
-    ).toBeInTheDocument();
+    await screen.findByText("Total orders: 12");
+    const today = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const todayValue = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    const monthStart = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
+    const yearStart = `${today.getFullYear()}-01-01`;
+    const branchId = "33333333-3333-4333-8333-333333333333";
 
-    expect(
-      await screen.findByText("Gross revenue: ₦1,000,000"),
-    ).toBeInTheDocument();
+    const periodPresets = within(screen.getByRole("group", { name: "Operational report period presets" }));
 
-    expect(
-      screen.getByText("Total Invoice Value: ₦1,000,000"),
-    ).toBeInTheDocument();
+    const dailyPreset = periodPresets.getByRole("button", { name: "Daily" });
+    await user.click(dailyPreset);
+    await waitFor(() => expect(dailyPreset).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => {
+      expect(reportsApi.getDashboardReport).toHaveBeenCalledWith(
+        { from: todayValue, to: todayValue },
+        { accessToken: "test-token" },
+        branchId,
+      );
+    });
 
-    expect(
-      screen.getAllByText("Value of all invoices issued").length,
-    ).toBeGreaterThanOrEqual(1);
+    const monthlyPreset = periodPresets.getByRole("button", { name: "Monthly" });
+    await user.click(monthlyPreset);
+    await waitFor(() => expect(monthlyPreset).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => {
+      expect(reportsApi.getDashboardReport).toHaveBeenCalledWith(
+        { from: monthStart, to: todayValue },
+        { accessToken: "test-token" },
+        branchId,
+      );
+    });
 
-    expect(
-      screen.getByText("Applied to invoices: ₦800,000"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Collection rate: 80.0%"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Year-end Unpaid Invoice Balance: ₦200,000"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Collection performance was 80.0%."),
-    ).toBeInTheDocument();
-
-    expect(reportsApi.getAnnualReport).toHaveBeenCalledWith(
-      new Date().getFullYear(),
-      { accessToken: "test-token" },
-      "33333333-3333-4333-8333-333333333333",
-    );
+    const annualPreset = periodPresets.getByRole("button", { name: "Annual" });
+    await user.click(annualPreset);
+    await waitFor(() => expect(annualPreset).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => {
+      expect(reportsApi.getDashboardReport).toHaveBeenCalledWith(
+        { from: yearStart, to: todayValue },
+        { accessToken: "test-token" },
+        branchId,
+      );
+    });
   });
 
   it("applies a selected date range", async () => {

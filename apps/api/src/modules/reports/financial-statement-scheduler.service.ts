@@ -5,11 +5,20 @@ import { generateBusinessFinancialStatement } from "./business-financial-stateme
 import { renderFinancialStatementEmail } from "./templates/financial-statement-email.js";
 import { logger } from "../../lib/logger.js";
 import { getPlatformConfig } from "../platform/platform-config.service.js";
+import { readBusinessLogo } from "../businesses/business-branding.storage.js";
 
 type BusinessForScheduler = {
   id: string;
   name: string;
   email: string | null;
+  phone: string | null;
+  website: string | null;
+  address: string | null;
+  logoUrl: string | null;
+  receiptPrimaryColor: string | null;
+  receiptAccentColor: string | null;
+  receiptBackgroundColor: string | null;
+  receiptTextColor: string | null;
   timezone: string;
   currencyCode: string;
   financialStatementConfig: {
@@ -44,7 +53,7 @@ type LocalDateParts = {
   minute: number;
 };
 
-type PeriodType = "daily" | "monthly" | "annual";
+type PeriodType = "monthly" | "annual";
 type DeliveryChannel = "EMAIL" | "WHATSAPP";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
@@ -112,23 +121,6 @@ function previousMonthRange(now: Date, timezone: string) {
   };
 }
 
-function previousDayRange(now: Date, timezone: string) {
-  const current = localParts(now, timezone);
-  const currentDayStart = zonedMidnightUtc(current.year, current.month, timezone, current.day);
-  const previousLocalDate = new Date(Date.UTC(current.year, current.month - 1, current.day - 1));
-  const previousYear = previousLocalDate.getUTCFullYear();
-  const previousMonth = previousLocalDate.getUTCMonth() + 1;
-  const previousDay = previousLocalDate.getUTCDate();
-  const previousDayStart = zonedMidnightUtc(previousYear, previousMonth, timezone, previousDay);
-  return {
-    from: previousDayStart,
-    to: currentDayStart,
-    year: previousYear,
-    month: previousMonth,
-    day: previousDay,
-  };
-}
-
 function previousYearRange(now: Date, timezone: string) {
   const current = localParts(now, timezone);
   const currentYearStart = zonedMidnightUtc(current.year, 1, timezone);
@@ -147,13 +139,6 @@ function monthLabel(year: number, month: number) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 1, 1)));
-}
-
-function dayLabel(year: number, month: number, day: number) {
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 function defaultConfig(businessId: string) {
@@ -193,12 +178,6 @@ function isMonthlyDue(now: Date, business: BusinessForScheduler) {
   return current.day > config.dayOfMonth || isTimeDue(current, config.hour, config.minute);
 }
 
-function isDailyDue(now: Date, business: BusinessForScheduler) {
-  const config = business.financialStatementConfig ?? defaultConfig(business.id);
-  if (!config.dailyEnabled) return false;
-  return isTimeDue(localParts(now, business.timezone), config.dailyHour, config.dailyMinute);
-}
-
 function isAnnualDue(now: Date, business: BusinessForScheduler) {
   const config = business.financialStatementConfig ?? defaultConfig(business.id);
   if (!config.annualEnabled) return false;
@@ -233,7 +212,15 @@ async function deliverOne(
   destination: string,
   input: {
     businessName: string;
+    businessLogoUrl: string | null;
+    businessAddress: string | null;
+    businessPhone: string | null;
     businessEmail: string | null;
+    businessWebsite: string | null;
+    brandPrimaryColor: string | null;
+    brandAccentColor: string | null;
+    brandBackgroundColor: string | null;
+    brandTextColor: string | null;
     periodTitle: string;
     periodLabel: string;
     currencyCode: string;
@@ -273,10 +260,23 @@ async function deliverOne(
   try {
     const subject = input.businessName + " — " + input.periodTitle +
       " Financial Statement — " + input.periodLabel;
+    const logoBuffer = await readBusinessLogo(businessId);
+    const logoContentId = logoBuffer ? "business-logo" : null;
     const result = await sendEmail({
       to: destination,
       subject,
-      html: renderFinancialStatementEmail(input),
+      html: renderFinancialStatementEmail({
+        ...input,
+        businessLogoContentId: logoContentId,
+      }),
+      ...(logoBuffer ? {
+        attachments: [{
+          filename: "business-logo.png",
+          content: logoBuffer,
+          contentType: "image/png",
+          contentId: logoContentId!,
+        }],
+      } : {}),
       fromName: input.businessName,
       replyTo: input.businessEmail,
       feature: "statement",
@@ -346,7 +346,15 @@ async function processBusinessPeriod(
 
   const input = {
     businessName: business.name,
+    businessLogoUrl: business.logoUrl,
+    businessAddress: business.address,
+    businessPhone: business.phone,
     businessEmail: business.email,
+    businessWebsite: business.website,
+    brandPrimaryColor: business.receiptPrimaryColor,
+    brandAccentColor: business.receiptAccentColor,
+    brandBackgroundColor: business.receiptBackgroundColor,
+    brandTextColor: business.receiptTextColor,
     periodTitle: period.title,
     periodLabel: period.label,
     currencyCode: business.currencyCode,
@@ -410,6 +418,14 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
       id: true,
       name: true,
       email: true,
+      phone: true,
+      website: true,
+      address: true,
+      logoUrl: true,
+      receiptPrimaryColor: true,
+      receiptAccentColor: true,
+      receiptBackgroundColor: true,
+      receiptTextColor: true,
       timezone: true,
       currencyCode: true,
       financialStatementConfig: {
@@ -442,19 +458,6 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
 
 function periodForBusiness(type: PeriodType, now: Date, business: BusinessForScheduler) {
   const config = business.financialStatementConfig ?? defaultConfig(business.id);
-  if (type === "daily") {
-    const range = previousDayRange(now, business.timezone);
-    return {
-      type,
-      title: "Daily",
-      due: isDailyDue(now, business),
-      from: range.from,
-      to: range.to,
-      label: dayLabel(range.year, range.month, range.day),
-      emailEnabled: config.dailyEmailEnabled,
-      whatsappEnabled: config.dailyWhatsappEnabled,
-    };
-  }
   if (type === "annual") {
     const range = previousYearRange(now, business.timezone);
     return {
@@ -516,8 +519,12 @@ export async function processMonthlyFinancialStatements(now = new Date()) {
   return processSinglePeriod("monthly", now);
 }
 
-export async function processDailyFinancialStatements(now = new Date()) {
-  return processSinglePeriod("daily", now);
+/**
+ * @deprecated Daily delivery belongs to operational reports, never financial statements.
+ * Kept as a safe no-op for compatibility with older integrations.
+ */
+export async function processDailyFinancialStatements(_now = new Date()) {
+  return { businessesScanned: 0 };
 }
 
 export async function processAnnualFinancialStatements(now = new Date()) {
@@ -528,7 +535,8 @@ export async function processScheduledFinancialStatements(now = new Date()) {
   const platformConfig = await getPlatformConfig();
   if (!platformConfig.automatedNotificationsEnabled) return { businessesScanned: 0 };
   const businesses = await loadBusinesses();
-  await processPeriodForBusinesses("daily", now, businesses, platformConfig);
+  // Financial statements are scheduled monthly and annually only. Daily
+  // operational reporting is handled by the operational reports workflow.
   await processPeriodForBusinesses("monthly", now, businesses, platformConfig);
   await processPeriodForBusinesses("annual", now, businesses, platformConfig);
   return { businessesScanned: businesses.length };
@@ -546,7 +554,7 @@ export function startFinancialStatementScheduler() {
   schedulerTimer = setInterval(run, 60_000);
   schedulerTimer.unref?.();
   run();
-  logger.info("Daily, monthly and annual financial statement scheduler started.");
+  logger.info("Monthly and annual financial statement scheduler started.");
 }
 
 export function stopFinancialStatementScheduler() {

@@ -4,10 +4,11 @@ import { apiFetch } from "./api-client.js";
 
 const DB_NAME = "laundry-app-offline-authorization";
 const MAX_GRANT_SECONDS = 48 * 60 * 60;
-// Browser wall clocks and persisted timestamps are user-controlled. A
-// monotonic deadline is trusted only in the JS realm that received the
-// server-issued grant; it cannot be restored after reload or browser restart.
+// Use monotonic time while a page is alive. Across restarts, resume the
+// signed lease using its persisted clock high-water mark and fail closed on
+// material device-clock rollback.
 const monotonicExpiryByEmail = new Map<string, number>();
+const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
 
 interface OfflineGrantClaims {
   iss: "laundryangel-offline";
@@ -30,6 +31,8 @@ interface OfflineAuthorizationRecord {
   ciphertext: ArrayBuffer;
   devicePrivateKey: CryptoKey;
   devicePublicKey: JsonWebKey;
+  lastObservedAt?: number;
+  grantExpiresAt?: number;
 }
 
 interface OfflineAuthDB extends DBSchema {
@@ -153,6 +156,45 @@ async function verifyGrant(grant: string): Promise<OfflineGrantClaims> {
   return claims;
 }
 
+function resolveOfflineLeaseDeadline(
+  email: string,
+  record: OfflineAuthorizationRecord,
+  claims: OfflineGrantClaims,
+) {
+  const existingDeadline = monotonicExpiryByEmail.get(email);
+  const monotonicNow = performance.now();
+
+  if (existingDeadline !== undefined) {
+    if (monotonicNow >= existingDeadline) {
+      monotonicExpiryByEmail.delete(email);
+      throw new Error("Offline authorization has expired. Connect and sign in again.");
+    }
+    return {
+      deadline: existingDeadline,
+      trustedNow: claims.exp * 1000 - (existingDeadline - monotonicNow),
+    };
+  }
+
+  // Across browser restarts, compare the signed lease expiry with the device
+  // clock and a persisted high-water mark. A clock rollback fails closed;
+  // normal restarts no longer invalidate a still-live authorization.
+  const wallNow = Date.now();
+  const lastObservedAt = record.lastObservedAt ?? claims.iat * 1000;
+  if (wallNow + CLOCK_ROLLBACK_TOLERANCE_MS < lastObservedAt) {
+    throw new Error("The device clock moved backwards. Connect and sign in online to verify offline access safely.");
+  }
+  const trustedNow = Math.max(wallNow, lastObservedAt);
+  const expiresAt = claims.exp * 1000;
+  if (trustedNow >= expiresAt) {
+    throw new Error("Offline authorization has expired. Connect and sign in again.");
+  }
+
+  return {
+    deadline: monotonicNow + (expiresAt - trustedNow),
+    trustedNow,
+  };
+}
+
 export async function createOfflineAuthorization(
   user: AuthenticatedUser,
   branchId: string,
@@ -229,6 +271,8 @@ export async function createOfflineAuthorization(
     ciphertext,
     devicePrivateKey: keyPair.privateKey,
     devicePublicKey,
+    lastObservedAt: claims.iat * 1000,
+    grantExpiresAt: claims.exp * 1000,
   };
   await db.put("credentials", record, record.email);
   return { encryptionKey: workspaceEncryptionKey, expiresAt: monotonicExpiry };
@@ -257,14 +301,7 @@ export async function unlockOfflineAuthorization(email: string, password: string
   if (claims.email.toLowerCase() !== normalizedEmail || claims.user.email.toLowerCase() !== normalizedEmail) {
     throw new Error("This offline authorization belongs to another account.");
   }
-  const monotonicExpiry = monotonicExpiryByEmail.get(normalizedEmail);
-  if (monotonicExpiry === undefined) {
-    throw new Error("Offline authorization expiry cannot be verified safely after a page or browser restart. Connect and sign in online to renew access.");
-  }
-  if (performance.now() >= monotonicExpiry) {
-    monotonicExpiryByEmail.delete(normalizedEmail);
-    throw new Error("Offline authorization has expired. Connect and sign in again.");
-  }
+  const lease = resolveOfflineLeaseDeadline(normalizedEmail, record, claims);
 
   const challenge = crypto.getRandomValues(new Uint8Array(32));
   const signature = await crypto.subtle.sign(
@@ -296,11 +333,18 @@ export async function unlockOfflineAuthorization(email: string, password: string
     false,
     ["encrypt", "decrypt"],
   );
+  monotonicExpiryByEmail.set(normalizedEmail, lease.deadline);
+  await db.put("credentials", {
+    ...record,
+    lastObservedAt: Math.max(record.lastObservedAt ?? claims.iat * 1000, lease.trustedNow),
+    grantExpiresAt: claims.exp * 1000,
+  }, normalizedEmail);
+
   return {
     user: claims.user,
     branchId: claims.branchId,
     encryptionKey: workspaceEncryptionKey,
-    expiresAt: monotonicExpiry,
+    expiresAt: lease.deadline,
   };
 }
 
@@ -311,10 +355,18 @@ export async function verifyOfflineClock(email: string) {
   if (!record) throw new Error("Offline authorization is missing.");
   const monotonicExpiry = monotonicExpiryByEmail.get(normalizedEmail);
   if (monotonicExpiry === undefined) {
-    throw new Error("Offline authorization expiry cannot be verified safely after a page or browser restart. Connect and sign in online to renew access.");
+    throw new Error("Offline authorization must be unlocked again before its expiry can be checked.");
   }
-  if (performance.now() >= monotonicExpiry) {
+  const monotonicNow = performance.now();
+  if (monotonicNow >= monotonicExpiry) {
     monotonicExpiryByEmail.delete(normalizedEmail);
     throw new Error("Offline authorization has expired. Connect and sign in again.");
+  }
+  if (typeof record.grantExpiresAt === "number") {
+    const trustedNow = record.grantExpiresAt - (monotonicExpiry - monotonicNow);
+    await db.put("credentials", {
+      ...record,
+      lastObservedAt: Math.max(record.lastObservedAt ?? 0, trustedNow),
+    }, normalizedEmail);
   }
 }

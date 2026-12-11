@@ -128,6 +128,8 @@ model Business {
   subscription            Subscription?
   paymentIdentity         BusinessPaymentIdentity?
   sensitiveAuthorizations SensitiveAuthorization[]
+  staffAccessSchedules StaffAccessSchedule[]
+  staffAccessBlocks StaffAccessBlock[]
 
   isActive         Boolean   @default(true)
   suspendedUntil   DateTime?
@@ -170,6 +172,8 @@ model Business {
   financialRepayments          FinancialRepayment[]
   expenses                     Expense[]
   financialStatementConfig     FinancialStatementConfig?
+  operationalReportConfig      OperationalReportConfig?
+  operationalReportDeliveries  OperationalReportDelivery[]
   financialStatementRecipients FinancialStatementRecipient[]
   financialStatements          FinancialStatement[]
   inventoryItems               InventoryItem[]
@@ -216,6 +220,8 @@ model Branch {
   updatedAt  DateTime @updatedAt
 
   userBranches                UserBranch[]
+  staffAccessSchedules StaffAccessSchedule[]
+  staffAccessBlocks StaffAccessBlock[]
   auditLogs                   AuditLog[]
   orders                      Order[]
   invoices                    Invoice[]
@@ -251,6 +257,7 @@ model Branch {
   inventoryReservations  InventoryReservation[]
   chatConversations ChatConversation[]
   offlineSyncOperations OfflineSyncOperation[]
+  operationalReportDeliveries OperationalReportDelivery[]
 
   @@index([businessId])
   @@map("branches")
@@ -320,6 +327,8 @@ model User {
   createdBranchResourceShares BranchResourceShare[] @relation("BranchResourceShareCreatedBy")
 
   refreshTokens           RefreshToken[]
+  staffAccessSchedules StaffAccessSchedule[]
+  staffAccessBlocks StaffAccessBlock[]
   passwordResetTokens     PasswordResetToken[]
   sensitiveAuthorizations SensitiveAuthorization[]
   auditLogs               AuditLog[]
@@ -408,6 +417,54 @@ model UserBranch {
   @@index([userId])
   @@index([branchId])
   @@map("user_branches")
+}
+
+// Staff access windows are recurring local-time policies. A policy is scoped
+// to exactly one of: business default, branch override, user override, or
+// user+branch override. More specific scopes take precedence at request time.
+model StaffAccessSchedule {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId   String?
+  branch     Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  daysOfWeek Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  startTime  String
+  endTime    String
+  isEnabled  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([branchId])
+  @@index([userId])
+  @@map("staff_access_schedules")
+}
+
+// Temporary exceptions to a recurring schedule. A blocked override
+// suspends access until its end; an allowed override grants temporary access.
+// Null branchId applies to every branch.
+model StaffAccessBlock {
+  id          String   @id @default(uuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId    String?
+  branch      Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  startsAt    DateTime
+  endsAt      DateTime
+  isAllowed   Boolean  @default(false)
+  reason      String
+  createdById String
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, userId, startsAt, endsAt])
+  @@index([branchId, userId, startsAt, endsAt])
+  @@map("staff_access_blocks")
 }
 
 // Business subscription lifecycle.
@@ -818,6 +875,13 @@ enum FinancialStatementDeliveryStatus {
   SENT
   SUBMITTED
   FAILED
+}
+
+enum OperationalReportPeriodType {
+  DAILY
+  MONTHLY
+  ANNUAL
+  CUSTOM
 }
 
 // ---------------------------------------------------------------------
@@ -2731,6 +2795,7 @@ model FinancialStatementRecipient {
   updatedAt DateTime @updatedAt
 
   deliveries FinancialStatementDelivery[]
+  operationalReportDeliveries OperationalReportDelivery[]
 
   @@unique([businessId, userId])
   @@index([businessId, enabled])
@@ -2794,6 +2859,79 @@ model FinancialStatementDelivery {
   @@index([statementId, status])
   @@index([recipientId, status])
   @@map("financial_statement_deliveries")
+}
+
+model OperationalReportConfig {
+  id String @id @default(uuid())
+
+  businessId String   @unique
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  enabled Boolean @default(false)
+
+  dailyEnabled         Boolean @default(false)
+  dailyHour            Int     @default(8)
+  dailyMinute          Int     @default(0)
+  dailyEmailEnabled    Boolean @default(true)
+  dailyWhatsappEnabled Boolean @default(false)
+
+  monthlyEnabled         Boolean @default(false)
+  monthlyDayOfMonth      Int     @default(1)
+  monthlyHour            Int     @default(8)
+  monthlyMinute          Int     @default(0)
+  monthlyEmailEnabled    Boolean @default(true)
+  monthlyWhatsappEnabled Boolean @default(false)
+
+  annualEnabled         Boolean @default(false)
+  annualMonth           Int     @default(1)
+  annualDayOfMonth      Int     @default(1)
+  annualHour            Int     @default(8)
+  annualMinute          Int     @default(0)
+  annualEmailEnabled    Boolean @default(true)
+  annualWhatsappEnabled Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("operational_report_configs")
+}
+
+model OperationalReportDelivery {
+  id String @id @default(uuid())
+
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  recipientId String
+  recipient   FinancialStatementRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  periodType  OperationalReportPeriodType
+  periodStart DateTime
+  periodEnd   DateTime
+
+  channel FinancialStatementChannel
+  status  FinancialStatementDeliveryStatus @default(PENDING)
+
+  destination       String
+  providerMessageId String?
+
+  attemptCount  Int       @default(0)
+  lastAttemptAt DateTime?
+  sentAt        DateTime?
+  failureReason String?
+  retryable     Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, branchId, recipientId, periodType, periodStart, periodEnd, channel])
+  @@index([businessId, periodType, periodStart, periodEnd])
+  @@index([branchId, status])
+  @@index([recipientId, status])
+  @@map("operational_report_deliveries")
 }
 
 

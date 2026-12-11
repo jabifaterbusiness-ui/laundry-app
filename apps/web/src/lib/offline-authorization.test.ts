@@ -141,11 +141,30 @@ describe("offline authorization", () => {
       .rejects.toThrow("authorization has expired");
   });
 
-  it("fails closed after a page or browser restart when monotonic expiry continuity is lost", async () => {
+  it("unlocks a still-valid offline authorization after a page or browser restart", async () => {
+    const created = await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    vi.resetModules();
+    const restartedModule = await import("./offline-authorization.js");
+    const unlocked = await restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password");
+    expect(unlocked).toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
+    expect(unlocked.expiresAt).toBe(created.expiresAt);
+  });
+
+  it("rejects offline unlock when the device clock moved materially backwards after restart", async () => {
     await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    mockNow -= 10 * 60 * 1000;
     vi.resetModules();
     const restartedModule = await import("./offline-authorization.js");
     await expect(restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password"))
-      .rejects.toThrow("cannot be verified safely after a page or browser restart");
+      .rejects.toThrow("device clock moved backwards");
+  });
+
+  it("rejects an offline authorization after its signed 48-hour expiry across restart", async () => {
+    await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    mockNow += 48 * 60 * 60 * 1000;
+    vi.resetModules();
+    const restartedModule = await import("./offline-authorization.js");
+    await expect(restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password"))
+      .rejects.toThrow("authorization has expired");
   });
 });

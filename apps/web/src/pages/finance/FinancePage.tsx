@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "react";
+import "./FinancePage.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   EXPENSE_CATEGORIES,
@@ -21,17 +22,58 @@ import {
 } from "../../lib/finance-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { getCurrentUser } from "../../lib/auth-api.js";
-import { ApiError } from "../../lib/api-client.js";
+import { getBusinessBranding } from "../../lib/businesses-api.js";
+import { ApiError, apiFetchBlob } from "../../lib/api-client.js";
 import { listUsers } from "../../lib/users-api.js";
+import { getAnnualReport } from "../../lib/reports-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
+function safeBrandColor(value: string | null | undefined, fallback: string) {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+}
+
 function dateInputValue(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  // Date inputs represent calendar dates, not UTC instants. Avoid converting
+  // local midnight through toISOString(), which shifts the date backwards in
+  // positive-offset business timezones such as Africa/Lagos.
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function startOfCurrentMonth(): string {
   const now = new Date();
   return dateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+}
+
+function parseScheduleInteger(value: string, label: string, min: number, max: number): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${label} must be a whole number from ${min} to ${max}.`);
+  }
+  return parsed;
+}
+
+function formatDeliveryConfigError(error: unknown): string {
+  if (error instanceof ApiError && error.status === 422 &&
+    typeof error.details === "object" && error.details !== null) {
+    const details = error.details as {
+      fieldErrors?: Record<string, unknown>;
+      formErrors?: unknown[];
+    };
+    const issues = [
+      ...Object.entries(details.fieldErrors ?? {}).flatMap(([field, messages]) =>
+        Array.isArray(messages)
+          ? messages.filter((message): message is string => typeof message === "string")
+            .map((message) => `${field}: ${message}`)
+          : [],
+      ),
+      ...(details.formErrors ?? []).filter((message): message is string => typeof message === "string"),
+    ];
+    if (issues.length > 0) return `Validation failed — ${issues.join("; ")}`;
+  }
+  return error instanceof Error ? error.message : "Failed to save delivery settings.";
 }
 
 function formatMoney(amount: number): string {
@@ -79,6 +121,8 @@ export function FinancePage() {
 
   const [from, setFrom] = useState(startOfCurrentMonth);
   const [to, setTo] = useState(() => dateInputValue(new Date()));
+  const [statementPeriodPreset, setStatementPeriodPreset] = useState<"monthly" | "annual" | "custom">("monthly");
+  const [annualYear, setAnnualYear] = useState(String(new Date().getFullYear()));
   const [newExpenseCategory, setNewExpenseCategory] =
     useState<ExpenseCategory | "">("");
   const [expenseFilterCategory, setExpenseFilterCategory] =
@@ -95,6 +139,7 @@ export function FinancePage() {
   const [permissionsRefreshing, setPermissionsRefreshing] = useState(
     Boolean(accessToken),
   );
+  const [logoSrc, setLogoSrc] = useState<string | null>(null);
 
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [deliveryDay, setDeliveryDay] = useState("1");
@@ -104,11 +149,6 @@ export function FinancePage() {
   const [deliveryWhatsappEnabled, setDeliveryWhatsappEnabled] = useState(false);
   const [deliveryMessage, setDeliveryMessage] = useState("");
 
-  const [dailyDeliveryEnabled, setDailyDeliveryEnabled] = useState(false);
-  const [dailyDeliveryHour, setDailyDeliveryHour] = useState("8");
-  const [dailyDeliveryMinute, setDailyDeliveryMinute] = useState("0");
-  const [dailyDeliveryEmailEnabled, setDailyDeliveryEmailEnabled] = useState(true);
-  const [dailyDeliveryWhatsappEnabled, setDailyDeliveryWhatsappEnabled] = useState(false);
 
   const [annualDeliveryEnabled, setAnnualDeliveryEnabled] = useState(false);
   const [annualDeliveryMonth, setAnnualDeliveryMonth] = useState("1");
@@ -132,6 +172,34 @@ export function FinancePage() {
   const canRecognizeExpense = hasPermission(user, "expenses.recognize");
   const canVoidExpense = hasPermission(user, "expenses.void");
   const canManageReports = hasPermission(user, "reports.manage");
+
+  const businessBrandingQuery = useQuery({
+    queryKey: ["business", "branding", activeBranchId],
+    queryFn: () => getBusinessBranding({ accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && activeBranchId && canViewReports),
+    staleTime: 5 * 60_000,
+  });
+  const branding = businessBrandingQuery.data;
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    if (!accessToken || !branding?.logoUrl) {
+      setLogoSrc(null);
+      return;
+    }
+    void apiFetchBlob("/businesses/logo", { accessToken, branchId: activeBranchId })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (cancelled) URL.revokeObjectURL(objectUrl);
+        else setLogoSrc(objectUrl);
+      })
+      .catch(() => setLogoSrc(null));
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [accessToken, activeBranchId, branding?.logoUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +240,16 @@ enabled: Boolean(accessToken && businessId && userId && activeBranchId && canVie
         { accessToken },
         activeBranchId,
       ),
+  });
+
+  const annualReportQuery = useQuery({
+    queryKey: ["finance", "annual-statement", businessId, activeBranchId, annualYear],
+    queryFn: () => getAnnualReport(Number(annualYear), { accessToken }, activeBranchId),
+    enabled: Boolean(
+      accessToken && businessId && activeBranchId && canViewReports &&
+      !permissionsRefreshing && /^\d{4}$/.test(annualYear),
+    ),
+    staleTime: 60_000,
   });
 
   const expensesQuery = useQuery({
@@ -230,16 +308,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         );
       }
 
-      if (
-        dailyDeliveryEnabled &&
-        !dailyDeliveryEmailEnabled &&
-        !dailyDeliveryWhatsappEnabled
-      ) {
-        throw new Error(
-          "At least one daily delivery channel must be enabled when daily statements are enabled.",
-        );
-      }
-
+      // Validate the annual schedule independently from the monthly schedule.
       if (
         annualDeliveryEnabled &&
         !annualDeliveryEmailEnabled &&
@@ -250,24 +319,27 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
         );
       }
 
+      const monthlyDay = parseScheduleInteger(deliveryDay, "Monthly day of month", 1, 28);
+      const monthlyHour = parseScheduleInteger(deliveryHour, "Monthly hour", 0, 23);
+      const monthlyMinute = parseScheduleInteger(deliveryMinute, "Monthly minute", 0, 59);
+      const annualMonth = parseScheduleInteger(annualDeliveryMonth, "Annual month", 1, 12);
+      const annualDay = parseScheduleInteger(annualDeliveryDay, "Annual day", 1, 28);
+      const annualHour = parseScheduleInteger(annualDeliveryHour, "Annual hour", 0, 23);
+      const annualMinute = parseScheduleInteger(annualDeliveryMinute, "Annual minute", 0, 59);
+
       return updateFinancialStatementConfig(
         {
           enabled: deliveryEnabled,
-          dayOfMonth: Number(deliveryDay),
-          hour: Number(deliveryHour),
-          minute: Number(deliveryMinute),
+          dayOfMonth: monthlyDay,
+          hour: monthlyHour,
+          minute: monthlyMinute,
           emailEnabled: deliveryEmailEnabled,
           whatsappEnabled: false,
-          dailyEnabled: dailyDeliveryEnabled,
-          dailyHour: Number(dailyDeliveryHour),
-          dailyMinute: Number(dailyDeliveryMinute),
-          dailyEmailEnabled: dailyDeliveryEmailEnabled,
-          dailyWhatsappEnabled: false,
           annualEnabled: annualDeliveryEnabled,
-          annualMonth: Number(annualDeliveryMonth),
-          annualDayOfMonth: Number(annualDeliveryDay),
-          annualHour: Number(annualDeliveryHour),
-          annualMinute: Number(annualDeliveryMinute),
+          annualMonth,
+          annualDayOfMonth: annualDay,
+          annualHour,
+          annualMinute,
           annualEmailEnabled: annualDeliveryEmailEnabled,
           annualWhatsappEnabled: false,
         },
@@ -281,11 +353,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       setDeliveryMinute(String(config.minute));
       setDeliveryEmailEnabled(config.emailEnabled);
       setDeliveryWhatsappEnabled(false);
-      setDailyDeliveryEnabled(config.dailyEnabled);
-      setDailyDeliveryHour(String(config.dailyHour));
-      setDailyDeliveryMinute(String(config.dailyMinute));
-      setDailyDeliveryEmailEnabled(config.dailyEmailEnabled);
-      setDailyDeliveryWhatsappEnabled(false);
       setAnnualDeliveryEnabled(config.annualEnabled);
       setAnnualDeliveryMonth(String(config.annualMonth));
       setAnnualDeliveryDay(String(config.annualDayOfMonth));
@@ -299,11 +366,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       });
     },
     onError: (error) => {
-      setDeliveryMessage(
-        error instanceof Error
-          ? error.message
-          : "Failed to save delivery settings.",
-      );
+      setDeliveryMessage(formatDeliveryConfigError(error));
     },
   });
 
@@ -453,6 +516,18 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     }
   };
 
+  function selectStatementPeriod(period: "monthly" | "annual" | "custom") {
+    setStatementPeriodPreset(period);
+    if (period === "custom") return;
+    const now = new Date();
+    const end = dateInputValue(now);
+    const start = period === "annual"
+      ? dateInputValue(new Date(now.getFullYear(), 0, 1))
+      : startOfCurrentMonth();
+    setFrom(start);
+    setTo(end);
+  }
+
   const statement = statementQuery.data;
   const expenses = expensesQuery.data ?? [];
   const deliveryConfig = deliveryConfigQuery.data;
@@ -470,11 +545,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     setDeliveryMinute(String(deliveryConfig.minute));
     setDeliveryEmailEnabled(deliveryConfig.emailEnabled);
     setDeliveryWhatsappEnabled(false);
-    setDailyDeliveryEnabled(deliveryConfig.dailyEnabled);
-    setDailyDeliveryHour(String(deliveryConfig.dailyHour));
-    setDailyDeliveryMinute(String(deliveryConfig.dailyMinute));
-    setDailyDeliveryEmailEnabled(deliveryConfig.dailyEmailEnabled);
-    setDailyDeliveryWhatsappEnabled(false);
     setAnnualDeliveryEnabled(deliveryConfig.annualEnabled);
     setAnnualDeliveryMonth(String(deliveryConfig.annualMonth));
     setAnnualDeliveryDay(String(deliveryConfig.annualDayOfMonth));
@@ -518,23 +588,39 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
   return (
     <main className="page-container finance-page">
-      <header>
-        <h1>Finance</h1>
-        <p>
-          Financial performance, recognized expenses, and expense approvals for
-          the selected branch.
-        </p>
+      <header
+        className="finance-brand-header"
+        style={{
+          backgroundColor: safeBrandColor(branding?.receiptBackgroundColor, "#ffffff"),
+          color: safeBrandColor(branding?.receiptTextColor, "#111827"),
+          borderTop: `5px solid ${safeBrandColor(branding?.receiptPrimaryColor, "#1f7a4d")}`,
+          borderBottom: `2px solid ${safeBrandColor(branding?.receiptAccentColor, "#f59e0b")}`,
+        }}
+      >
+        {logoSrc ? <img src={logoSrc} alt={`${branding?.name ?? "Business"} logo`} className="finance-brand-logo" /> : null}
+        <div>
+          <p className="finance-brand-name">{branding?.name ?? "Business"}</p>
+          <h1>Financial Statements</h1>
+          <p>{[branding?.address, branding?.phone, branding?.email, branding?.website].filter(Boolean).join(" · ")}</p>
+        </div>
+        <button className="finance-print-button" type="button" onClick={() => window.print()}>Print / Save PDF</button>
       </header>
+      <p>Financial performance, recognized expenses, and expense approvals for the selected branch.</p>
 
       <section className="finance-section finance-period-section" aria-labelledby="finance-period-heading">
         <h2 id="finance-period-heading">Statement period</h2>
+        <div role="group" aria-label="Financial statement period presets">
+          <button type="button" aria-pressed={statementPeriodPreset === "monthly"} onClick={() => selectStatementPeriod("monthly")}>Monthly</button>
+          <button type="button" aria-pressed={statementPeriodPreset === "annual"} onClick={() => selectStatementPeriod("annual")}>Annual</button>
+          <button type="button" aria-pressed={statementPeriodPreset === "custom"} onClick={() => selectStatementPeriod("custom")}>Custom</button>
+        </div>
         <div>
           <label>
             From{" "}
             <input
               type="date"
               value={from}
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) => { setStatementPeriodPreset("custom"); setFrom(event.target.value); }}
             />
           </label>{" "}
           <label>
@@ -542,7 +628,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             <input
               type="date"
               value={to}
-              onChange={(event) => setTo(event.target.value)}
+              onChange={(event) => { setStatementPeriodPreset("custom"); setTo(event.target.value); }}
             />
           </label>
         </div>
@@ -592,6 +678,50 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             {formatDate(statement.period.to)}
           </p>
         </section>
+      )}
+
+      {canViewReports && (
+      <section className="finance-section finance-annual-report-section" aria-labelledby="finance-annual-report-heading">
+        <h2 id="finance-annual-report-heading">Annual financial statement</h2>
+        <label>
+          Statement year
+          <input type="number" min="2000" max="2100" value={annualYear} onChange={(event) => setAnnualYear(event.target.value)} />
+        </label>
+        {!activeBranchId && <p role="status">Select a branch to view its annual financial statement.</p>}
+        {annualReportQuery.isLoading && <p>Loading annual financial statement…</p>}
+        {annualReportQuery.isError && (
+          <p role="alert">{annualReportQuery.error instanceof ApiError ? annualReportQuery.error.message : "Unable to load the annual financial statement."}</p>
+        )}
+        {annualReportQuery.data && (
+          <>
+            <p>{annualReportQuery.data.period.year} financial statement for the selected branch.</p>
+            <div className="finance-kpi-grid">
+              <article className="finance-kpi finance-kpi-revenue"><h3>Gross revenue</h3><strong>{formatMoney(annualReportQuery.data.revenue.grossInvoiced)}</strong></article>
+              <article className="finance-kpi finance-kpi-refunds"><h3>Refunds</h3><strong>{formatMoney(annualReportQuery.data.revenue.refunds)}</strong></article>
+              <article className="finance-kpi finance-kpi-net"><h3>Net revenue</h3><strong>{formatMoney(annualReportQuery.data.revenue.netRevenue)}</strong></article>
+              <article className="finance-kpi finance-kpi-expenses"><h3>Total expenses</h3><strong>{formatMoney(annualReportQuery.data.expenses.total)}</strong></article>
+              <article className="finance-kpi finance-kpi-profit"><h3>Profit / Loss</h3><strong>{formatMoney(annualReportQuery.data.profitOrLoss.amount)} {label(annualReportQuery.data.profitOrLoss.type)}</strong></article>
+            </div>
+            <h3>Annual collection</h3>
+            <p>Invoices: {annualReportQuery.data.collection.annualInvoiceCount.toLocaleString()}</p>
+            <p>Total invoice value: {formatMoney(annualReportQuery.data.collection.annualInvoiceAmount)}</p>
+            <p>Applied to invoices: {formatMoney(annualReportQuery.data.collection.annualCollectedAmount)}</p>
+            <p>Collection rate: {annualReportQuery.data.collection.collectionRate.toFixed(1)}%</p>
+            <p>Year-end unpaid invoice balance: {formatMoney(annualReportQuery.data.collection.yearEndOutstandingAmount)}</p>
+            <h3>Monthly financial trend</h3>
+            <div className="finance-table-wrap">
+              <table className="finance-table">
+                <thead><tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit / Loss</th></tr></thead>
+                <tbody>{annualReportQuery.data.monthlyTrend.map((month) => (
+                  <tr key={month.month}><td>{month.month}</td><td>{formatMoney(month.netRevenue)}</td><td>{formatMoney(month.totalExpenses)}</td><td>{formatMoney(month.profitOrLoss)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <h3>Management insights</h3>
+            <ul>{annualReportQuery.data.managementInsights.map((insight) => <li key={insight}>{insight}</li>)}</ul>
+          </>
+        )}
+      </section>
       )}
 
       {statement && canViewReports && (
@@ -645,6 +775,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             <>
               <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
               <form
+                noValidate
                 onSubmit={(event) => {
                   event.preventDefault();
 
@@ -659,24 +790,16 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     return;
                   }
 
-                  const day = Number(deliveryDay);
-                  const hour = Number(deliveryHour);
-                  const minute = Number(deliveryMinute);
-
-                  if (
-                    !Number.isInteger(day) ||
-                    day < 1 ||
-                    day > 28 ||
-                    !Number.isInteger(hour) ||
-                    hour < 0 ||
-                    hour > 23 ||
-                    !Number.isInteger(minute) ||
-                    minute < 0 ||
-                    minute > 59
-                  ) {
-                    setDeliveryMessage(
-                      "Enter a valid schedule: day 1–28, hour 0–23, and minute 0–59.",
-                    );
+                  try {
+                    parseScheduleInteger(deliveryDay, "Monthly day of month", 1, 28);
+                    parseScheduleInteger(deliveryHour, "Monthly hour", 0, 23);
+                    parseScheduleInteger(deliveryMinute, "Monthly minute", 0, 59);
+                    parseScheduleInteger(annualDeliveryMonth, "Annual month", 1, 12);
+                    parseScheduleInteger(annualDeliveryDay, "Annual day", 1, 28);
+                    parseScheduleInteger(annualDeliveryHour, "Annual hour", 0, 23);
+                    parseScheduleInteger(annualDeliveryMinute, "Annual minute", 0, 59);
+                  } catch (error) {
+                    setDeliveryMessage(formatDeliveryConfigError(error));
                     return;
                   }
 
@@ -776,98 +899,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                         disabled
                         onChange={(event) =>
                           setDeliveryWhatsappEnabled(event.target.checked)
-                        }
-                      />{" "}
-                      WhatsApp
-                    </label>
-                  </p>
-                </fieldset>
-
-                <hr />
-
-                <h3>Daily financial statement delivery</h3>
-
-                <p>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={dailyDeliveryEnabled}
-                      disabled={!canManageReports}
-                      onChange={(event) =>
-                        setDailyDeliveryEnabled(event.target.checked)
-                      }
-                    />{" "}
-                    Automatically send the daily financial statement
-                  </label>
-                </p>
-
-                <p>
-                  The statement is generated for the previous local calendar
-                  day and delivered at the scheduled time.
-                </p>
-
-                <p>
-                  <label>
-                    <span>Daily hour</span>{" "}
-                    <input
-                      aria-label="Daily hour"
-                      type="number"
-                      min="0"
-                      max="23"
-                      value={dailyDeliveryHour}
-                      disabled={!canManageReports}
-                      onChange={(event) =>
-                        setDailyDeliveryHour(event.target.value)
-                      }
-                    />
-                  </label>{" "}
-                  <label>
-                    <span>Daily minute</span>{" "}
-                    <input
-                      aria-label="Daily minute"
-                      type="number"
-                      min="0"
-                      max="59"
-                      value={dailyDeliveryMinute}
-                      disabled={!canManageReports}
-                      onFocus={(event) => {
-                        if (event.currentTarget.value === "0") {
-                          event.currentTarget.select();
-                        }
-                      }}
-                      onChange={(event) =>
-                        setDailyDeliveryMinute(event.target.value)
-                      }
-                    />
-                  </label>
-                </p>
-
-                <fieldset disabled={!canManageReports}>
-                  <legend>Daily delivery channels</legend>
-
-                  <p>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={dailyDeliveryEmailEnabled}
-                        aria-label="Daily Email"
-                        onChange={(event) =>
-                          setDailyDeliveryEmailEnabled(event.target.checked)
-                        }
-                      />{" "}
-                      Email
-                    </label>
-                  </p>
-
-                  <p>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={false}
-                        disabled
-                        aria-label="Daily WhatsApp"
-                        onChange={(event) =>
-                          setDailyDeliveryWhatsappEnabled(event.target.checked)
                         }
                       />{" "}
                       WhatsApp

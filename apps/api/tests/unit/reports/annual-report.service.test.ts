@@ -38,6 +38,7 @@ describe("getAnnualReport", () => {
     mocks.businessFindUnique.mockResolvedValue({
       id: "business-1",
       currencyCode: "NGN",
+      timezone: "Africa/Lagos",
     });
 
     mocks.invoiceFindMany.mockResolvedValue([
@@ -146,6 +147,8 @@ describe("getAnnualReport", () => {
     });
 
     expect(report.period.year).toBe(2026);
+    expect(report.period.from).toEqual(new Date("2025-12-31T23:00:00.000Z"));
+    expect(report.period.to).toEqual(new Date("2026-12-31T23:00:00.000Z"));
     expect(report.revenue.netRevenue).toBe(95000);
     expect(report.expenses.total).toBe(50000);
     expect(report.profitOrLoss.amount).toBe(45000);
@@ -176,6 +179,54 @@ describe("getAnnualReport", () => {
       totalExpenses: 50000,
       profitOrLoss: 45000,
     });
+  });
+
+  it("buckets transactions by the business-local month at UTC month boundaries", async () => {
+    mocks.invoiceFindMany.mockResolvedValue([{
+      id: "boundary-invoice",
+      invoiceNumber: "BOUNDARY-1",
+      branchId: "branch-1",
+      totalAmount: 100,
+      createdAt: new Date("2026-03-31T23:30:00.000Z"),
+    }]);
+    mocks.paymentFindMany.mockResolvedValue([]);
+    businessReportMock.getBusinessFinancialStatement.mockResolvedValue({
+      period: {
+        from: new Date("2025-12-31T23:00:00.000Z"),
+        to: new Date("2026-12-31T23:00:00.000Z"),
+      },
+      revenue: { grossInvoiced: 100, refunds: 0, netRevenue: 100 },
+      expenses: { explicit: 0, salary: 0, total: 0, byCategory: {} },
+      profitOrLoss: { amount: 100, type: "PROFIT" },
+      branchSummary: {},
+      detail: {
+        invoices: [{
+          id: "boundary-invoice",
+          branchId: "branch-1",
+          invoiceNumber: "BOUNDARY-1",
+          amount: 100,
+          // 23:30 UTC on March 31 is 00:30 on April 1 in Africa/Lagos.
+          createdAt: new Date("2026-03-31T23:30:00.000Z"),
+        }],
+        refunds: [],
+        recognizedExpenses: [],
+        finalizedPayroll: [],
+      },
+    });
+
+    const report = await getAnnualReport({
+      businessId: "business-1",
+      branchId: "branch-1",
+      year: 2026,
+    });
+
+    expect(report.monthlyTrend[3]).toMatchObject({
+      month: "April",
+      grossRevenue: 100,
+    });
+    expect(report.monthlyTrend[2]?.grossRevenue).toBe(0);
+    expect(report.outstandingByYearMonth["2026"]?.April?.invoiceCount).toBe(1);
+    expect(report.outstandingByYearMonth["2026"]?.March).toBeUndefined();
   });
 
   it("does not treat refunds as collections", async () => {

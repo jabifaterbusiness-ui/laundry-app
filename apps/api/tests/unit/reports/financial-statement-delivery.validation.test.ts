@@ -8,11 +8,6 @@ const validConfig = {
   minute: 0,
   emailEnabled: true,
   whatsappEnabled: false,
-  dailyEnabled: false,
-  dailyHour: 8,
-  dailyMinute: 0,
-  dailyEmailEnabled: true,
-  dailyWhatsappEnabled: false,
   annualEnabled: false,
   annualMonth: 1,
   annualDayOfMonth: 1,
@@ -23,12 +18,19 @@ const validConfig = {
 };
 
 describe("financial statement delivery configuration validation", () => {
-  it("accepts independent daily, monthly and annual schedules", () => {
-    expect(financialStatementConfigSchema.parse(validConfig)).toEqual(validConfig);
+  it("accepts monthly and annual schedules without legacy daily fields", () => {
+    expect(financialStatementConfigSchema.parse(validConfig)).toMatchObject({
+      ...validConfig,
+      dailyEnabled: false,
+      dailyHour: 8,
+      dailyMinute: 0,
+      dailyEmailEnabled: true,
+      dailyWhatsappEnabled: false,
+    });
   });
 
-  it("rejects monthly, daily and annual WhatsApp delivery until approved statement templates exist", () => {
-    for (const field of ["whatsappEnabled", "dailyWhatsappEnabled", "annualWhatsappEnabled"] as const) {
+  it("rejects monthly and annual WhatsApp delivery until approved statement templates exist", () => {
+    for (const field of ["whatsappEnabled", "annualWhatsappEnabled"] as const) {
       expect(financialStatementConfigSchema.safeParse({
         ...validConfig,
         [field]: true,

@@ -2,6 +2,7 @@ import { prisma } from "../../lib/prisma.js";
 import {
   getBusinessFinancialStatement,
 } from "./business-financial-statement.service.js";
+import { localMidnightAsUtc } from "./report-date-range.js";
 
 export interface AnnualReportInput {
   businessId: string;
@@ -24,8 +25,22 @@ const MONTHS = [
   "December",
 ];
 
-function monthKey(date: Date) {
-  return date.getUTCMonth();
+function localYearMonth(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(date);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const monthIndex = Number(parts.find((part) => part.type === "month")?.value) - 1;
+  if (!Number.isInteger(year) || !Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
+    throw new Error("Unable to determine the report month in the business timezone");
+  }
+  return { year, monthIndex };
+}
+
+function monthKey(date: Date, timeZone: string) {
+  return localYearMonth(date, timeZone).monthIndex;
 }
 
 function emptyMonth(month: string) {
@@ -44,20 +59,25 @@ function emptyMonth(month: string) {
 export async function getAnnualReport(input: AnnualReportInput) {
   const { businessId, branchId, year } = input;
 
-  const from = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
-  const to = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+  const calendarYearStart = new Date(Date.UTC(year, 0, 1));
+  const nextCalendarYearStart = new Date(Date.UTC(year + 1, 0, 1));
 
   const business = await prisma.business.findUnique({
     where: { id: businessId },
     select: {
       id: true,
       currencyCode: true,
+      timezone: true,
     },
   });
 
   if (!business) {
     throw new Error("Business not found");
   }
+
+  const timeZone = business.timezone || "Africa/Lagos";
+  const from = localMidnightAsUtc(calendarYearStart, timeZone);
+  const to = localMidnightAsUtc(nextCalendarYearStart, timeZone);
 
   const report = await getBusinessFinancialStatement(businessId, {
     from,
@@ -70,7 +90,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
       branchId,
       status: "ISSUED",
       createdAt: {
-        lte: to,
+        lt: to,
       },
     },
     select: {
@@ -98,7 +118,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
             },
             status: "POSTED",
             createdAt: {
-              lte: to,
+              lt: to,
             },
           },
           select: {
@@ -175,21 +195,21 @@ export async function getAnnualReport(input: AnnualReportInput) {
   const monthly = MONTHS.map((month) => emptyMonth(month));
 
   for (const invoice of report.detail.invoices) {
-    monthly[monthKey(new Date(invoice.createdAt))]!.grossRevenue +=
+    monthly[monthKey(new Date(invoice.createdAt), timeZone)]!.grossRevenue +=
       invoice.amount;
   }
 
   for (const refund of report.detail.refunds) {
-    monthly[monthKey(new Date(refund.createdAt))]!.refunds += refund.amount;
+    monthly[monthKey(new Date(refund.createdAt), timeZone)]!.refunds += refund.amount;
   }
 
   for (const expense of report.detail.recognizedExpenses) {
-    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt))]!
+    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt), timeZone)]!
       .explicitExpenses += expense.amount;
   }
 
   for (const payroll of report.detail.finalizedPayroll) {
-    monthly[monthKey(new Date(payroll.periodStart))]!.salaryExpense +=
+    monthly[monthKey(new Date(payroll.periodStart), timeZone)]!.salaryExpense +=
       payroll.grossPay;
   }
 
@@ -226,8 +246,9 @@ export async function getAnnualReport(input: AnnualReportInput) {
 
   for (const invoice of outstanding) {
     const date = new Date(invoice.date);
-    const invoiceYear = String(date.getUTCFullYear());
-    const invoiceMonth = MONTHS[date.getUTCMonth()]!;
+    const localDate = localYearMonth(date, timeZone);
+    const invoiceYear = String(localDate.year);
+    const invoiceMonth = MONTHS[localDate.monthIndex]!;
 
     outstandingByYearMonth[invoiceYear] ??= {};
     outstandingByYearMonth[invoiceYear][invoiceMonth] ??= {

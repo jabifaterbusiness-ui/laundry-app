@@ -166,7 +166,7 @@ describe("OfflineSyncStatusPanel", () => {
     });
     await updateOfflineSyncOperation(operation.id!, {
       status: "CONFLICT",
-      lastError: "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.",
+      lastError: "This operation is outside the 48-hour automatic sync window or its age cannot be verified safely. Review it before retrying.",
     });
 
     render(<OfflineSyncStatusPanel businessId="business-panel" branchId="branch-panel" actorUserId="actor-panel" />);

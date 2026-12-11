@@ -1,17 +1,33 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "../../src/middleware/error-handler.js";
 
-const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock } = vi.hoisted(() => ({
+const {
+  assertStaffAccessMock,
+  assertStaffLoginAccessMock,
+  requireSensitiveAuthorizationMock,
+  userFindUniqueMock,
+  refreshTokenFindFirstMock,
+  refreshTokenUpdateManyMock,
+} = vi.hoisted(() => ({
+  assertStaffAccessMock: vi.fn(),
+  assertStaffLoginAccessMock: vi.fn(),
   requireSensitiveAuthorizationMock: vi.fn(),
   userFindUniqueMock: vi.fn(),
   refreshTokenFindFirstMock: vi.fn(),
+  refreshTokenUpdateManyMock: vi.fn(),
+}));
+
+vi.mock("../../src/modules/auth/staff-access.service.js", () => ({
+  assertStaffAccess: assertStaffAccessMock,
+  assertStaffLoginAccess: assertStaffLoginAccessMock,
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     user: { findUnique: userFindUniqueMock },
-    refreshToken: { findFirst: refreshTokenFindFirstMock },
+    refreshToken: { findFirst: refreshTokenFindFirstMock, updateMany: refreshTokenUpdateManyMock },
   },
 }));
 
@@ -167,6 +183,9 @@ describe("requireAuth middleware account validity", () => {
     vi.clearAllMocks();
     userFindUniqueMock.mockResolvedValue({ isActive: true, deletedAt: null, businessId: "business-1", securityRole: "STAFF" });
     refreshTokenFindFirstMock.mockResolvedValue({ id: "refresh-session-1" });
+    refreshTokenUpdateManyMock.mockResolvedValue({ count: 1 });
+    assertStaffAccessMock.mockResolvedValue(undefined);
+    assertStaffLoginAccessMock.mockResolvedValue(undefined);
   });
 
   it("accepts a valid access token only when its account is active", async () => {
@@ -208,6 +227,73 @@ describe("requireAuth middleware account validity", () => {
       securityRole: "BUSINESS_OWNER",
     });
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks all assigned branch windows when a request has no selected branch", async () => {
+    const req = {
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(assertStaffLoginAccessMock).toHaveBeenCalledWith({
+      businessId: "business-1",
+      userId: "user-1",
+    });
+    expect(assertStaffAccessMock).not.toHaveBeenCalled();
+    expect(refreshTokenUpdateManyMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  it("keeps the session active when another assigned branch remains accessible", async () => {
+    const branchError = new AppError("Your access time has ended. Please contact management.", 403);
+    assertStaffAccessMock.mockRejectedValue(branchError);
+    assertStaffLoginAccessMock.mockResolvedValue(undefined);
+    const req = {
+      headers: { authorization: `Bearer ${token}`, "x-branch-id": "branch-1" },
+    } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(assertStaffLoginAccessMock).toHaveBeenCalledWith({
+      businessId: "business-1",
+      userId: "user-1",
+    });
+    expect(refreshTokenUpdateManyMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(branchError);
+  });
+
+  it("revokes the session and returns a logout response when every branch is closed", async () => {
+    const branchError = new AppError("Your access time has ended. Please contact management.", 403);
+    assertStaffAccessMock.mockRejectedValue(branchError);
+    assertStaffLoginAccessMock.mockRejectedValue(branchError);
+    const req = {
+      headers: { authorization: `Bearer ${token}`, "x-branch-id": "branch-1" },
+    } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(refreshTokenUpdateManyMock).toHaveBeenCalledWith({
+      where: { sessionId: "session-1", userId: "user-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({
+      statusCode: 401,
+      message: branchError.message,
+    }));
+  });
+
+  it("does not revoke a session when the access policy lookup fails", async () => {
+    const databaseError = new Error("Database unavailable");
+    assertStaffLoginAccessMock.mockRejectedValue(databaseError);
+    const req = {
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as Request;
+
+    await requireAuth(req, {} as Response, next);
+
+    expect(refreshTokenUpdateManyMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(databaseError);
   });
 
   it("rejects a verified JWT without a subject before querying the account", async () => {

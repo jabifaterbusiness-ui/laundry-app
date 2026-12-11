@@ -15,6 +15,7 @@ import {
 } from "../../lib/users-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { useAuthStore } from "../../state/auth-store.js";
+import { StaffAccessManager } from "./StaffAccessManager.js";
 
 const EMPTY_FORM = {
   fullName: "",
@@ -33,7 +34,6 @@ export function UsersPage() {
   const currentUser = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
 
-  const isOwner = currentUser?.securityRole === "BUSINESS_OWNER";
   const canView = hasPermission(currentUser, "users.view");
   const canCreate = hasPermission(currentUser, "users.create");
   const canUpdate = hasPermission(currentUser, "users.update");
@@ -72,7 +72,7 @@ export function UsersPage() {
 
   const branchesQuery = useQuery({
     queryKey: ["branches", "active"],
-    enabled: isOwner,
+    enabled: canUpdate,
     queryFn: () => listBranches(accessToken ?? ""),
   });
 
@@ -278,6 +278,14 @@ export function UsersPage() {
           </button>
         ) : null}
       </section>
+
+      {canUpdate && accessToken ? (
+        <StaffAccessManager
+          accessToken={accessToken}
+          users={users}
+          branches={branches}
+        />
+      ) : null}
 
       {usersQuery.isLoading && <p>Loading users...</p>}
 

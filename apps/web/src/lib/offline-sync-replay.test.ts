@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => {
     updateOfflineSyncOperation: vi.fn(),
     offlineSyncRetryDelayMs: vi.fn((attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempt - 1))),
     OFFLINE_SYNC_MAX_AUTOMATIC_AGE_MS: 48 * 60 * 60 * 1000,
-    OFFLINE_SYNC_REVIEW_REQUIRED_ERROR: "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.",
+    OFFLINE_SYNC_REVIEW_REQUIRED_ERROR: "The device clock changed or this operation's age cannot be verified safely. Review it before retrying.",
     OFFLINE_SYNC_RUNTIME_ID: "test-runtime",
     ApiError: TestApiError,
     NetworkError: TestNetworkError,
@@ -138,7 +138,7 @@ describe("replayOfflineSyncQueue", () => {
   it("reviews an old operation with the server before making it replayable", async () => {
     const held = makeEntry({
       status: "CONFLICT",
-      lastError: "This operation was saved in an earlier browser session, so its age cannot be verified safely. Review it before retrying.",
+      lastError: mocks.OFFLINE_SYNC_REVIEW_REQUIRED_ERROR,
     });
     mocks.getOfflineSyncOperation.mockResolvedValue(held);
     mocks.apiFetch
@@ -261,17 +261,45 @@ describe("replayOfflineSyncQueue", () => {
     }));
   });
 
-  it("holds prior-session operations for explicit review because elapsed time is unknowable", async () => {
-    const entry = makeEntry({ runtimeId: "prior-browser-runtime" });
+  it("replays prior-session operations when their persisted age is under 48 hours", async () => {
+    const now = Date.now();
+    const entry = makeEntry({
+      runtimeId: "prior-browser-runtime",
+      createdAt: now - 24 * 60 * 60 * 1000,
+    });
+    mocks.listOfflineSyncOperations.mockResolvedValue([entry]);
+    mocks.apiFetch
+      .mockResolvedValueOnce({ id: "server-operation-prior", status: "PENDING" })
+      .mockResolvedValueOnce({
+        status: "APPLIED",
+        operation: { id: "server-operation-prior", status: "APPLIED" },
+      });
+
+    const result = await replayOfflineSyncQueue({ ...context, now: () => now });
+
+    expect(result).toMatchObject({ processed: 1, applied: 1, conflicts: 0 });
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(2);
+    expect(mocks.updateOfflineSyncOperation).not.toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ status: "CONFLICT" }),
+    );
+  });
+
+  it("holds a prior-session operation with a materially future timestamp for review", async () => {
+    const now = Date.now();
+    const entry = makeEntry({
+      runtimeId: "prior-browser-runtime",
+      createdAt: now + 10 * 60 * 1000,
+    });
     mocks.listOfflineSyncOperations.mockResolvedValue([entry]);
 
-    const result = await replayOfflineSyncQueue(context);
+    const result = await replayOfflineSyncQueue({ ...context, now: () => now });
 
     expect(result).toMatchObject({ processed: 0, conflicts: 1 });
     expect(mocks.apiFetch).not.toHaveBeenCalled();
     expect(mocks.updateOfflineSyncOperation).toHaveBeenCalledWith(1, {
       status: "CONFLICT",
-      lastError: expect.stringContaining("age cannot be verified safely"),
+      lastError: expect.stringContaining("clock changed"),
     });
   });
 

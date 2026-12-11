@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UsersPage } from "../../../src/pages/users/UsersPage.js";
@@ -37,6 +37,10 @@ vi.mock("../../../src/lib/users-api.js", () => ({
   updateUser: (...args: unknown[]) => updateUserMock(...args),
   activateUser: (...args: unknown[]) => activateUserMock(...args),
   deactivateUser: (...args: unknown[]) => deactivateUserMock(...args),
+  listStaffAccessPolicies: (...args: unknown[]) => Promise.resolve({ timezone: "Africa/Lagos", schedules: [], overrides: [] }),
+  saveStaffAccessPolicy: (...args: unknown[]) => Promise.resolve({}),
+  createStaffAccessOverride: (...args: unknown[]) => Promise.resolve({}),
+  revokeStaffAccessOverride: (...args: unknown[]) => Promise.resolve({}),
 }));
 
 function renderPage() {
@@ -125,9 +129,11 @@ describe("UsersPage", () => {
 
     expect(await screen.findByText("manager@example.com")).toBeInTheDocument();
     expect(screen.getByText("manager@example.com")).toBeInTheDocument();
-    expect(screen.getByText("Branch Manager", { selector: "td" })).toBeInTheDocument();
-    expect(screen.getByText("Main Branch")).toBeInTheDocument();
-    expect(screen.getByText("Inactive Staff")).toBeInTheDocument();
+    const managerRow = screen.getByRole("row", { name: /Branch Manager manager@example.com/ });
+    const inactiveRow = screen.getByRole("row", { name: /Inactive Staff staff@example.com/ });
+    expect(managerRow).toHaveTextContent("Branch Manager");
+    expect(within(managerRow).getByText("Main Branch")).toBeInTheDocument();
+    expect(within(inactiveRow).getByText("Inactive Staff")).toBeInTheDocument();
   });
 
   it("filters users by search, status, and role", async () => {

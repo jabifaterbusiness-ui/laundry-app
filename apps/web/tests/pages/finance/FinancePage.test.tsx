@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as financeApi from "../../../src/lib/finance-api.js";
 import * as usersApi from "../../../src/lib/users-api.js";
+import * as reportsApi from "../../../src/lib/reports-api.js";
 import { FinancePage } from "../../../src/pages/finance/FinancePage.js";
+import { ApiError } from "../../../src/lib/api-client.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 
 vi.mock("../../../src/lib/finance-api.js", async () => {
@@ -31,6 +33,23 @@ vi.mock("../../../src/lib/finance-api.js", async () => {
   };
 });
 
+vi.mock("../../../src/lib/businesses-api.js", () => ({
+  getBusinessBranding: vi.fn().mockResolvedValue({
+    name: "Test Laundry",
+    address: "1 Test Street",
+    phone: "+2348000000000",
+    email: "owner@example.com",
+    website: null,
+    logoUrl: null,
+    receiptPrimaryColor: "#17324d",
+    receiptAccentColor: "#16a085",
+    receiptBackgroundColor: "#f2f5f9",
+    receiptTextColor: "#17202a",
+  }),
+}));
+
+vi.mock("../../../src/lib/reports-api.js", () => ({ getAnnualReport: vi.fn() }));
+
 vi.mock("../../../src/lib/users-api.js", async () => {
   const actual = await vi.importActual<
     typeof import("../../../src/lib/users-api.js")
@@ -44,6 +63,24 @@ vi.mock("../../../src/lib/users-api.js", async () => {
 
 const mockedFinanceApi = vi.mocked(financeApi);
 const mockedUsersApi = vi.mocked(usersApi);
+const mockedReportsApi = vi.mocked(reportsApi);
+
+
+const annualStatement = {
+  period: { year: new Date().getFullYear(), from: "2026-01-01", to: "2027-01-01" },
+  currencyCode: "NGN",
+  revenue: { grossInvoiced: 1000000, refunds: 0, netRevenue: 1000000 },
+  expenses: { explicit: 100000, salary: 0, total: 100000, byCategory: {} },
+  profitOrLoss: { amount: 900000, type: "PROFIT" as const },
+  collection: {
+    annualInvoiceCount: 10, annualInvoiceAmount: 1000000, annualCollectedAmount: 800000,
+    annualOutstandingAmount: 200000, collectionRate: 80, yearEndOutstandingAmount: 200000,
+  },
+  outstandingByYearMonth: {},
+  monthlyTrend: [{ month: "January", grossRevenue: 1000000, refunds: 0, netRevenue: 1000000, explicitExpenses: 100000, salaryExpense: 0, totalExpenses: 100000, profitOrLoss: 900000 }],
+  branchSummary: {},
+  managementInsights: ["Collection performance was 80.0%."],
+};
 
 const deliveryConfig = {
   id: "config-1",
@@ -192,6 +229,7 @@ function renderPage(
     },
   });
 
+  // Resolve the permission gate so delivery-setting queries are enabled in this page test.
   useAuthStore.setState({
     accessToken: "token",
     user: {
@@ -202,6 +240,7 @@ function renderPage(
       permissions,
     },
     activeBranchId: "branch-1",
+    permissionsRefreshing: false,
   });
 
   return render(
@@ -215,6 +254,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 
   mockedFinanceApi.getFinancialStatement.mockResolvedValue(statement);
+  mockedReportsApi.getAnnualReport.mockResolvedValue(annualStatement);
   mockedFinanceApi.listExpenses.mockResolvedValue([expense]);
   mockedFinanceApi.createExpense.mockResolvedValue(expense);
   mockedFinanceApi.approveExpense.mockResolvedValue({
@@ -264,13 +304,66 @@ describe("FinancePage", () => {
     expect(await screen.findByText("Gross invoiced")).toBeInTheDocument();
     expect(screen.getByText("₦125,000.00")).toBeInTheDocument();
     expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
-    const profitArticle = screen
+    const financialOverview = screen.getByRole("region", { name: "Financial overview" });
+    const profitArticle = within(financialOverview)
       .getByRole("heading", { name: "Profit / Loss" })
       .closest("article");
 
     expect(profitArticle).not.toBeNull();
     expect(profitArticle).toHaveTextContent("₦90,000.00");
     expect(profitArticle).toHaveTextContent("Profit");
+  });
+
+  it("shows the annual financial statement within Finance", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Annual financial statement" })).toBeInTheDocument();
+    expect(await screen.findByText("Gross revenue")).toBeInTheDocument();
+    expect(screen.getByText("Collection rate: 80.0%")).toBeInTheDocument();
+    expect(screen.getByText("Collection performance was 80.0%.")).toBeInTheDocument();
+    expect(mockedReportsApi.getAnnualReport).toHaveBeenCalledWith(
+      new Date().getFullYear(),
+      { accessToken: "token" },
+      "branch-1",
+    );
+  });
+  it("applies annual and monthly statement period presets to the statement query", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Gross invoiced");
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const yearStart = `${now.getFullYear()}-01-01`;
+
+    await user.click(screen.getByRole("button", { name: "Annual" }));
+    await waitFor(() => {
+      expect(mockedFinanceApi.getFinancialStatement).toHaveBeenLastCalledWith(
+        { from: yearStart, to: today },
+        { accessToken: "token" },
+        "branch-1",
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    const monthStart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+    await waitFor(() => {
+      expect(mockedFinanceApi.getFinancialStatement).toHaveBeenLastCalledWith(
+        { from: monthStart, to: today },
+        { accessToken: "token" },
+        "branch-1",
+      );
+    });
+  });
+
+  it("renders the financial statement with business branding and a PDF print action", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Financial Statements" })).toBeInTheDocument();
+    expect(await screen.findByText("Test Laundry")).toBeInTheDocument();
+    expect(screen.getByText(/1 Test Street/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Print / Save PDF" })).toBeInTheDocument();
   });
 
   it("creates an expense with management permission", async () => {
@@ -482,7 +575,7 @@ describe("FinancePage", () => {
     expect(within(ownerRow).getByText("owner@example.com")).toBeInTheDocument();
   });
 
-  it("replaces zero when entering monthly and daily delivery minutes", async () => {
+  it("replaces zero when entering monthly delivery minutes", async () => {
     const user = userEvent.setup();
 
     renderPage([
@@ -502,17 +595,10 @@ describe("FinancePage", () => {
       section as HTMLElement,
     ).findByLabelText("Minute");
 
-    const dailyMinute = await within(
-      section as HTMLElement,
-    ).findByLabelText("Daily minute");
-
     await user.click(monthlyMinute);
     await user.keyboard("5");
     expect(monthlyMinute).toHaveValue(5);
 
-    await user.click(dailyMinute);
-    await user.keyboard("25");
-    expect(dailyMinute).toHaveValue(25);
   });
 
   it("saves supported statement schedules while keeping unsupported WhatsApp channels disabled", async () => {
@@ -552,8 +638,8 @@ describe("FinancePage", () => {
     await user.type(minuteInput, "30");
 
     expect(await within(section).findByRole("checkbox", { name: "WhatsApp" })).toBeDisabled();
-    expect(within(section).getByRole("checkbox", { name: "Daily WhatsApp" })).toBeDisabled();
     expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeDisabled();
+    expect(within(section).queryByText(/Daily financial statement delivery/i)).not.toBeInTheDocument();
     expect(within(section).getByText(/WhatsApp financial-statement delivery is temporarily unavailable/i)).toHaveAttribute("role", "note");
 
     await user.click(
@@ -573,11 +659,6 @@ describe("FinancePage", () => {
           minute: 30,
           emailEnabled: true,
           whatsappEnabled: false,
-          dailyEnabled: false,
-          dailyHour: 8,
-          dailyMinute: 0,
-          dailyEmailEnabled: true,
-          dailyWhatsappEnabled: false,
           annualEnabled: false,
           annualMonth: 1,
           annualDayOfMonth: 1,
@@ -589,6 +670,59 @@ describe("FinancePage", () => {
         { accessToken: "token" },
       );
     });
+  });
+
+  it("shows a clear annual date validation message before sending invalid schedule values", async () => {
+    const user = userEvent.setup();
+    renderPage(["reports.view", "expenses.view", "reports.manage"]);
+
+    await screen.findByRole("heading", { name: "Automatic financial statement delivery" });
+    const section = screen.getByRole("heading", {
+      name: "Automatic financial statement delivery",
+    }).closest("section") as HTMLElement;
+    const annualDay = await screen.findByLabelText("Annual day");
+
+    fireEvent.change(annualDay, { target: { value: "29" } });
+    expect(annualDay).toHaveValue(29);
+    const saveButton = within(section).getByRole("button", { name: "Save delivery settings" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    await user.click(saveButton);
+
+    expect(await screen.findByText("Annual day must be a whole number from 1 to 28.")).toBeInTheDocument();
+    expect(mockedFinanceApi.updateFinancialStatementConfig).not.toHaveBeenCalled();
+  });
+
+  it("shows field-specific validation details when statement scheduling is rejected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(financeApi.updateFinancialStatementConfig).mockRejectedValueOnce(
+      new ApiError("Validation failed", 422, {
+        fieldErrors: { annualDayOfMonth: ["Choose a valid annual day."] },
+        formErrors: [],
+      }),
+    );
+
+    renderPage([
+      "reports.view",
+      "expenses.view",
+      "reports.manage",
+    ]);
+
+    await screen.findByRole("heading", {
+      name: "Automatic financial statement delivery",
+    });
+    await screen.findByRole("button", { name: "Save delivery settings" });
+    const section = screen.getByRole("heading", {
+      name: "Automatic financial statement delivery",
+    }).closest("section");
+    expect(section).not.toBeNull();
+
+    await user.click(within(section as HTMLElement).getByRole("button", {
+      name: "Save delivery settings",
+    }));
+
+    expect(await within(section as HTMLElement).findByText(
+      /Validation failed — annualDayOfMonth: Choose a valid annual day\./,
+    )).toBeInTheDocument();
   });
 
   it("blocks saving enabled delivery when no channel is selected", async () => {

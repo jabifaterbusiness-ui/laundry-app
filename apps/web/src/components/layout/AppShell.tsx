@@ -15,7 +15,8 @@ import {
   CLOUD_BACKUP_NOTIFICATION_EVENT,
   type CloudBackupNotification,
 } from "../../lib/cloud-backup-notifications.js";
-import { revokeSession } from "../../lib/auth-api.js";
+import { getCurrentUser, revokeSession } from "../../lib/auth-api.js";
+import { ApiError } from "../../lib/api-client.js";
 import { verifyOfflineClock } from "../../lib/offline-authorization.js";
 
 const INACTIVITY_WARNING_MS = 13 * 60 * 1000;
@@ -159,11 +160,22 @@ export function AppShell({ children }: PropsWithChildren) {
     refetchInterval: 60_000,
   });
   const inboxUnreadCount = inboxQuery.data?.unreadCount ?? 0;
+  const staffAccessHeartbeatQuery = useQuery({
+    queryKey: ["staff-access-heartbeat", user?.id, activeBranchId],
+    queryFn: () => getCurrentUser(accessToken),
+    enabled: Boolean(accessToken && user?.id && !offlineMode),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
   const chatUnreadQuery = useQuery({
-    queryKey: ["chat-conversations"],
+    queryKey: ["chat-conversations", activeBranchId],
     queryFn: getChatConversations,
     enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view")),
-    refetchInterval: 3_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
   const chatUnreadCount = chatUnreadQuery.data?.data.reduce((total, conversation) => total + conversation.unreadCount, 0) ?? 0;
   const appMode = useWorkstationModeStore((state) => state.mode);
@@ -446,6 +458,12 @@ export function AppShell({ children }: PropsWithChildren) {
     }
   }, [clearSession, navigate, closeAccountMenus]);
 
+  useEffect(() => {
+    const error = staffAccessHeartbeatQuery.error;
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      logout();
+    }
+  }, [staffAccessHeartbeatQuery.error, logout]);
   const resetInactivityTimers = useCallback(() => {
     if (inactivityTimers.current.warning !== null) {
       window.clearTimeout(inactivityTimers.current.warning);

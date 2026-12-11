@@ -271,6 +271,26 @@ describe("SubscriptionPage", () => {
     expect(mockedGetSubscriptionPaymentOptions).toHaveBeenCalledWith("token");
   });
 
+  it("separates the original subscription start from a future renewal period", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      originalStartedAt: "2025-01-01T00:00:00.000Z",
+      startsAt: "2030-12-16T23:00:00.000Z",
+      endsAt: "2030-12-24T23:00:00.000Z",
+      businessTimezone: "Africa/Lagos",
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByText("January 1, 2025")).toBeInTheDocument();
+    expect(screen.getByText("Original subscription start")).toBeInTheDocument();
+    expect(screen.getByText("December 17, 2030")).toBeInTheDocument();
+    expect(screen.getByText("Renewal period starts")).toBeInTheDocument();
+    expect(screen.getByText("December 24, 2030")).toBeInTheDocument();
+    expect(screen.getByText("Access through")).toBeInTheDocument();
+  });
+
+  // The same local date is intentionally shown for the original start and the current period start.
   it("shows the final permitted date using the business timezone at the expiry boundary", async () => {
     mockedGetSubscription.mockResolvedValue({
       ...subscription,
@@ -281,7 +301,9 @@ describe("SubscriptionPage", () => {
 
     renderSubscription();
 
-    expect(await screen.findByText("September 1, 2026")).toBeInTheDocument();
+    expect(await screen.findAllByText("September 1, 2026")).toHaveLength(2);
+    expect(screen.getByText("Original subscription start")).toBeInTheDocument();
+    expect(screen.getByText("Current paid period started")).toBeInTheDocument();
     expect(screen.getByText("September 30, 2026")).toBeInTheDocument();
     expect(screen.getByText("Access through")).toBeInTheDocument();
   });
@@ -296,8 +318,8 @@ describe("SubscriptionPage", () => {
 
     renderSubscription();
 
-    expect(await screen.findByText("September 1, 2026")).toBeInTheDocument();
-    expect(screen.getByText("September 30, 2026")).toBeInTheDocument();
+    expect(await screen.findAllByText("September 1, 2026")).toHaveLength(2);
+    expect(screen.getAllByText("September 30, 2026").length).toBeGreaterThan(0);
   });
 
   it("disables a plan when its authoritative price is missing", async () => {

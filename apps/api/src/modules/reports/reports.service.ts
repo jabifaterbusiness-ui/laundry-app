@@ -28,10 +28,8 @@ function buildDateWhere(
   };
 }
 
-function buildPaymentEndWhere(range: ReportsDateRange) {
-  return range.to
-    ? { createdAt: { lte: range.to } }
-    : {};
+function buildPaymentDateWhere(range: ReportsDateRange) {
+  return buildDateWhere(range);
 }
 
 const MONTHS: [
@@ -170,7 +168,7 @@ export async function getDashboardReport(
 
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
-  const [payments, refunds] = await Promise.all([
+  const [payments, refunds, receivedPayments, recognizedExpenses] = await Promise.all([
     invoiceIds.length
       ? prisma.payment.findMany({
           where: {
@@ -178,7 +176,7 @@ export async function getDashboardReport(
             branchId: scope.branchId,
             invoiceId: { in: invoiceIds },
             status: "POSTED",
-            ...buildPaymentEndWhere(range),
+            ...(range.to ? { createdAt: { lte: range.to } } : {}),
           },
           select: {
             invoiceId: true,
@@ -194,12 +192,47 @@ export async function getDashboardReport(
         branchId: scope.branchId,
         status: "POSTED",
         type: "REFUND",
-        invoiceId: { in: invoiceIds },
         ...dateWhere,
       },
       _sum: {
         amount: true,
       },
+    }),
+    prisma.payment.findMany({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "POSTED",
+        type: "PAYMENT",
+        ...buildPaymentDateWhere(range),
+      },
+      select: {
+        amount: true,
+        method: true,
+        type: true,
+      },
+    }),
+    prisma.expense.findMany({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "APPROVED",
+        recognizedAt: {
+          ...(range.from ? { gte: range.from } : {}),
+          ...(range.to ? { lte: range.to } : {}),
+        },
+      },
+      select: {
+        id: true,
+        category: true,
+        description: true,
+        amount: true,
+        incurredAt: true,
+        recognizedAt: true,
+        reference: true,
+        note: true,
+      },
+      orderBy: { recognizedAt: "desc" },
     }),
   ]);
 
@@ -239,9 +272,23 @@ export async function getDashboardReport(
     0,
   );
 
-  const grossReceived = payments.reduce(
-    (sum, payment) =>
-      sum + (payment.type === "PAYMENT" ? payment.amount : 0),
+  const grossReceived = receivedPayments.reduce(
+    (sum, payment) => sum + (payment.type === "PAYMENT" ? payment.amount : 0),
+    0,
+  );
+  const receivedByMethod = {
+    CASH: 0,
+    POS: 0,
+    TRANSFER: 0,
+    PAY_FROM_ACCOUNT: 0,
+  };
+  for (const payment of receivedPayments) {
+    if (payment.type === "PAYMENT") {
+      receivedByMethod[payment.method] += payment.amount;
+    }
+  }
+  const recognizedExpenseTotal = recognizedExpenses.reduce(
+    (sum, expense) => sum + expense.amount,
     0,
   );
 
@@ -338,6 +385,21 @@ export async function getDashboardReport(
   const collectionRate =
     invoiced > 0 ? (collected / invoiced) * 100 : 0;
 
+  const managementRecommendations = [
+    ...(outstanding > 0
+      ? ["Follow up on outstanding customer balances and agree payment dates for overdue invoices."]
+      : []),
+    ...(unpickedGarments.length > 0
+      ? ["Contact customers with unpicked garments and arrange collection or delivery."]
+      : []),
+    ...(refundAmount > 0
+      ? ["Review the recorded refunds and their reasons to identify preventable service issues."]
+      : []),
+    ...(recognizedExpenseTotal > 0
+      ? ["Review the itemized approved expenses and supporting references before the next budget cycle."]
+      : []),
+  ];
+
   const managementInsights = [
     outstanding > 0
       ? `Unpaid customer balances total ₦${outstanding.toLocaleString()}.`
@@ -380,6 +442,11 @@ export async function getDashboardReport(
       received: grossReceived,
       refunded: refundAmount,
       netReceived: grossReceived - refundAmount,
+      byMethod: receivedByMethod,
+    },
+    expenses: {
+      total: recognizedExpenseTotal,
+      items: recognizedExpenses,
     },
 
     pickup: {
@@ -398,6 +465,7 @@ export async function getDashboardReport(
     },
 
     managementInsights,
+    managementRecommendations,
   };
 }
 

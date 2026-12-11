@@ -85,6 +85,29 @@ function mockAppFetch() {
 }
 
 describe("AppShell", () => {
+  it("ends the session when the server denies scheduled staff access", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/auth/me")) {
+        return new Response(JSON.stringify({ message: "Staff access schedule is invalid. Please contact management." }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/auth/logout")) return new Response(null, { status: 204 });
+      if (url.includes("/inbox")) {
+        return new Response(JSON.stringify({ messages: [], unreadCount: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+
+    renderShell();
+
+    await waitFor(() => expect(useAuthStore.getState().accessToken).toBeNull());
+  });
   it("renders global search and the authenticated navigation", () => {
     renderShell();
 

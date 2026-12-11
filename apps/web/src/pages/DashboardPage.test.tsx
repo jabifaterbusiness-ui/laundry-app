@@ -88,18 +88,21 @@ const report = {
     received: 700000,
     refunded: 50000,
     netReceived: 650000,
+    byMethod: { CASH: 0, POS: 0, TRANSFER: 0, PAY_FROM_ACCOUNT: 0 },
   },
   customers: { active: 84 },
   inventory: {
     stockItems: 31,
     movements: 76,
   },
+  expenses: { total: 0, items: [] },
   pickup: {
     pickedUpCount: 70,
     unpickedCount: 30,
     totalGarments: 100,
   },
   managementInsights: [],
+  managementRecommendations: [],
 };
 
 function renderDashboard() {
