@@ -339,14 +339,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       setDeliveryHour(String(config.hour));
       setDeliveryMinute(String(config.minute));
       setDeliveryEmailEnabled(config.emailEnabled);
-      setDeliveryWhatsappEnabled(false);
+      setDeliveryWhatsappEnabled(deliveryConfig.whatsappEnabled);
       setAnnualDeliveryEnabled(config.annualEnabled);
       setAnnualDeliveryMonth(String(config.annualMonth));
       setAnnualDeliveryDay(String(config.annualDayOfMonth));
       setAnnualDeliveryHour(String(config.annualHour));
       setAnnualDeliveryMinute(String(config.annualMinute));
       setAnnualDeliveryEmailEnabled(config.annualEmailEnabled);
-      setAnnualDeliveryWhatsappEnabled(false);
+      setAnnualDeliveryWhatsappEnabled(deliveryConfig.annualWhatsappEnabled);
       setDeliveryMessage("Delivery settings saved.");
       await queryClient.invalidateQueries({
         queryKey: ["finance", "delivery-config"],
