@@ -46,6 +46,23 @@ describe("financial statement delivery configuration validation", () => {
     }).success).toBe(false);
   });
 
+  it("rejects invalid monthly schedule dates and clock values", () => {
+    for (const invalid of [
+      { dayOfMonth: 0 }, { dayOfMonth: 29 }, { hour: 24 }, { minute: 60 },
+    ]) {
+      expect(financialStatementConfigSchema.safeParse({ ...validConfig, ...invalid }).success).toBe(false);
+    }
+  });
+
+  it("requires an email channel for enabled monthly statements when WhatsApp is unavailable", () => {
+    expect(financialStatementConfigSchema.safeParse({
+      ...validConfig,
+      enabled: true,
+      emailEnabled: false,
+      whatsappEnabled: false,
+    }).success).toBe(false);
+  });
+
   it("rejects an annual month or day outside the supported schedule range", () => {
     expect(financialStatementConfigSchema.safeParse({
       ...validConfig,

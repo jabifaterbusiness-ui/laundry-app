@@ -122,6 +122,14 @@ const annualReport = {
   managementInsights: ["Collection performance was 80.0%."],
 };
 
+const operationalSchedule = {
+  id: "schedule-1", businessId: "22222222-2222-4222-8222-222222222222", enabled: true,
+  dailyEnabled: true, dailyHour: 8, dailyMinute: 0, dailyEmailEnabled: true, dailyWhatsappEnabled: false,
+  monthlyEnabled: true, monthlyDayOfMonth: 1, monthlyHour: 8, monthlyMinute: 0, monthlyEmailEnabled: true, monthlyWhatsappEnabled: false,
+  annualEnabled: true, annualMonth: 1, annualDayOfMonth: 1, annualHour: 8, annualMinute: 0, annualEmailEnabled: true, annualWhatsappEnabled: false,
+  createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -163,6 +171,44 @@ describe("ReportsPage", () => {
 
     vi.mocked(reportsApi.getDashboardReport).mockResolvedValue(report);
     vi.mocked(reportsApi.getAnnualReport).mockResolvedValue(annualReport);
+    vi.mocked(reportsApi.getOperationalReportConfig).mockResolvedValue(operationalSchedule);
+    vi.mocked(reportsApi.updateOperationalReportConfig).mockResolvedValue(operationalSchedule);
+    vi.mocked(reportsApi.sendCustomOperationalReport).mockResolvedValue({ submitted: 1, failed: 0, skipped: 0, message: "Custom operational report delivery processed." });
+  });
+
+  it("loads operational schedules and sends custom-period reports to shared Finance recipients", async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState((state) => ({
+      ...state,
+      user: state.user ? { ...state.user, permissions: ["reports.view", "reports.manage"] } : state.user,
+    }));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
+    expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
+    await screen.findByText("Total orders: 12");
+    await user.click(screen.getByRole("button", { name: "Email custom-period report to shared recipients" }));
+    await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
+      { from: expect.any(String), to: expect.any(String) },
+      { accessToken: "test-token" },
+      "33333333-3333-4333-8333-333333333333",
+    ));
+    expect(await screen.findByText(/1 email\(s\) submitted/)).toBeInTheDocument();
+  });
+
+  it("saves operational report schedule settings", async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState((state) => ({
+      ...state,
+      user: state.user ? { ...state.user, permissions: ["reports.view", "reports.manage"] } : state.user,
+    }));
+    renderPage();
+    await screen.findByRole("heading", { name: "Operational report delivery schedule" });
+    await user.click(screen.getByRole("button", { name: "Save operational schedule" }));
+    await waitFor(() => expect(reportsApi.updateOperationalReportConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, dailyEnabled: true, monthlyEnabled: true, annualEnabled: true }),
+      { accessToken: "test-token" },
+    ));
   });
 
   it("loads and displays the dashboard report", async () => {

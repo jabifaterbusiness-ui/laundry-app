@@ -31,7 +31,7 @@ function zonedMidnightUtc(year: number, month: number, day: number, timezone: st
   return new Date(guess);
 }
 
-function previousPeriod(type: PeriodType, now: Date, timezone: string) {
+export function previousPeriod(type: PeriodType, now: Date, timezone: string) {
   const current = localParts(now, timezone);
   if (type === "DAILY") {
     const previous = new Date(Date.UTC(current.year, current.month - 1, current.day - 1));
@@ -59,7 +59,7 @@ function previousPeriod(type: PeriodType, now: Date, timezone: string) {
   };
 }
 
-function due(type: PeriodType, now: Date, timezone: string, config: {
+export function isOperationalReportScheduleDue(type: PeriodType, now: Date, timezone: string, config: {
   dailyHour: number; dailyMinute: number;
   monthlyDayOfMonth: number; monthlyHour: number; monthlyMinute: number;
   annualMonth: number; annualDayOfMonth: number; annualHour: number; annualMinute: number;
@@ -265,9 +265,9 @@ export async function processScheduledOperationalReports(now = new Date()) {
     if (recipients.length === 0) continue;
 
     const types: PeriodType[] = [
-      ...(config.dailyEnabled && due("DAILY", now, business.timezone, config) ? ["DAILY" as const] : []),
-      ...(config.monthlyEnabled && due("MONTHLY", now, business.timezone, config) ? ["MONTHLY" as const] : []),
-      ...(config.annualEnabled && due("ANNUAL", now, business.timezone, config) ? ["ANNUAL" as const] : []),
+      ...(config.dailyEnabled && isOperationalReportScheduleDue("DAILY", now, business.timezone, config) ? ["DAILY" as const] : []),
+      ...(config.monthlyEnabled && isOperationalReportScheduleDue("MONTHLY", now, business.timezone, config) ? ["MONTHLY" as const] : []),
+      ...(config.annualEnabled && isOperationalReportScheduleDue("ANNUAL", now, business.timezone, config) ? ["ANNUAL" as const] : []),
     ];
     for (const type of types) {
       const period = previousPeriod(type, now, business.timezone);

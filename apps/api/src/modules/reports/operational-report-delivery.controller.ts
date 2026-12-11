@@ -59,7 +59,7 @@ export async function sendCustomOperationalReportController(req: Request, res: R
     userId: req.user.id,
     actorUserId: req.user.id,
     from: range.from,
-    to: range.to,
+    to: new Date(range.to.getTime() + 1),
   });
   res.status(200).json(result);
 }
