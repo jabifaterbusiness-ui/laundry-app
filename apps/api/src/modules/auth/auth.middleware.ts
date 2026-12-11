@@ -89,9 +89,20 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
       }
     } catch (error) {
-      // A business/user-wide cutoff is a scheduled logout. A branch-only
-      // cutoff denies that branch but leaves another permitted branch usable.
-      if (hasSelectedBranch) return next(error);
+      // A branch-only cutoff should not sign the user out if another
+      // assigned branch is still open. If every branch is closed, this is a
+      // scheduled logout and the active refresh-token session is revoked now.
+      if (hasSelectedBranch) {
+        if (!(error instanceof AppError) || error.statusCode !== 403) return next(error);
+        try {
+          await assertStaffLoginAccess({ businessId: account.businessId, userId: payload.sub });
+          return next(error);
+        } catch (sessionError) {
+          if (!(sessionError instanceof AppError) || sessionError.statusCode !== 403) {
+            return next(sessionError);
+          }
+        }
+      }
       try {
         await prisma.refreshToken.updateMany({
           where: { sessionId: payload.sid, userId: payload.sub, revokedAt: null },
