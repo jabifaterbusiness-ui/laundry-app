@@ -342,10 +342,12 @@ async function processBusinessPeriod(
   });
   const staffTemplateReady = connection?.status === "CONNECTED" &&
     Boolean(connection.staffReportTemplateName && connection.staffReportTemplateLanguage);
+  let logo: Buffer | null = null;
+  if (period.emailEnabled || (period.whatsappEnabled && platformConfig.whatsappMessagingEnabled && staffTemplateReady)) {
+    try { logo = await readBusinessLogo(business.id); } catch { /* Logo is optional for report delivery. */ }
+  }
   let whatsappImage: Buffer | null = null;
   if (period.whatsappEnabled && platformConfig.whatsappMessagingEnabled && staffTemplateReady) {
-    let logo: Buffer | null = null;
-    try { logo = await readBusinessLogo(business.id); } catch { /* Logo is optional for report delivery. */ }
     whatsappImage = await renderFinancialStatementImage({
       businessName: business.name,
       periodTitle: period.title,
