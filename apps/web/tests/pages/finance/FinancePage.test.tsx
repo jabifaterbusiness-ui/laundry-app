@@ -292,7 +292,7 @@ describe("FinancePage", () => {
   });
 
   it("renders the financial statement with business branding and a PDF print action", async () => {
-    renderFinancePage();
+    renderPage();
 
     expect(await screen.findByRole("heading", { name: "Financial Statements" })).toBeInTheDocument();
     expect(screen.getByText("Test Laundry")).toBeInTheDocument();
