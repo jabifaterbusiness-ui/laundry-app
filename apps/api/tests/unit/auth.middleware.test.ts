@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/modules/auth/staff-access.service.js", () => ({ assertStaffAccess: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../../src/modules/auth/staff-access.service.js", () => ({ assertStaffAccess: vi.fn().mockResolvedValue(undefined), assertStaffLoginAccess: vi.fn().mockResolvedValue(undefined) }));
 
 const { requireSensitiveAuthorizationMock, userFindUniqueMock, refreshTokenFindFirstMock } = vi.hoisted(() => ({
   requireSensitiveAuthorizationMock: vi.fn(),
