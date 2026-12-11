@@ -193,7 +193,6 @@ describe("requireAuth middleware account validity", () => {
         businessId: true,
         securityRole: true,
         staffAccessBlockedUntil: true,
-        business: { select: { timezone: true, staffAccessWindowEnabled: true, staffAccessStartTime: true, staffAccessEndTime: true } },
       },
     });
     expect(refreshTokenFindFirstMock).toHaveBeenCalledWith({
@@ -209,7 +208,7 @@ describe("requireAuth middleware account validity", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  it("revokes the current session when the staff access window has closed", async () => {
+  it("revokes the current session when a temporary staff access restriction is active", async () => {
     staffAccessDecisionMock.mockReturnValue({
       allowed: false,
       message: "Staff access is available between 08:00 and 20:00. Contact management.",
