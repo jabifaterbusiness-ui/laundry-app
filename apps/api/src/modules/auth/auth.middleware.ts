@@ -4,7 +4,7 @@ import { config } from "../../config/index.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { requireSensitiveAuthorization as requireSensitiveAuthorizationToken, revokeSensitiveAuthorizations } from "./sensitive-authorization.service.js";
-import { getStaffAccessDecision } from "../staff-access/staff-access.service.js";
+import { evaluateStaffAccessDecision } from "../staff-access/staff-access.service.js";
 import type { Role } from "@prisma/client";
 
 interface AccessTokenPayload {
@@ -41,12 +41,38 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
-  let account: { isActive: boolean; deletedAt: Date | null; businessId: string | null; securityRole: Role } | null;
+  let account: {
+    isActive: boolean;
+    deletedAt: Date | null;
+    businessId: string | null;
+    securityRole: Role;
+    staffAccessBlockedUntil: Date | null;
+    business: {
+      timezone: string;
+      staffAccessWindowEnabled: boolean;
+      staffAccessStartTime: string;
+      staffAccessEndTime: string;
+    } | null;
+  } | null;
 
   try {
     account = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { isActive: true, deletedAt: true, businessId: true, securityRole: true },
+      select: {
+        isActive: true,
+        deletedAt: true,
+        businessId: true,
+        securityRole: true,
+        staffAccessBlockedUntil: true,
+        business: {
+          select: {
+            timezone: true,
+            staffAccessWindowEnabled: true,
+            staffAccessStartTime: true,
+            staffAccessEndTime: true,
+          },
+        },
+      },
     });
   } catch (error) {
     return next(error);
@@ -75,9 +101,9 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(new AppError("Invalid or expired access token", 401));
   }
 
-  const accessDecision = await getStaffAccessDecision({
-    userId: payload.sub,
-    businessId: account.businessId,
+  const accessDecision = evaluateStaffAccessDecision({
+    business: account.business,
+    user: { staffAccessBlockedUntil: account.staffAccessBlockedUntil },
   });
   if (!accessDecision.allowed) {
     await prisma.refreshToken.updateMany({
