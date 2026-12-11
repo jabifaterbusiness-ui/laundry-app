@@ -19,6 +19,20 @@
   object-fit: contain;
 }
 .finance-print-button { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .finance-page .finance-period-section > div,
+  .finance-page [role="group"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .finance-page .finance-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 @media (max-width: 640px) {
   .finance-brand-header { align-items: flex-start; padding: 1rem; }
   .finance-brand-logo { max-width: 6rem; max-height: 4rem; }
