@@ -78,6 +78,33 @@ function selectSchedule(rows: ScheduleRow[], userId: string, branchId?: string) 
 }
 
 /**
+ * Login and session-wide checks are allowed when at least one assigned branch
+ * is currently accessible. Branch-context middleware still enforces the exact
+ * selected branch on every branch-scoped request.
+ */
+export async function assertStaffLoginAccess(input: Omit<StaffAccessInput, "branchId">): Promise<void> {
+  const memberships = await prisma.userBranch.findMany({
+    where: { userId: input.userId, branch: { businessId: input.businessId, isActive: true } },
+    select: { branchId: true },
+  });
+  if (memberships.length === 0) {
+    return assertStaffAccess(input);
+  }
+
+  let lastError: unknown;
+  for (const membership of memberships) {
+    try {
+      await assertStaffAccess({ ...input, branchId: membership.branchId });
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (lastError) throw lastError;
+  throw new AppError("Your access time has ended. Please contact management.", 403);
+}
+
+/**
  * Enforces the most-specific active staff policy using the business timezone.
  * An absent policy leaves existing access unchanged. A disabled policy is an
  * explicit override that removes inherited schedule restrictions.
