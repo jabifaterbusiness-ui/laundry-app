@@ -14,7 +14,7 @@ declare global {
         securityRole: Role;
         email: string;
         businessId: string | null;
-        sessionId: string;
+        sessionId?: string;
       };
 
       // The caller's currently-selected/active branch for THIS request,
