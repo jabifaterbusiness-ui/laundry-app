@@ -202,7 +202,7 @@ export function emailOperationalReport(
   auth: AuthOptions,
   branchId: string | null,
 ): Promise<{ status: "SUBMITTED"; providerMessageId: string }> {
-  return apiFetch("/reports/email", {
+  return apiFetch<{ status: "SUBMITTED"; providerMessageId: string }>("/reports/email", {
     method: "POST",
     accessToken: auth.accessToken,
     branchId,
@@ -215,7 +215,7 @@ export function emailAnnualOperationalReport(
   auth: AuthOptions,
   branchId: string | null,
 ): Promise<{ status: "SUBMITTED"; providerMessageId: string }> {
-  return apiFetch("/reports/annual/email", {
+  return apiFetch<{ status: "SUBMITTED"; providerMessageId: string }>("/reports/annual/email", {
     method: "POST",
     accessToken: auth.accessToken,
     branchId,
