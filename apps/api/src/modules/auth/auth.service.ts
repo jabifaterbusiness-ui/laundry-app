@@ -94,7 +94,7 @@ export async function rotateRefreshToken(rawToken: string) {
       throw new AppError("Invalid or expired refresh token", 401);
     }
 
-    if (existing.user.businessId) {
+    if (existing.user.businessId && existing.user.securityRole !== "BUSINESS_OWNER") {
       try {
         await assertStaffLoginAccess({ businessId: existing.user.businessId, userId: existing.user.id });
       } catch (error) {
