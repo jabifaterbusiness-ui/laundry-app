@@ -29,6 +29,7 @@ import payrollRouter from "./modules/payroll/payroll.routes.js";
 import { permissionsRouter } from "./modules/permissions/permissions.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
 import { financialStatementDeliveryRouter } from "./modules/reports/financial-statement-delivery.routes.js";
+import { operationalReportDeliveryRouter } from "./modules/reports/operational-report-delivery.routes.js";
 import { searchRouter } from "./modules/search/search.routes.js";
 import { quickOperationsRouter } from "./modules/quick-operations/quick-operations.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
@@ -124,6 +125,7 @@ export function createApp() {
   mountProtectedTenantRoute("/permissions", permissionsRouter);
   mountProtectedTenantRoute("/reports", reportsRouter);
   mountProtectedTenantRoute("/reports/financial-statement-delivery", financialStatementDeliveryRouter);
+  mountProtectedTenantRoute("/reports/operational-delivery", operationalReportDeliveryRouter);
   mountProtectedTenantRoute("/search", searchRouter);
   mountProtectedTenantRoute("/quick-operations", quickOperationsRouter);
   mountProtectedTenantRoute("/users", usersRouter);
