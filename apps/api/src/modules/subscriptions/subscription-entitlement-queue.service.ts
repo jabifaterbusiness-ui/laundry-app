@@ -53,7 +53,7 @@ export async function resolveSubscriptionEntitlement(
         : subscription.startsAt > now
           ? "QUEUED"
           : "ACTIVE";
-    await tx.subscriptionPeriod.create({
+    const legacyPeriod = await tx.subscriptionPeriod.create({
       data: {
         businessId,
         subscriptionId: subscription.id,
@@ -63,31 +63,29 @@ export async function resolveSubscriptionEntitlement(
         endsAt: subscription.endsAt,
       },
     });
-    periods = await tx.subscriptionPeriod.findMany({
-      where: {
-        subscriptionId: subscription.id,
-        status: { in: ["ACTIVE", "QUEUED"] },
-      },
-      orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
-    });
+    periods = status === "ACTIVE" || status === "QUEUED"
+      ? [legacyPeriod]
+      : [];
   }
 
-  await tx.subscriptionPeriod.updateMany({
-    where: {
-      subscriptionId: subscription.id,
-      status: { in: ["ACTIVE", "QUEUED"] },
-      endsAt: { lte: now },
-    },
-    data: { status: "EXPIRED" },
-  });
+  const expiredPeriodIds = periods
+    .filter((period) => period.endsAt <= now)
+    .map((period) => period.id);
 
-  periods = await tx.subscriptionPeriod.findMany({
-    where: {
-      subscriptionId: subscription.id,
-      status: { in: ["ACTIVE", "QUEUED"] },
-    },
-    orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
-  });
+  if (expiredPeriodIds.length > 0) {
+    await tx.subscriptionPeriod.updateMany({
+      where: {
+        id: { in: expiredPeriodIds },
+        status: { in: ["ACTIVE", "QUEUED"] },
+      },
+      data: { status: "EXPIRED" },
+    });
+    periods = periods.map((period) =>
+      expiredPeriodIds.includes(period.id)
+        ? { ...period, status: "EXPIRED" }
+        : period,
+    );
+  }
 
   let active = periods.find(
     (period) =>
