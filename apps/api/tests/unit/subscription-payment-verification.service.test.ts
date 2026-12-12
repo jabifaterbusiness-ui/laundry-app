@@ -68,6 +68,7 @@ describe("verifySubscriptionPayment", () => {
     status: "ACTIVE",
     startsAt: new Date("2026-09-17T00:00:00.000Z"),
     endsAt: new Date("2026-10-17T00:00:00.000Z"),
+    currentPeriodEndsAt: new Date("2026-10-17T00:00:00.000Z"),
   };
 
   beforeEach(() => {
