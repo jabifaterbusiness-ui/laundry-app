@@ -53,7 +53,20 @@ beforeEach(() => {
   tx.subscriptionPeriod.findMany.mockResolvedValue([]);
   tx.subscriptionPeriod.updateMany.mockResolvedValue({ count: 0 });
   tx.subscriptionPeriod.create.mockResolvedValue({ id: "period-1" });
-  tx.subscription.update.mockResolvedValue({ id: "sub-1" });
+  tx.subscription.update.mockImplementation(async ({ data }: any) => ({
+    id: "sub-1",
+    businessId: "biz-1",
+    plan: data.plan ?? "WEEKLY",
+    status: data.status ?? "ACTIVE",
+    startsAt: data.startsAt ?? new Date("2026-12-01T00:00:00.000Z"),
+    endsAt: data.endsAt ?? new Date("2026-12-22T00:00:00.000Z"),
+    currentPeriodEndsAt: data.currentPeriodEndsAt ?? null,
+    cancelAtPeriodEnd: false,
+    cancelledAt: data.cancelledAt ?? null,
+    cancellationReason: null,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-08T00:00:00.000Z"),
+  }));
 });
 
 describe("subscription expiry scheduler", () => {
