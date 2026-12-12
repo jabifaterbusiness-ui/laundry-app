@@ -295,11 +295,16 @@ export function SubscriptionPage() {
       }
 
       await queryClient.invalidateQueries({ queryKey: ["subscription"] });
+      const periodIsQueued = result.period?.status === "QUEUED";
       setCheckoutMessage(
         result.alreadyProcessed
-          ? "Payment was already verified and your subscription is active."
+          ? periodIsQueued
+            ? "Payment was already verified. Your next subscription period is queued and will start automatically after your current period expires."
+            : "Payment was already verified and your subscription is active."
           : result.payment
-            ? "Payment verified successfully. Your subscription is now active."
+            ? periodIsQueued
+              ? `Payment verified. Your ${formatPlan(result.period!.plan)} subscription is queued and will start automatically after your current period expires. Your access will continue without interruption.`
+              : "Payment verified successfully. Your subscription is now active."
             : "Payment is still being processed. Please try again shortly.",
       );
     },
