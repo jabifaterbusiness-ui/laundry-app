@@ -124,6 +124,7 @@ const annualReport = {
     },
   ],
   branchSummary: {},
+  operationalSummary: { totalOrders: 120, completedOrders: 90, cancelledOrders: 10, completionRate: 81.8 },
   managementInsights: ["Collection performance was 80.0%."],
 };
 
