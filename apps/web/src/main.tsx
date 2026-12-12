@@ -15,7 +15,7 @@ registerSW({
   onNeedRefresh() {
     window.dispatchEvent(new CustomEvent("app:update-available"));
   },
-  onRegisterError(error) {
+  onRegisterError(error: unknown) {
     window.dispatchEvent(new CustomEvent("app:offline-unavailable", {
       detail: error instanceof Error ? error.message : "Offline app resources could not be installed.",
     }));
