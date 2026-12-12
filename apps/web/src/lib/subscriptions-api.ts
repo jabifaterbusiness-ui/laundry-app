@@ -113,6 +113,12 @@ export interface SubscriptionPaymentResult {
     verifiedAt: string;
   } | null;
   subscription: Subscription | null;
+  period?: {
+    plan: SubscriptionPlan;
+    status: "ACTIVE" | "QUEUED" | "EXPIRED" | "CANCELLED";
+    startsAt: string;
+    endsAt: string;
+  } | null;
   alreadyProcessed: boolean;
 }
 
