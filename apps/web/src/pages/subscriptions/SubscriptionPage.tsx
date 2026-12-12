@@ -498,6 +498,24 @@ export function SubscriptionPage() {
             </article>
           </section>
 
+          {subscription.queuedPeriods && subscription.queuedPeriods.length > 0 ? (
+            <section className="subscription-card" aria-labelledby="subscription-queue-heading">
+              <h2 id="subscription-queue-heading">Upcoming paid subscriptions</h2>
+              <p>Your current access continues. These paid periods will activate automatically in order, without interrupting access.</p>
+              <ol>
+                {subscription.queuedPeriods.map((period) => (
+                  <li key={period.id}>
+                    <strong>{formatPlan(period.plan)}</strong>
+                    {" · "}
+                    {formatDate(period.startsAt, subscription.businessTimezone ?? "Africa/Lagos")}
+                    {" – "}
+                    {formatDate(getAccessThroughDate(period.endsAt), subscription.businessTimezone ?? "Africa/Lagos")}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
           <section className="subscription-renewal">
             {subscription.status === "EXPIRED" ? (
               <div className="subscription-expiry-banner">
