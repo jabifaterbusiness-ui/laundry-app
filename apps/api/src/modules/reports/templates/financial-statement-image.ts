@@ -44,7 +44,7 @@ export async function renderFinancialStatementImage(input: {
     ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
   ];
   const rowMarkup = rows.map(([label, value], index) => {
-    const y = 420 + index * 105;
+    const y = 420 + index * 65;
     const strong = index === 2 || index === 5 || index === 6;
     return '<text x="70" y="' + y + '" font-family="Arial" font-size="' + (strong ? 32 : 28) + '" font-weight="' + (strong ? "bold" : "normal") + '" fill="#52606d">' + escapeXml(label) + '</text>' +
       '<text x="1125" y="' + y + '" text-anchor="end" font-family="Arial" font-size="' + (strong ? 34 : 29) + '" font-weight="bold" fill="#17202a">' + escapeXml(value) + '</text>' +
