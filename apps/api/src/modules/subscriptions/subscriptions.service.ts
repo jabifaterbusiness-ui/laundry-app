@@ -19,11 +19,29 @@ export function getSubscriptionStatus(
   return "ACTIVE";
 }
 
+export async function resolveBusinessSubscription(
+  businessId: string,
+  now = new Date(),
+) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await prisma.$transaction(
+        (tx) => resolveSubscriptionEntitlement(tx, businessId, now),
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      const retryable =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || error.code === "P2002");
+      if (!retryable || attempt === 2) throw error;
+    }
+  }
+
+  return null;
+}
+
 export async function getBusinessSubscription(businessId: string) {
-  const subscription = await prisma.$transaction(
-    (tx) => resolveSubscriptionEntitlement(tx, businessId, new Date()),
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-  );
+  const subscription = await resolveBusinessSubscription(businessId);
 
   if (!subscription) {
     throw new AppError("Business subscription not found", 404);
