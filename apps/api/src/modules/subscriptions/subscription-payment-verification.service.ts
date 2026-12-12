@@ -1,4 +1,4 @@
-import { Prisma, type SubscriptionPaymentStatus, type SubscriptionPlan } from "@prisma/client";
+import { Prisma, type SubscriptionPaymentStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { AppError } from "../../middleware/error-handler.js";
