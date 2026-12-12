@@ -333,6 +333,8 @@ export async function verifySubscriptionPayment(
       subscriptionPlan: result.subscription?.plan,
       subscriptionStartsAt: result.subscription?.startsAt,
       subscriptionEndsAt: result.subscription?.endsAt,
+      queuedPeriodPlan: "period" in result ? result.period.plan : null,
+      queuedPeriodStatus: "period" in result ? result.period.status : null,
       queuedPeriodStartsAt: "period" in result ? result.period.startsAt : null,
       queuedPeriodEndsAt: "period" in result ? result.period.endsAt : null,
     },
