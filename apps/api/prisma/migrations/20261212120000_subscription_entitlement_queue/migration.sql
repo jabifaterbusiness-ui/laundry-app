@@ -73,11 +73,11 @@ FROM "subscriptions" s;
 
 
 -- 10 Star Laundry's legacy single-row renewal overwrote its still-running
--- administrator-granted period with the later, successfully paid weekly
--- period. Reconstruct the earlier period from the subscription creation
--- timestamp, its recorded weekly start boundary, and the original MONTHLY
--- administrator audit event. This keeps current access uninterrupted and
--- leaves the verified weekly payment queued for its original start date.
+-- administrator-granted monthly entitlement with the later, successfully
+-- paid weekly period. The owner confirmed the administrator grant covered
+-- 2026-09-16 through 2026-12-16 without interruption. Represent that
+-- three-month interval as three consecutive MONTHLY periods, rather than
+-- mislabelling a three-month span as one monthly period.
 INSERT INTO "subscription_periods" (
   "id", "businessId", "subscriptionId", "plan", "status",
   "startsAt", "endsAt", "createdAt", "updatedAt"
@@ -87,18 +87,26 @@ SELECT
   s."businessId",
   s."id",
   'MONTHLY'::"SubscriptionPlan",
-  'ACTIVE'::"SubscriptionPeriodStatus",
-  s."createdAt",
-  s."startsAt",
+  CASE
+    WHEN (s."createdAt" + make_interval(months => month_number + 1)) <= CURRENT_TIMESTAMP
+      THEN 'EXPIRED'::"SubscriptionPeriodStatus"
+    WHEN (s."createdAt" + make_interval(months => month_number)) > CURRENT_TIMESTAMP
+      THEN 'QUEUED'::"SubscriptionPeriodStatus"
+    ELSE 'ACTIVE'::"SubscriptionPeriodStatus"
+  END,
+  s."createdAt" + make_interval(months => month_number),
+  s."createdAt" + make_interval(months => month_number + 1),
   s."createdAt",
   CURRENT_TIMESTAMP
 FROM "subscriptions" s
 JOIN "businesses" b ON b."id" = s."businessId"
+CROSS JOIN generate_series(0, 2) AS month_number
 WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
   AND b."slug" = '10star-laundry'
   AND s."plan" = 'WEEKLY'
   AND s."endsAt" > s."startsAt"
   AND s."createdAt" < s."startsAt"
+  AND s."startsAt" = s."createdAt" + INTERVAL '3 months'
   AND EXISTS (
     SELECT 1
     FROM "audit_logs" a
@@ -124,12 +132,21 @@ WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
       AND p."endsAt" > s."createdAt"
   );
 
--- Restore the summary row to the still-running administrator-granted period.
--- Its currentPeriodEndsAt is the exact start boundary of the paid weekly period.
+-- Restore the summary row to the currently running administrator-granted
+-- monthly period. Its currentPeriodEndsAt is the exact start boundary of
+-- the already verified weekly period.
 UPDATE "subscriptions"
 SET
   "plan" = 'MONTHLY',
-  "startsAt" = "createdAt",
+  "startsAt" = (
+    SELECT p."startsAt"
+    FROM "subscription_periods" p
+    WHERE p."subscriptionId" = "subscriptions"."id"
+      AND p."status" = 'ACTIVE'
+      AND p."endsAt" = "subscriptions"."startsAt"
+    ORDER BY p."startsAt" DESC
+    LIMIT 1
+  ),
   "currentPeriodEndsAt" = "startsAt",
   "status" = 'ACTIVE'
 WHERE "id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
