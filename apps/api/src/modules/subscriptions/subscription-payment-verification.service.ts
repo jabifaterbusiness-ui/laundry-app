@@ -45,6 +45,7 @@ export async function verifySubscriptionPayment(
 
   const existingPayment = await prisma.subscriptionPayment.findUnique({
     where: { intentId: intent.id },
+    include: { subscriptionPeriod: true },
   });
 
   if (existingPayment?.status === "SUCCESSFUL") {
@@ -62,6 +63,7 @@ export async function verifySubscriptionPayment(
       intent,
       payment: existingPayment,
       subscription,
+      period: existingPayment.subscriptionPeriod,
       alreadyProcessed: true,
     };
   }
@@ -140,6 +142,7 @@ export async function verifySubscriptionPayment(
     if (updatedIntent.status === "SUCCESSFUL") {
       const successfulPayment = await prisma.subscriptionPayment.findUnique({
         where: { intentId: intent.id },
+        include: { subscriptionPeriod: true },
       });
 
       if (successfulPayment?.status !== "SUCCESSFUL") {
@@ -163,6 +166,7 @@ export async function verifySubscriptionPayment(
         intent: updatedIntent,
         payment: successfulPayment,
         subscription,
+        period: successfulPayment.subscriptionPeriod,
         alreadyProcessed: true,
       };
     }
@@ -192,6 +196,7 @@ export async function verifySubscriptionPayment(
 
         const alreadyRecorded = await tx.subscriptionPayment.findUnique({
           where: { intentId: currentIntent.id },
+          include: { subscriptionPeriod: true },
         });
 
         if (alreadyRecorded?.status === "SUCCESSFUL") {
@@ -203,6 +208,7 @@ export async function verifySubscriptionPayment(
             intent: currentIntent,
             payment: alreadyRecorded,
             subscription,
+            period: alreadyRecorded.subscriptionPeriod,
             alreadyProcessed: true,
           };
         }
