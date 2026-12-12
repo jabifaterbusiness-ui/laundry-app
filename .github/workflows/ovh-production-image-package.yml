@@ -23,7 +23,7 @@ jobs:
       name: laundryangel-production-build
     env:
       VITE_OFFLINE_GRANT_PUBLIC_KEY: ${{ secrets.VITE_OFFLINE_GRANT_PUBLIC_KEY }}
-      RELEASE_SHA: 5ca8ce8ab99372e3d59a07f700934f14563bfc7c
+      RELEASE_SHA: b6fcc156efc55a6923617ebba69d2f9ef5c72bc0
     steps:
       - name: Validate production public build key
         shell: bash
@@ -57,14 +57,14 @@ jobs:
       - name: Build API image from approved release
         run: |
           set -euo pipefail
-          docker build --pull --tag laundryangel-api:friend-work-5ca8ce8 --file Dockerfile .
+          docker build --pull --tag laundryangel-api:friend-work-b6fcc15 --file Dockerfile .
 
       - name: Build web image with production public key
         shell: bash
         run: |
           set -euo pipefail
           docker build --pull \
-            --tag laundryangel-web:friend-work-5ca8ce8 \
+            --tag laundryangel-web:friend-work-b6fcc15 \
             --file deploy/web.production.Dockerfile \
             --build-arg "VITE_OFFLINE_GRANT_PUBLIC_KEY=$VITE_OFFLINE_GRANT_PUBLIC_KEY" \
             .
@@ -74,15 +74,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p package
-          docker image inspect laundryangel-api:friend-work-5ca8ce8 \
+          docker image inspect laundryangel-api:friend-work-b6fcc15 \
             --format 'API image ID: {{.Id}} | size: {{.Size}}' | tee package/image-identities.txt
-          docker image inspect laundryangel-web:friend-work-5ca8ce8 \
+          docker image inspect laundryangel-web:friend-work-b6fcc15 \
             --format 'Web image ID: {{.Id}} | size: {{.Size}}' | tee -a package/image-identities.txt
           printf 'Approved source SHA: %s\n' "$RELEASE_SHA" > package/RELEASE-MANIFEST.txt
-          printf 'API tag: laundryangel-api:friend-work-5ca8ce8\n' >> package/RELEASE-MANIFEST.txt
-          printf 'Web tag: laundryangel-web:friend-work-5ca8ce8\n' >> package/RELEASE-MANIFEST.txt
-          docker save laundryangel-api:friend-work-5ca8ce8 | gzip -1 > package/laundryangel-api.tar.gz
-          docker save laundryangel-web:friend-work-5ca8ce8 | gzip -1 > package/laundryangel-web.tar.gz
+          printf 'API tag: laundryangel-api:friend-work-b6fcc15\n' >> package/RELEASE-MANIFEST.txt
+          printf 'Web tag: laundryangel-web:friend-work-b6fcc15\n' >> package/RELEASE-MANIFEST.txt
+          docker save laundryangel-api:friend-work-b6fcc15 | gzip -1 > package/laundryangel-api.tar.gz
+          docker save laundryangel-web:friend-work-b6fcc15 | gzip -1 > package/laundryangel-web.tar.gz
           (
             cd package
             sha256sum laundryangel-api.tar.gz laundryangel-web.tar.gz > SHA256SUMS
@@ -94,7 +94,7 @@ jobs:
       - name: Upload immutable image package
         uses: actions/upload-artifact@v4
         with:
-          name: laundryangel-ovh-images-5ca8ce8
+          name: laundryangel-ovh-images-b6fcc15
           path: package/
           if-no-files-found: error
           retention-days: 3
