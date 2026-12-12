@@ -370,7 +370,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     onSuccess: (result) => {
       setStatementDeliveryMessage(
         result.submitted > 0
-          ? "Business-wide financial statement submitted to " + result.submitted + " recipient(s)." + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
+          ? "Business-wide financial statement: " + result.submitted + (result.submitted === 1 ? " delivery submitted." : " deliveries submitted.") + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
           : result.failed > 0
             ? result.failed + " financial statement delivery attempt(s) could not be submitted."
             : result.recipients === 0
