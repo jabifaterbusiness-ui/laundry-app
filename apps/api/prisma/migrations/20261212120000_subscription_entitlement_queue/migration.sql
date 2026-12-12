@@ -146,7 +146,7 @@ SET "sourcePaymentId" = sp."id"
 FROM "subscription_payments" sp
 WHERE p."subscriptionId" = 'd9447206-264e-422a-8055-d3375b5cedb0'
   AND p."plan" = 'WEEKLY'
-  AND p."startsAt" = (SELECT s."startsAt" FROM "subscriptions" s WHERE s."id" = p."subscriptionId")
+  AND p."startsAt" = (SELECT s."currentPeriodEndsAt" FROM "subscriptions" s WHERE s."id" = p."subscriptionId")
   AND sp."id" = '56e60257-47ee-4db6-aa1a-26d9ee3f0e56'
   AND sp."subscriptionId" = p."subscriptionId"
   AND sp."status" = 'SUCCESSFUL'
