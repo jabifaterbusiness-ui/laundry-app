@@ -272,10 +272,16 @@ export async function getAnnualReport(input: AnnualReportInput) {
     );
   }
 
-  if (report.operationalSummary.totalOrders > 0) {
+  const eligibleOrders = Math.max(
+    report.operationalSummary.totalOrders - report.operationalSummary.cancelledOrders,
+    0,
+  );
+  if (eligibleOrders > 0) {
     managementInsights.push(
-      `Order completion was ${report.operationalSummary.completionRate.toFixed(1)}% (${report.operationalSummary.completedOrders} of ${report.operationalSummary.totalOrders - report.operationalSummary.cancelledOrders} non-cancelled orders).`,
+      `Order completion was ${report.operationalSummary.completionRate.toFixed(1)}% (${report.operationalSummary.completedOrders} of ${eligibleOrders} non-cancelled orders).`,
     );
+  } else {
+    managementInsights.push("No non-cancelled orders were recorded for the year.");
   }
 
   if (annualCollectionRate < 70 && annualInvoiceAmount > 0) {
