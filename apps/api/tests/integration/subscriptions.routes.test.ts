@@ -5,6 +5,13 @@ import { prisma } from "../../src/lib/prisma.js";
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
+    $transaction: vi.fn(),
+    subscriptionPeriod: {
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
+      findUnique: vi.fn(),
+    },
     user: { findUnique: vi.fn().mockResolvedValue({ isActive: true, deletedAt: null }) },
     platformConfig: {
       upsert: vi.fn().mockResolvedValue({
@@ -67,9 +74,36 @@ const businessFindUnique = vi.mocked(prisma.business.findUnique);
 const subscriptionPlanPriceFindMany = vi.mocked(
   prisma.subscriptionPlanPrice.findMany,
 );
+const subscriptionPeriodFindMany = vi.mocked(prisma.subscriptionPeriod.findMany);
+const subscriptionPeriodUpdateMany = vi.mocked(prisma.subscriptionPeriod.updateMany);
+const subscriptionPeriodCreate = vi.mocked(prisma.subscriptionPeriod.create);
+const transaction = vi.mocked(prisma.$transaction);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  transaction.mockImplementation(async (callback: any) =>
+    callback({
+      subscription: { findUnique, update },
+      subscriptionPeriod: {
+        findMany: subscriptionPeriodFindMany,
+        updateMany: subscriptionPeriodUpdateMany,
+        create: subscriptionPeriodCreate,
+        findUnique: vi.fn(),
+      },
+    } as never),
+  );
+  subscriptionPeriodFindMany.mockResolvedValue([{
+    id: "period-1",
+    businessId: "biz-A",
+    subscriptionId: "sub-1",
+    plan: "MONTHLY",
+    status: "ACTIVE",
+    startsAt: new Date("2026-09-01T00:00:00.000Z"),
+    endsAt: new Date("2027-10-01T00:00:00.000Z"),
+    createdAt: new Date("2026-09-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-09-01T00:00:00.000Z"),
+  }] as never);
+  subscriptionPeriodUpdateMany.mockResolvedValue({ count: 0 } as never);
 });
 
 describe("subscriptions routes", () => {
@@ -81,6 +115,7 @@ describe("subscriptions routes", () => {
       status: "ACTIVE",
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
       endsAt: new Date("2027-10-01T00:00:00.000Z"),
+      currentPeriodEndsAt: new Date("2027-10-01T00:00:00.000Z"),
     };
 
     findUnique.mockResolvedValue(subscription as never);

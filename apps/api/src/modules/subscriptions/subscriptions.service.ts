@@ -1,9 +1,11 @@
-import type { SubscriptionStatus } from "@prisma/client";
-import { addPlanDuration } from "./subscription-duration.js";
+import { Prisma, type SubscriptionStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import type { CreateSubscriptionInput } from "./subscriptions.validation.js";
-
+import {
+  prepareSubscriptionPeriod,
+  resolveSubscriptionEntitlement,
+} from "./subscription-entitlement-queue.service.js";
 
 export function getSubscriptionStatus(
   endsAt: Date,
@@ -11,47 +13,38 @@ export function getSubscriptionStatus(
   now = new Date(),
   cancelAtPeriodEnd = false,
 ): SubscriptionStatus {
-  if (status === "CANCELLED") {
-    return "CANCELLED";
-  }
-
-  if (endsAt <= now) {
-    return cancelAtPeriodEnd ? "CANCELLED" : "EXPIRED";
-  }
-
-  if (status === "EXPIRED") {
-    return "EXPIRED";
-  }
-
+  if (status === "CANCELLED") return "CANCELLED";
+  if (endsAt <= now) return cancelAtPeriodEnd ? "CANCELLED" : "EXPIRED";
+  if (status === "EXPIRED") return "EXPIRED";
   return "ACTIVE";
 }
 
+export async function resolveBusinessSubscription(
+  businessId: string,
+  now = new Date(),
+) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await prisma.$transaction(
+        (tx) => resolveSubscriptionEntitlement(tx, businessId, now),
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      const retryable =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || error.code === "P2002");
+      if (!retryable || attempt === 2) throw error;
+    }
+  }
+
+  return null;
+}
+
 export async function getBusinessSubscription(businessId: string) {
-  const subscription = await prisma.subscription.findUnique({
-    where: { businessId },
-  });
+  const subscription = await resolveBusinessSubscription(businessId);
 
   if (!subscription) {
     throw new AppError("Business subscription not found", 404);
-  }
-
-  const effectiveStatus = getSubscriptionStatus(
-    subscription.endsAt,
-    subscription.status,
-    new Date(),
-    subscription.cancelAtPeriodEnd,
-  );
-
-  if (effectiveStatus !== subscription.status) {
-    return prisma.subscription.update({
-      where: { id: subscription.id },
-      data: {
-        status: effectiveStatus,
-        ...(effectiveStatus === "CANCELLED" && subscription.cancelAtPeriodEnd
-          ? { cancelledAt: subscription.endsAt }
-          : {}),
-      },
-    });
   }
 
   return subscription;
@@ -62,59 +55,76 @@ export async function createOrRenewSubscription(
   input: CreateSubscriptionInput,
 ) {
   const now = new Date();
-  const existing = await prisma.subscription.findUnique({
-    where: { businessId },
-  });
+  let subscription: Awaited<ReturnType<typeof prepareSubscriptionPeriod>>["subscription"] | null = null;
+  let queuedPeriod: Awaited<ReturnType<typeof prepareSubscriptionPeriod>>["period"] | null = null;
+  let lastError: unknown;
 
-  let startsAt: Date;
-
-  if (existing && existing.endsAt > now) {
-    // Preserve all remaining paid time by extending from the current end.
-    startsAt = existing.endsAt;
-  } else {
-    // Expired or new subscriptions begin now unless a future start was
-    // explicitly requested.
-    startsAt = input.startsAt ?? now;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const result = await prisma.$transaction(
+        async (tx) => {
+          const prepared = await prepareSubscriptionPeriod(
+            tx,
+            businessId,
+            input.plan,
+            now,
+            input.startsAt,
+          );
+          await tx.subscriptionPeriod.create({ data: prepared.period });
+          return prepared;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+      subscription = result.subscription;
+      queuedPeriod = result.period;
+      break;
+    } catch (error) {
+      lastError = error;
+      const retryable =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || error.code === "P2002");
+      if (!retryable || attempt === 2) throw error;
+    }
   }
 
-  const endsAt = addPlanDuration(startsAt, input.plan);
-
-  const renewed = await prisma.subscription.upsert({
-    where: { businessId },
-    create: {
-      businessId,
-      plan: input.plan,
-      status: "ACTIVE",
-      startsAt,
-      endsAt,
-      cancelAtPeriodEnd: false,
-      cancelledAt: null,
-      cancellationReason: null,
-    },
-    update: {
-      plan: input.plan,
-      status: "ACTIVE",
-      startsAt,
-      endsAt,
-      cancelAtPeriodEnd: false,
-      cancelledAt: null,
-      cancellationReason: null,
-    },
-  });
-
-  if (existing) {
-    await prisma.businessInboxMessage.updateMany({
-      where: { sourceSubscriptionId: existing.id },
-      data: { expiresAt: now },
-    });
+  if (!subscription) {
+    throw lastError ?? new AppError("Subscription renewal could not be completed safely", 409);
   }
 
-  return renewed;
+  await prisma.businessInboxMessage.updateMany({
+    where: { sourceSubscriptionId: subscription.id },
+    data: { expiresAt: now },
+  });
+
+  return { ...subscription, queuedPeriod };
 }
 
 export async function requireActiveSubscription(businessId: string) {
-  const subscription = await getBusinessSubscription(businessId);
   const now = new Date();
+  const current = await prisma.subscription.findUnique({
+    where: { businessId },
+  });
+
+  if (!current) {
+    throw new AppError("Business subscription not found", 404);
+  }
+
+  // Most requests remain on the fast path. Only a period boundary, a future
+  // start, or an expired/cancelled state needs the transactional queue resolver.
+  const currentPeriodEndsAt = current.currentPeriodEndsAt ?? current.endsAt;
+  if (
+    current.status === "ACTIVE" &&
+    current.startsAt <= now &&
+    currentPeriodEndsAt > now
+  ) {
+    return {
+      ...current,
+      currentPeriodEndsAt,
+      queuedPeriods: [],
+    };
+  }
+
+  const subscription = await getBusinessSubscription(businessId);
 
   if (subscription.startsAt > now) {
     throw new AppError(
@@ -123,7 +133,11 @@ export async function requireActiveSubscription(businessId: string) {
     );
   }
 
-  if (subscription.status !== "ACTIVE" || subscription.endsAt <= now) {
+  if (
+    subscription.status !== "ACTIVE" ||
+    !subscription.currentPeriodEndsAt ||
+    subscription.currentPeriodEndsAt <= now
+  ) {
     throw new AppError(
       "Business subscription has expired. Please renew to continue.",
       402,

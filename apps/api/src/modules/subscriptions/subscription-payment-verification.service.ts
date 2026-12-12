@@ -1,45 +1,12 @@
-import { Prisma, type SubscriptionPaymentStatus, type SubscriptionPlan } from "@prisma/client";
-import { addPlanDuration } from "./subscription-duration.js";
+import { Prisma, type SubscriptionPaymentStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { getSubscriptionPaymentProvider } from "./providers/payment-provider.registry.js";
 import { sendSubscriptionPaymentConfirmationEmail } from "./subscription-payment-confirmation-email.service.js";
+import { prepareSubscriptionPeriod } from "./subscription-entitlement-queue.service.js";
 
 
-async function activateSubscriptionForVerifiedPayment(
-  tx: Prisma.TransactionClient,
-  businessId: string,
-  plan: SubscriptionPlan,
-) {
-  const now = new Date();
-
-  const existing = await tx.subscription.findUnique({
-    where: { businessId },
-  });
-
-  const startsAt =
-    existing && existing.endsAt > now ? existing.endsAt : now;
-
-  const endsAt = addPlanDuration(startsAt, plan);
-
-  return tx.subscription.upsert({
-    where: { businessId },
-    create: {
-      businessId,
-      plan,
-      status: "ACTIVE",
-      startsAt,
-      endsAt,
-    },
-    update: {
-      plan,
-      status: "ACTIVE",
-      startsAt,
-      endsAt,
-    },
-  });
-}
 
 export async function verifySubscriptionPayment(
   businessId: string,
@@ -78,6 +45,7 @@ export async function verifySubscriptionPayment(
 
   const existingPayment = await prisma.subscriptionPayment.findUnique({
     where: { intentId: intent.id },
+    include: { subscriptionPeriod: true },
   });
 
   if (existingPayment?.status === "SUCCESSFUL") {
@@ -95,6 +63,7 @@ export async function verifySubscriptionPayment(
       intent,
       payment: existingPayment,
       subscription,
+      period: existingPayment.subscriptionPeriod,
       alreadyProcessed: true,
     };
   }
@@ -173,6 +142,7 @@ export async function verifySubscriptionPayment(
     if (updatedIntent.status === "SUCCESSFUL") {
       const successfulPayment = await prisma.subscriptionPayment.findUnique({
         where: { intentId: intent.id },
+        include: { subscriptionPeriod: true },
       });
 
       if (successfulPayment?.status !== "SUCCESSFUL") {
@@ -196,6 +166,7 @@ export async function verifySubscriptionPayment(
         intent: updatedIntent,
         payment: successfulPayment,
         subscription,
+        period: successfulPayment.subscriptionPeriod,
         alreadyProcessed: true,
       };
     }
@@ -225,6 +196,7 @@ export async function verifySubscriptionPayment(
 
         const alreadyRecorded = await tx.subscriptionPayment.findUnique({
           where: { intentId: currentIntent.id },
+          include: { subscriptionPeriod: true },
         });
 
         if (alreadyRecorded?.status === "SUCCESSFUL") {
@@ -236,20 +208,22 @@ export async function verifySubscriptionPayment(
             intent: currentIntent,
             payment: alreadyRecorded,
             subscription,
+            period: alreadyRecorded.subscriptionPeriod,
             alreadyProcessed: true,
           };
         }
 
-        const subscription = await activateSubscriptionForVerifiedPayment(
+        const prepared = await prepareSubscriptionPeriod(
           tx,
           businessId,
           currentIntent.plan,
+          new Date(),
         );
 
         const payment = await tx.subscriptionPayment.create({
           data: {
             businessId,
-            subscriptionId: subscription.id,
+            subscriptionId: prepared.subscription.id,
             intentId: currentIntent.id,
             paymentReference: currentIntent.paymentReference,
             providerTransactionId: verification.providerTransactionId,
@@ -268,6 +242,13 @@ export async function verifySubscriptionPayment(
           },
         });
 
+        const period = await tx.subscriptionPeriod.create({
+          data: {
+            ...prepared.period,
+            sourcePaymentId: payment.id,
+          },
+        });
+
         const updatedIntent = await tx.subscriptionPaymentIntent.update({
           where: { id: currentIntent.id },
           data: { status: "SUCCESSFUL" },
@@ -276,7 +257,8 @@ export async function verifySubscriptionPayment(
         return {
           intent: updatedIntent,
           payment,
-          subscription,
+          subscription: prepared.subscription,
+          period,
           alreadyProcessed: false,
         };
       },
@@ -303,6 +285,7 @@ export async function verifySubscriptionPayment(
 
       const existingPayment = await prisma.subscriptionPayment.findUnique({
         where: { intentId: intent.id },
+        include: { subscriptionPeriod: true },
       });
 
       if (existingPayment?.status === "SUCCESSFUL") {
@@ -320,11 +303,18 @@ export async function verifySubscriptionPayment(
         const subscription = await prisma.subscription.findUnique({
           where: { businessId },
         });
+        if (!subscription) {
+          throw new AppError(
+            "Subscription record is missing for a successful payment",
+            409,
+          );
+        }
 
         result = {
           intent: latestIntent,
           payment: existingPayment,
           subscription,
+          period: existingPayment.subscriptionPeriod,
           alreadyProcessed: true,
         };
         break;
@@ -355,7 +345,12 @@ export async function verifySubscriptionPayment(
       currencyCode: result.payment.currencyCode,
       subscriptionId: result.subscription?.id,
       subscriptionPlan: result.subscription?.plan,
+      subscriptionStartsAt: result.subscription?.startsAt,
       subscriptionEndsAt: result.subscription?.endsAt,
+      queuedPeriodPlan: "period" in result && result.period ? result.period.plan : null,
+      queuedPeriodStatus: "period" in result && result.period ? result.period.status : null,
+      queuedPeriodStartsAt: "period" in result && result.period ? result.period.startsAt : null,
+      queuedPeriodEndsAt: "period" in result && result.period ? result.period.endsAt : null,
     },
   });
 

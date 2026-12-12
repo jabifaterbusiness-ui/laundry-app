@@ -6,7 +6,7 @@ export type SubscriptionPlan =
   | "QUARTERLY"
   | "YEARLY";
 
-export type SubscriptionStatus = "ACTIVE" | "EXPIRED";
+export type SubscriptionStatus = "ACTIVE" | "EXPIRED" | "CANCELLED";
 
 export interface Subscription {
   id: string;
@@ -16,6 +16,14 @@ export interface Subscription {
   startsAt: string;
   endsAt: string;
   businessTimezone?: string;
+  currentPeriodEndsAt?: string | null;
+  queuedPeriods?: Array<{
+    id: string;
+    plan: SubscriptionPlan;
+    status: "QUEUED";
+    startsAt: string;
+    endsAt: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,6 +113,12 @@ export interface SubscriptionPaymentResult {
     verifiedAt: string;
   } | null;
   subscription: Subscription | null;
+  period?: {
+    plan: SubscriptionPlan;
+    status: "ACTIVE" | "QUEUED" | "EXPIRED" | "CANCELLED";
+    startsAt: string;
+    endsAt: string;
+  } | null;
   alreadyProcessed: boolean;
 }
 

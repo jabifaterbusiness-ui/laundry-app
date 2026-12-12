@@ -68,6 +68,7 @@ describe("verifySubscriptionPayment", () => {
     status: "ACTIVE",
     startsAt: new Date("2026-09-17T00:00:00.000Z"),
     endsAt: new Date("2026-10-17T00:00:00.000Z"),
+    currentPeriodEndsAt: new Date("2026-10-17T00:00:00.000Z"),
   };
 
   beforeEach(() => {
@@ -126,7 +127,17 @@ describe("verifySubscriptionPayment", () => {
         },
         subscription: {
           findUnique: vi.fn().mockResolvedValue(null),
-          upsert: vi.fn().mockResolvedValue(subscription),
+          create: vi.fn().mockResolvedValue(subscription),
+          update: vi.fn().mockResolvedValue(subscription),
+        },
+        subscriptionPeriod: {
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          findUnique: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockImplementation(({ data }: any) => ({
+            id: "period-1",
+            ...data,
+          })),
         },
       };
 
@@ -441,7 +452,17 @@ describe("verifySubscriptionPayment", () => {
         },
         subscription: {
           findUnique: vi.fn().mockResolvedValue(null),
-          upsert: vi.fn().mockResolvedValue(subscription),
+          create: vi.fn().mockResolvedValue(subscription),
+          update: vi.fn().mockResolvedValue(subscription),
+        },
+        subscriptionPeriod: {
+          findMany: vi.fn().mockResolvedValue([]),
+          create: vi.fn().mockImplementation(({ data }: any) => ({
+            id: "period-retry",
+            ...data,
+          })),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          findUnique: vi.fn().mockResolvedValue(null),
         },
       };
 

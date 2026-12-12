@@ -147,6 +147,26 @@ describe("sendSubscriptionPaymentConfirmationEmail", () => {
     );
   });
 
+  it("explains that a later paid period is queued and uses that period's dates", async () => {
+    prismaMock.subscriptionPayment.findUnique.mockResolvedValueOnce({
+      ...payment,
+      subscriptionPeriod: {
+        plan: "WEEKLY",
+        startsAt: new Date("2026-12-16T23:54:10.749Z"),
+        endsAt: new Date("2026-12-23T23:54:10.749Z"),
+        status: "QUEUED",
+      },
+    });
+
+    await sendSubscriptionPaymentConfirmationEmail("payment-1");
+
+    const html = emailMock.sendEmail.mock.calls[0]?.[0]?.html ?? "";
+    expect(html).toContain("Weekly");
+    expect(html).toContain("queued and will start automatically");
+    expect(html).toMatch(/16 Dec 2026/);
+    expect(html).toMatch(/23 Dec 2026/);
+  });
+
   it("does not send a duplicate confirmation email", async () => {
     prismaMock.subscriptionPayment.findUnique.mockResolvedValueOnce({
       ...payment,

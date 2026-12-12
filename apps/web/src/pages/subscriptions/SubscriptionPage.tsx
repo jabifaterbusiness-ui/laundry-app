@@ -295,11 +295,16 @@ export function SubscriptionPage() {
       }
 
       await queryClient.invalidateQueries({ queryKey: ["subscription"] });
+      const periodIsQueued = result.period?.status === "QUEUED";
       setCheckoutMessage(
         result.alreadyProcessed
-          ? "Payment was already verified and your subscription is active."
+          ? periodIsQueued
+            ? "Payment was already verified. Your next subscription period is queued and will start automatically after your current period expires."
+            : "Payment was already verified and your subscription is active."
           : result.payment
-            ? "Payment verified successfully. Your subscription is now active."
+            ? periodIsQueued
+              ? `Payment verified. Your ${formatPlan(result.period!.plan)} subscription is queued and will start automatically after your current period expires. Your access will continue without interruption.`
+              : "Payment verified successfully. Your subscription is now active."
             : "Payment is still being processed. Please try again shortly.",
       );
     },
@@ -497,6 +502,24 @@ export function SubscriptionPage() {
               </span>
             </article>
           </section>
+
+          {subscription.queuedPeriods && subscription.queuedPeriods.length > 0 ? (
+            <section className="subscription-card" aria-labelledby="subscription-queue-heading">
+              <h2 id="subscription-queue-heading">Upcoming paid subscriptions</h2>
+              <p>Your current access continues. These paid periods will activate automatically in order, without interrupting access.</p>
+              <ol>
+                {subscription.queuedPeriods.map((period) => (
+                  <li key={period.id}>
+                    <strong>{formatPlan(period.plan)}</strong>
+                    {" · "}
+                    {formatDate(period.startsAt, subscription.businessTimezone ?? "Africa/Lagos")}
+                    {" – "}
+                    {formatDate(getAccessThroughDate(period.endsAt), subscription.businessTimezone ?? "Africa/Lagos")}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           <section className="subscription-renewal">
             {subscription.status === "EXPIRED" ? (

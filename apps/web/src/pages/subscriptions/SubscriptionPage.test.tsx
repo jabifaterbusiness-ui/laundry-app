@@ -286,6 +286,29 @@ describe("SubscriptionPage", () => {
     expect(mockedGetSubscriptionPaymentOptions).toHaveBeenCalledWith("token");
   });
 
+  it("shows queued paid subscriptions while counting all queued time in the access expiry", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      startsAt: "2026-09-16T23:54:10.752Z",
+      endsAt: "2026-12-23T23:54:10.749Z",
+      businessTimezone: "Africa/Lagos",
+      queuedPeriods: [{
+        id: "period-weekly-1",
+        plan: "WEEKLY",
+        status: "QUEUED",
+        startsAt: "2026-12-16T23:54:10.749Z",
+        endsAt: "2026-12-23T23:54:10.749Z",
+      }],
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByRole("heading", { name: "Upcoming paid subscriptions" })).toBeInTheDocument();
+    expect(screen.getByText(/Your current access continues/)).toBeInTheDocument();
+    expect(screen.getAllByText("Weekly").length).toBeGreaterThan(0);
+    expect(screen.getByText("Access through")).toBeInTheDocument();
+  });
+
   it("shows the final permitted date using the business timezone at the expiry boundary", async () => {
     mockedGetSubscription.mockResolvedValue({
       ...subscription,
