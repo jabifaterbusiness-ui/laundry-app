@@ -8,6 +8,7 @@ export interface SubscriptionPaymentConfirmationEmailInput {
   plan: string;
   startsAt: Date;
   endsAt: Date;
+  periodStatus?: "ACTIVE" | "QUEUED" | "EXPIRED" | "CANCELLED";
   businessCode?: string | null;
   paymentCode?: string | null;
 }
@@ -58,6 +59,10 @@ export function renderSubscriptionPaymentConfirmationEmail(
   const providerTransaction = input.providerTransactionId
     ? escapeHtml(input.providerTransactionId)
     : "Not provided";
+
+  const subscriptionMessage = input.periodStatus === "QUEUED"
+    ? "Your payment has been verified. This paid subscription period is queued and will start automatically when your current period ends, so your access continues without interruption."
+    : "Your LaundryAngel subscription has been activated or extended successfully.";
 
   const businessIdentity = [
     input.businessCode
@@ -176,7 +181,7 @@ export function renderSubscriptionPaymentConfirmationEmail(
     <div class="content">
       <div class="success">
         <strong>Payment successfully verified.</strong><br>
-        Your LaundryAngel subscription has been activated or extended successfully.
+        ${escapeHtml(subscriptionMessage)}
       </div>
 
       <table>
