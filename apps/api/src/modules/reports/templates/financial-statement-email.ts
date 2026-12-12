@@ -44,12 +44,13 @@ export function renderFinancialStatementEmail(input: {
 
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "Profit" : "Loss";
-  const operationalSummaryRows: Array<[string, string]> = [
+  const operationalSummary: Array<[string, string]> = [
     ["Total orders", report.operationalSummary.totalOrders.toLocaleString("en-NG")],
     ["Completed orders", report.operationalSummary.completedOrders.toLocaleString("en-NG")],
     ["Cancelled orders", report.operationalSummary.cancelledOrders.toLocaleString("en-NG")],
     ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
-  ].map(([label, value]) => `
+  ];
+  const operationalSummaryRows = operationalSummary.map(([label, value]) => `
     <tr>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(label)}</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold">${escapeHtml(value)}</td>
@@ -63,7 +64,7 @@ export function renderFinancialStatementEmail(input: {
     <div style="max-width:720px;margin:0 auto;background:#fff;border-radius:12px;padding:28px">
       ${input.logo ? '<img src="cid:business-logo" alt="Business logo" style="max-width:180px;max-height:80px;object-fit:contain;margin-bottom:16px" />' : ""}
       <h1 style="margin:0 0 6px">${escapeHtml(input.businessName)}</h1>
-      <p style="margin:0 0 16px;color:#667085;font-size:13px">${[input.businessAddress, input.businessPhone, input.businessWebsite].filter(Boolean).map((value) => escapeHtml(value!)).join(" · ")}</p>
+      <p style="margin:0 0 16px;color:#667085;font-size:13px">${[input.businessAddress, input.businessPhone, input.businessEmail, input.businessWebsite].filter(Boolean).map((value) => escapeHtml(value!)).join(" · ")}</p>
       <p style="margin:0 0 24px;color:#667085">
         ${escapeHtml(periodTitle)} Financial Statement — ${escapeHtml(input.periodLabel)}
       </p>
