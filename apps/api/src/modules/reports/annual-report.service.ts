@@ -272,6 +272,12 @@ export async function getAnnualReport(input: AnnualReportInput) {
     );
   }
 
+  if (report.operationalSummary.totalOrders > 0) {
+    managementInsights.push(
+      `Order completion was ${report.operationalSummary.completionRate.toFixed(1)}% (${report.operationalSummary.completedOrders} of ${report.operationalSummary.totalOrders - report.operationalSummary.cancelledOrders} non-cancelled orders).`,
+    );
+  }
+
   if (annualCollectionRate < 70 && annualInvoiceAmount > 0) {
     managementInsights.push(
       `Collection performance was ${annualCollectionRate.toFixed(1)}%; management should review overdue balances and collection follow-up.`,
@@ -321,6 +327,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
     outstandingByYearMonth,
     monthlyTrend: monthly,
     branchSummary: report.branchSummary,
+    operationalSummary: report.operationalSummary,
     managementInsights,
   };
 }
