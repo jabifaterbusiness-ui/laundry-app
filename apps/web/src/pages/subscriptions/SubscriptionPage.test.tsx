@@ -301,6 +301,20 @@ describe("SubscriptionPage", () => {
     expect(screen.getByText("Access through")).toBeInTheDocument();
   });
 
+  it("labels a future subscription start as a renewal period", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      startsAt: "2099-09-01T00:00:00.000Z",
+      endsAt: "2099-10-01T00:00:00.000Z",
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByText("September 1, 2099")).toBeInTheDocument();
+    expect(screen.getByText("Renewal period starts")).toBeInTheDocument();
+    expect(screen.queryByText("Start date")).not.toBeInTheDocument();
+  });
+
   it("falls back to Africa/Lagos when the business timezone is invalid", async () => {
     mockedGetSubscription.mockResolvedValue({
       ...subscription,
