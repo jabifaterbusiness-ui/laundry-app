@@ -36,23 +36,18 @@ export async function resolveSubscriptionEntitlement(
   if (!subscription) return null;
 
   let periods = await tx.subscriptionPeriod.findMany({
-    where: {
-      subscriptionId: subscription.id,
-      status: { in: ["ACTIVE", "QUEUED"] },
-    },
+    where: { subscriptionId: subscription.id },
     orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
   });
 
   // Defensive fallback for databases where the migration has not yet
   // backfilled a legacy subscription period.
   if (periods.length === 0 && subscription.status !== "CANCELLED") {
-    const status = subscription.status === "CANCELLED"
-      ? "CANCELLED"
-      : subscription.status === "EXPIRED" || subscription.endsAt <= now
-        ? "EXPIRED"
-        : subscription.startsAt > now
-          ? "QUEUED"
-          : "ACTIVE";
+    const status = subscription.status === "EXPIRED" || subscription.endsAt <= now
+      ? "EXPIRED"
+      : subscription.startsAt > now
+        ? "QUEUED"
+        : "ACTIVE";
     const legacyPeriod = await tx.subscriptionPeriod.create({
       data: {
         businessId,
@@ -63,13 +58,15 @@ export async function resolveSubscriptionEntitlement(
         endsAt: subscription.endsAt,
       },
     });
-    periods = status === "ACTIVE" || status === "QUEUED"
-      ? [legacyPeriod]
-      : [];
+    periods = [legacyPeriod];
   }
 
   const expiredPeriodIds = periods
-    .filter((period) => period.endsAt <= now)
+    .filter(
+      (period) =>
+        (period.status === "ACTIVE" || period.status === "QUEUED") &&
+        period.endsAt <= now,
+    )
     .map((period) => period.id);
 
   if (expiredPeriodIds.length > 0) {
