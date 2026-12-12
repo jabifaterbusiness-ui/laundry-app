@@ -1,0 +1,257 @@
+import { Prisma, type SubscriptionPlan } from "@prisma/client";
+import { addPlanDuration } from "./subscription-duration.js";
+
+type Transaction = Prisma.TransactionClient;
+
+export type SubscriptionPeriodView = {
+  id: string;
+  plan: SubscriptionPlan;
+  status: "ACTIVE" | "QUEUED" | "EXPIRED" | "CANCELLED";
+  startsAt: Date;
+  endsAt: Date;
+};
+
+export type ResolvedSubscription = {
+  id: string;
+  businessId: string;
+  plan: SubscriptionPlan;
+  status: "ACTIVE" | "EXPIRED" | "CANCELLED";
+  startsAt: Date;
+  endsAt: Date;
+  cancelAtPeriodEnd: boolean;
+  cancelledAt: Date | null;
+  cancellationReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  currentPeriodEndsAt: Date | null;
+  queuedPeriods: SubscriptionPeriodView[];
+};
+
+export async function resolveSubscriptionEntitlement(
+  tx: Transaction,
+  businessId: string,
+  now = new Date(),
+): Promise<ResolvedSubscription | null> {
+  let subscription = await tx.subscription.findUnique({ where: { businessId } });
+  if (!subscription) return null;
+
+  let periods = await tx.subscriptionPeriod.findMany({
+    where: {
+      subscriptionId: subscription.id,
+      status: { in: ["ACTIVE", "QUEUED"] },
+    },
+    orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
+  });
+
+  // Defensive fallback for databases where the migration has not yet
+  // backfilled a legacy subscription period.
+  if (periods.length === 0 && subscription.status !== "CANCELLED") {
+    const status = subscription.endsAt <= now
+      ? "EXPIRED"
+      : subscription.startsAt > now
+        ? "QUEUED"
+        : "ACTIVE";
+    await tx.subscriptionPeriod.create({
+      data: {
+        businessId,
+        subscriptionId: subscription.id,
+        plan: subscription.plan,
+        status,
+        startsAt: subscription.startsAt,
+        endsAt: subscription.endsAt,
+      },
+    });
+    periods = await tx.subscriptionPeriod.findMany({
+      where: {
+        subscriptionId: subscription.id,
+        status: { in: ["ACTIVE", "QUEUED"] },
+      },
+      orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
+    });
+  }
+
+  await tx.subscriptionPeriod.updateMany({
+    where: {
+      subscriptionId: subscription.id,
+      status: { in: ["ACTIVE", "QUEUED"] },
+      endsAt: { lte: now },
+    },
+    data: { status: "EXPIRED" },
+  });
+
+  periods = await tx.subscriptionPeriod.findMany({
+    where: {
+      subscriptionId: subscription.id,
+      status: { in: ["ACTIVE", "QUEUED"] },
+    },
+    orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
+  });
+
+  let active = periods.find(
+    (period) =>
+      period.status === "ACTIVE" &&
+      period.startsAt <= now &&
+      period.endsAt > now,
+  );
+
+  if (!active) {
+    const due = periods.find(
+      (period) =>
+        period.status === "QUEUED" &&
+        period.startsAt <= now &&
+        period.endsAt > now,
+    );
+
+    if (due) {
+      const activated = await tx.subscriptionPeriod.updateMany({
+        where: { id: due.id, status: "QUEUED" },
+        data: { status: "ACTIVE" },
+      });
+      if (activated.count === 1) {
+        active = { ...due, status: "ACTIVE" };
+      } else {
+        const refreshed = await tx.subscriptionPeriod.findUnique({
+          where: { id: due.id },
+        });
+        if (refreshed?.status === "ACTIVE") active = refreshed;
+      }
+    }
+  }
+
+  const queued = periods.filter(
+    (period) => period.status === "QUEUED" && period.endsAt > now,
+  );
+  const futureOrActive = [
+    ...(active ? [active] : []),
+    ...queued,
+  ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const firstEntitlement = active ?? queued[0] ?? null;
+  const finalEnd = futureOrActive.reduce<Date | null>(
+    (latest, period) =>
+      !latest || period.endsAt > latest ? period.endsAt : latest,
+    null,
+  );
+
+  const nextStatus = active || queued.length > 0
+    ? "ACTIVE"
+    : subscription.cancelAtPeriodEnd
+      ? "CANCELLED"
+      : "EXPIRED";
+
+  const nextStartsAt = active?.startsAt ?? firstEntitlement?.startsAt ?? subscription.startsAt;
+  const nextPlan = active?.plan ?? firstEntitlement?.plan ?? subscription.plan;
+  const nextEndsAt = finalEnd ?? subscription.endsAt;
+
+  const needsUpdate =
+    subscription.status !== nextStatus ||
+    subscription.startsAt.getTime() !== nextStartsAt.getTime() ||
+    subscription.endsAt.getTime() !== nextEndsAt.getTime() ||
+    subscription.plan !== nextPlan ||
+    (nextStatus === "CANCELLED" && !subscription.cancelledAt);
+
+  if (needsUpdate) {
+    subscription = await tx.subscription.update({
+      where: { id: subscription.id },
+      data: {
+        status: nextStatus,
+        startsAt: nextStartsAt,
+        endsAt: nextEndsAt,
+        plan: nextPlan,
+        ...(nextStatus === "CANCELLED"
+          ? { cancelledAt: subscription.cancelledAt ?? nextEndsAt }
+          : {}),
+      },
+    });
+  }
+
+  return {
+    ...subscription,
+    currentPeriodEndsAt: active?.endsAt ?? null,
+    queuedPeriods: queued.map((period) => ({
+      id: period.id,
+      plan: period.plan,
+      status: period.status,
+      startsAt: period.startsAt,
+      endsAt: period.endsAt,
+    })),
+  };
+}
+
+export async function prepareSubscriptionPeriod(
+  tx: Transaction,
+  businessId: string,
+  plan: SubscriptionPlan,
+  now = new Date(),
+  requestedStart?: Date,
+) {
+  const resolved = await resolveSubscriptionEntitlement(tx, businessId, now);
+  const existing = await tx.subscription.findUnique({ where: { businessId } });
+
+  const periods = existing
+    ? await tx.subscriptionPeriod.findMany({
+        where: {
+          subscriptionId: existing.id,
+          status: { in: ["ACTIVE", "QUEUED"] },
+          endsAt: { gt: now },
+        },
+        orderBy: [{ endsAt: "desc" }, { startsAt: "desc" }],
+      })
+    : [];
+
+  const tail = periods[0] ?? null;
+  const startsAt = tail
+    ? tail.endsAt
+    : requestedStart ?? now;
+  const endsAt = addPlanDuration(startsAt, plan);
+  const periodStatus = startsAt > now ? "QUEUED" : "ACTIVE";
+  const currentPeriod = resolved?.currentPeriodEndsAt
+    ? periods.find(
+        (period) =>
+          period.status === "ACTIVE" &&
+          period.startsAt <= now &&
+          period.endsAt > now,
+      )
+    : null;
+  const firstQueued = periods
+    .filter((period) => period.status === "QUEUED")
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0];
+
+  const summaryStartsAt = currentPeriod?.startsAt ?? firstQueued?.startsAt ?? startsAt;
+  const summaryPlan = currentPeriod?.plan ?? firstQueued?.plan ?? plan;
+
+  const subscription = existing
+    ? await tx.subscription.update({
+        where: { id: existing.id },
+        data: {
+          plan: summaryPlan,
+          status: "ACTIVE",
+          startsAt: summaryStartsAt,
+          endsAt,
+          cancelAtPeriodEnd: false,
+          cancelledAt: null,
+          cancellationReason: null,
+        },
+      })
+    : await tx.subscription.create({
+        data: {
+          businessId,
+          plan,
+          status: "ACTIVE",
+          startsAt,
+          endsAt,
+          cancelAtPeriodEnd: false,
+        },
+      });
+
+  return {
+    subscription,
+    period: {
+      businessId,
+      subscriptionId: subscription.id,
+      plan,
+      status: periodStatus,
+      startsAt,
+      endsAt,
+    } as const,
+  };
+}
