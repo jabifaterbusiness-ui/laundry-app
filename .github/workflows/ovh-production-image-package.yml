@@ -1,0 +1,114 @@
+name: OVH production image package
+
+on:
+  push:
+    branches:
+      - release/ovh-production-image-build-20261209
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ovh-production-image-package
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and package approved OVH release images
+    if: github.ref == 'refs/heads/release/ovh-production-image-build-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: laundryangel-production-build
+    env:
+      VITE_OFFLINE_GRANT_PUBLIC_KEY: ${{ secrets.VITE_OFFLINE_GRANT_PUBLIC_KEY }}
+      RELEASE_SHA: b6fcc156efc55a6923617ebba69d2f9ef5c72bc0
+    steps:
+      - name: Validate production public build key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${VITE_OFFLINE_GRANT_PUBLIC_KEY//[[:space:]]/}" ]]; then
+            echo "::error::Configure the VITE_OFFLINE_GRANT_PUBLIC_KEY secret in the laundryangel-production-build GitHub Environment."
+            exit 1
+          fi
+          echo "Production public build key is configured (value withheld)."
+
+      - name: Check out the exact approved release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Verify source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          test "$ACTUAL_SHA" = "$RELEASE_SHA"
+          test -f Dockerfile
+          test -f deploy/web.production.Dockerfile
+          echo "Verified source commit: $ACTUAL_SHA"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API image from approved release
+        run: |
+          set -euo pipefail
+          docker build --pull --tag laundryangel-api:friend-work-b6fcc15 --file Dockerfile .
+
+      - name: Build web image with production public key
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --pull \
+            --tag laundryangel-web:friend-work-b6fcc15 \
+            --file deploy/web.production.Dockerfile \
+            --build-arg "VITE_OFFLINE_GRANT_PUBLIC_KEY=$VITE_OFFLINE_GRANT_PUBLIC_KEY" \
+            .
+
+      - name: Verify images and package them
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package
+          docker image inspect laundryangel-api:friend-work-b6fcc15 \
+            --format 'API image ID: {{.Id}} | size: {{.Size}}' | tee package/image-identities.txt
+          docker image inspect laundryangel-web:friend-work-b6fcc15 \
+            --format 'Web image ID: {{.Id}} | size: {{.Size}}' | tee -a package/image-identities.txt
+          printf 'Approved source SHA: %s\n' "$RELEASE_SHA" > package/RELEASE-MANIFEST.txt
+          printf 'API tag: laundryangel-api:friend-work-b6fcc15\n' >> package/RELEASE-MANIFEST.txt
+          printf 'Web tag: laundryangel-web:friend-work-b6fcc15\n' >> package/RELEASE-MANIFEST.txt
+          docker save laundryangel-api:friend-work-b6fcc15 | gzip -1 > package/laundryangel-api.tar.gz
+          docker save laundryangel-web:friend-work-b6fcc15 | gzip -1 > package/laundryangel-web.tar.gz
+          (
+            cd package
+            sha256sum laundryangel-api.tar.gz laundryangel-web.tar.gz > SHA256SUMS
+          )
+          cat package/RELEASE-MANIFEST.txt
+          cat package/image-identities.txt
+          cat package/SHA256SUMS
+
+      - name: Upload immutable image package
+        uses: actions/upload-artifact@v4
+        with:
+          name: laundryangel-ovh-images-b6fcc15
+          path: package/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Record build evidence
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "## OVH image package built"
+            echo
+            printf '%s\\n' "- Approved source: $RELEASE_SHA"
+            echo "- API and web images were built on a GitHub-hosted runner."
+            echo "- Web build used the production public key secret; no private grant key was supplied."
+            echo "- Images are packaged as workflow artifacts only; no registry push or deployment occurred."
+          } >> "$GITHUB_STEP_SUMMARY"
