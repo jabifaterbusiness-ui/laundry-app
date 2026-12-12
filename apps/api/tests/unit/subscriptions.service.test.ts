@@ -194,10 +194,13 @@ describe("subscription entitlement queue", () => {
     expect(result.queuedPeriods).toHaveLength(2);
     expect(result.queuedPeriods.map((period) => period.id)).toEqual(["period-3", "period-4"]);
     vi.useRealTimers();
-    expect(periodUpdateMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      where: expect.objectContaining({ endsAt: { lte: now } }),
+    expect(periodUpdateMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        id: { in: ["period-1"] },
+        status: { in: ["ACTIVE", "QUEUED"] },
+      },
       data: { status: "EXPIRED" },
-    }));
+    });
     expect(periodUpdateMany).toHaveBeenNthCalledWith(2, {
       where: { id: "period-2", status: "QUEUED" },
       data: { status: "ACTIVE" },
