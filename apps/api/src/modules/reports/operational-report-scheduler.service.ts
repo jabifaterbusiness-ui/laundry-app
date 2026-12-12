@@ -221,7 +221,7 @@ async function sendOneWhatsApp(input: {
         business.name,
         "Operational Report · " + branch.name,
         period.label,
-        "Net payments retained: " + report.payments.netReceived.toLocaleString("en-NG") + " " + business.currencyCode,
+        "Order completion: " + report.orders.completionRate.toFixed(1) + "% · Net payments: " + report.payments.netReceived.toLocaleString("en-NG") + " " + business.currencyCode,
       ],
       image,
       consentRecorded: recipient.consentRecorded,
