@@ -106,7 +106,7 @@ WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
   AND s."plan" = 'WEEKLY'
   AND s."endsAt" > s."startsAt"
   AND s."createdAt" < s."startsAt"
-  AND s."startsAt" = s."createdAt" + INTERVAL '3 months'
+  AND ABS(EXTRACT(EPOCH FROM (s."startsAt" - (s."createdAt" + INTERVAL '3 months')))) < 1
   AND EXISTS (
     SELECT 1
     FROM "audit_logs" a
