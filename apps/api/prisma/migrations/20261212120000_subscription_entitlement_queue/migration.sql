@@ -120,6 +120,6 @@ WHERE p."subscriptionId" = 'd9447206-264e-422a-8055-d3375b5cedb0'
   AND p."status" = 'QUEUED'
   AND p."plan" = 'WEEKLY'
   AND sp."id" = '56e60257-47ee-4db6-aa1a-26d9ee3f0e56'
-  AND sp."subscriptionId" = p."subscriptionId'
+  AND sp."subscriptionId" = p."subscriptionId"
   AND sp."status" = 'SUCCESSFUL'
   AND p."sourcePaymentId" IS NULL;
