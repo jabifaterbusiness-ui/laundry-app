@@ -163,6 +163,12 @@ describe("financial statement scheduler", () => {
       amount: 45000,
       type: "PROFIT",
     },
+    operationalSummary: {
+      totalOrders: 12,
+      completedOrders: 8,
+      cancelledOrders: 2,
+      completionRate: 80,
+    },
     branchSummary: {},
     detail: {
       invoices: [],
