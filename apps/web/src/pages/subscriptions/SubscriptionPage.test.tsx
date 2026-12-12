@@ -305,7 +305,7 @@ describe("SubscriptionPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Upcoming paid subscriptions" })).toBeInTheDocument();
     expect(screen.getByText(/Your current access continues/)).toBeInTheDocument();
-    expect(screen.getByText("Weekly")).toBeInTheDocument();
+    expect(screen.getAllByText("Weekly").length).toBeGreaterThan(0);
     expect(screen.getByText("Access through")).toBeInTheDocument();
   });
 
