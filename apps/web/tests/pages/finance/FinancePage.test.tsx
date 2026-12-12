@@ -152,6 +152,7 @@ const statement = {
     finalizedPayroll: [],
   },
   counts: {
+    orders: 12,
     invoices: 10,
     refunds: 1,
     recognizedExpenses: 2,
