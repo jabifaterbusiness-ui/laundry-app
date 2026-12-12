@@ -161,7 +161,9 @@ export async function sendSubscriptionPaymentConfirmationEmail(
       plan: payment.subscriptionPeriod?.plan ?? payment.subscription.plan,
       startsAt: payment.subscriptionPeriod?.startsAt ?? payment.subscription.startsAt,
       endsAt: payment.subscriptionPeriod?.endsAt ?? payment.subscription.endsAt,
-      periodStatus: payment.subscriptionPeriod?.status,
+      ...(payment.subscriptionPeriod
+        ? { periodStatus: payment.subscriptionPeriod.status }
+        : {}),
       businessCode: payment.business.paymentIdentity?.businessCode ?? null,
       paymentCode: payment.business.paymentIdentity?.paymentCode ?? null,
     });
