@@ -103,6 +103,10 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Collection", item: "Outstanding balance", value: report.collection.yearEndOutstandingAmount },
     { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
   ];
+  rows.push({ section: "Operational completion", item: "Total orders", value: report.operationalSummary.totalOrders });
+  rows.push({ section: "Operational completion", item: "Completed orders", value: report.operationalSummary.completedOrders });
+  rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
+  rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
   for (const month of report.monthlyTrend) {
     rows.push({ section: "Monthly trend", item: `${month.month} revenue`, value: month.netRevenue });
     rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
@@ -478,6 +482,12 @@ export function ReportsPage() {
               )}
             </p>
             <p><small>Amount customers still owe</small></p>
+
+            <h3>Operational completion</h3>
+            <p>Total orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
+            <p>Completed orders: {annualReportQuery.data.operationalSummary.completedOrders.toLocaleString()}</p>
+            <p>Cancelled orders: {annualReportQuery.data.operationalSummary.cancelledOrders.toLocaleString()}</p>
+            <p>Order completion rate: {annualReportQuery.data.operationalSummary.completionRate.toFixed(1)}%</p>
 
             <h3>Monthly financial trend</h3>
             <table>
