@@ -198,7 +198,7 @@ async function sendOneWhatsApp(input: {
   const existing = await prisma.operationalReportDelivery.findUnique({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
   });
-  if (deliveryIsComplete(existing)) return "SKIPPED" as const;
+  if (isOperationalReportDeliveryComplete(existing)) return "SKIPPED" as const;
   const delivery = await prisma.operationalReportDelivery.upsert({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
     create: { ...unique, destination: recipient.phone, status: "PENDING" },
