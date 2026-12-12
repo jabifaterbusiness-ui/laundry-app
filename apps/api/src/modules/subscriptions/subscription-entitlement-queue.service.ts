@@ -46,11 +46,13 @@ export async function resolveSubscriptionEntitlement(
   // Defensive fallback for databases where the migration has not yet
   // backfilled a legacy subscription period.
   if (periods.length === 0 && subscription.status !== "CANCELLED") {
-    const status = subscription.endsAt <= now
-      ? "EXPIRED"
-      : subscription.startsAt > now
-        ? "QUEUED"
-        : "ACTIVE";
+    const status = subscription.status === "CANCELLED"
+      ? "CANCELLED"
+      : subscription.status === "EXPIRED" || subscription.endsAt <= now
+        ? "EXPIRED"
+        : subscription.startsAt > now
+          ? "QUEUED"
+          : "ACTIVE";
     await tx.subscriptionPeriod.create({
       data: {
         businessId,
@@ -140,11 +142,13 @@ export async function resolveSubscriptionEntitlement(
     null,
   );
 
-  const nextStatus = active || queued.length > 0
-    ? "ACTIVE"
-    : subscription.cancelAtPeriodEnd
-      ? "CANCELLED"
-      : "EXPIRED";
+  const nextStatus = subscription.status === "CANCELLED"
+    ? "CANCELLED"
+    : active || queued.length > 0
+      ? "ACTIVE"
+      : subscription.cancelAtPeriodEnd
+        ? "CANCELLED"
+        : "EXPIRED";
 
   const nextStartsAt = active?.startsAt ?? firstEntitlement?.startsAt ?? subscription.startsAt;
   const nextPlan = active?.plan ?? firstEntitlement?.plan ?? subscription.plan;
