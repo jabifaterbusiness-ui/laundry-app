@@ -46,6 +46,9 @@ export async function getBusinessFinancialStatement(
     refunds,
     recognizedExpenses,
     finalizedPayroll,
+    ordersTotal,
+    ordersCompleted,
+    ordersCancelled,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -149,6 +152,32 @@ export async function getBusinessFinancialStatement(
         },
       },
     }),
+
+    prisma.order.count({
+      where: {
+        businessId,
+        ...(branchId ? { branchId } : {}),
+        createdAt: { gte: range.from, lt: range.to },
+      },
+    }),
+
+    prisma.order.count({
+      where: {
+        businessId,
+        ...(branchId ? { branchId } : {}),
+        status: { in: ["PICKED_UP", "COMPLETED"] },
+        createdAt: { gte: range.from, lt: range.to },
+      },
+    }),
+
+    prisma.order.count({
+      where: {
+        businessId,
+        ...(branchId ? { branchId } : {}),
+        status: "CANCELLED",
+        createdAt: { gte: range.from, lt: range.to },
+      },
+    }),
   ]);
 
   const grossRevenue = invoices.reduce(
@@ -175,6 +204,10 @@ export async function getBusinessFinancialStatement(
 
   const totalExpenses = explicitExpenses + salaryExpense;
   const profitOrLoss = netRevenue - totalExpenses;
+  const eligibleOrders = Math.max(ordersTotal - ordersCancelled, 0);
+  const orderCompletionRate = eligibleOrders > 0
+    ? (Math.min(ordersCompleted, eligibleOrders) / eligibleOrders) * 100
+    : 0;
 
   const expensesByCategory = new Map<string, number>();
 
@@ -274,6 +307,13 @@ export async function getBusinessFinancialStatement(
       type: profitOrLoss >= 0 ? "PROFIT" : "LOSS",
     },
 
+    operationalSummary: {
+      totalOrders: ordersTotal,
+      completedOrders: ordersCompleted,
+      cancelledOrders: ordersCancelled,
+      completionRate: orderCompletionRate,
+    },
+
     branchSummary: Object.fromEntries(
       Array.from(branchTotals.entries()).map(([branchId, totals]) => [
         branchId,
@@ -329,6 +369,7 @@ export async function getBusinessFinancialStatement(
     counts: {
       invoices: invoices.length,
       refunds: refunds.length,
+      orders: ordersTotal,
       recognizedExpenses: recognizedExpenses.length,
       finalizedPayrollRecords: finalizedPayroll.length,
       branches: branchTotals.size,
