@@ -259,8 +259,7 @@ describe("subscription entitlement queue", () => {
     subscriptionFindUnique.mockResolvedValue(existing as never);
     subscriptionLookup.mockResolvedValue(existing as never);
     periodFindMany
-      .mockResolvedValueOnce([active] as never)
-      .mockResolvedValueOnce([] as never);
+      .mockResolvedValueOnce([active] as never);
     periodUpdateMany.mockResolvedValue({ count: 1 } as never);
     subscriptionUpdate.mockResolvedValue({ ...existing, status: "EXPIRED" } as never);
 
