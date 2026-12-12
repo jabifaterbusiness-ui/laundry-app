@@ -49,6 +49,7 @@ SELECT
   s."plan",
   CASE
     WHEN s."status" = 'CANCELLED' THEN 'CANCELLED'::"SubscriptionPeriodStatus"
+    WHEN s."status" = 'EXPIRED' THEN 'EXPIRED'::"SubscriptionPeriodStatus"
     WHEN s."endsAt" <= CURRENT_TIMESTAMP THEN 'EXPIRED'::"SubscriptionPeriodStatus"
     WHEN s."startsAt" > CURRENT_TIMESTAMP THEN 'QUEUED'::"SubscriptionPeriodStatus"
     ELSE 'ACTIVE'::"SubscriptionPeriodStatus"
@@ -58,3 +59,67 @@ SELECT
   s."createdAt",
   CURRENT_TIMESTAMP
 FROM "subscriptions" s;
+
+
+-- 10 Star Laundry's legacy single-row renewal overwrote its still-running
+-- administrator-granted period with the later, successfully paid weekly
+-- period. Reconstruct the earlier period from the subscription creation
+-- timestamp, its recorded weekly start boundary, and the original MONTHLY
+-- administrator audit event. This keeps current access uninterrupted and
+-- leaves the verified weekly payment queued for its original start date.
+INSERT INTO "subscription_periods" (
+  "id", "businessId", "subscriptionId", "plan", "status",
+  "startsAt", "endsAt", "createdAt", "updatedAt"
+)
+SELECT
+  gen_random_uuid()::text,
+  s."businessId",
+  s."id",
+  'MONTHLY'::"SubscriptionPlan",
+  'ACTIVE'::"SubscriptionPeriodStatus",
+  s."createdAt",
+  s."startsAt",
+  s."createdAt",
+  CURRENT_TIMESTAMP
+FROM "subscriptions" s
+JOIN "businesses" b ON b."id" = s."businessId"
+WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
+  AND b."slug" = '10star-laundry'
+  AND s."plan" = 'WEEKLY'
+  AND s."startsAt" > CURRENT_TIMESTAMP
+  AND s."endsAt" > s."startsAt"
+  AND s."createdAt" < s."startsAt"
+  AND EXISTS (
+    SELECT 1
+    FROM "audit_logs" a
+    WHERE a."entityId" = s."id"
+      AND a."businessId" = s."businessId"
+      AND a."action" = 'PLATFORM_SUBSCRIPTION_RENEWED'
+      AND a."metadata"->>'plan' = 'MONTHLY'
+  )
+  AND EXISTS (
+    SELECT 1
+    FROM "subscription_payments" sp
+    WHERE sp."id" = '56e60257-47ee-4db6-aa1a-26d9ee3f0e56'
+      AND sp."subscriptionId" = s."id"
+      AND sp."status" = 'SUCCESSFUL'
+      AND sp."intentId" = '7a1e330c-d31d-49b2-9e5d-3d6f1600283b'
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM "subscription_periods" p
+    WHERE p."subscriptionId" = s."id"
+      AND p."status" = 'ACTIVE'
+  );
+
+-- Associate the queued weekly period with its already verified payment.
+UPDATE "subscription_periods" p
+SET "sourcePaymentId" = sp."id"
+FROM "subscription_payments" sp
+WHERE p."subscriptionId" = 'd9447206-264e-422a-8055-d3375b5cedb0'
+  AND p."status" = 'QUEUED'
+  AND p."plan" = 'WEEKLY'
+  AND sp."id" = '56e60257-47ee-4db6-aa1a-26d9ee3f0e56'
+  AND sp."subscriptionId" = p."subscriptionId'
+  AND sp."status" = 'SUCCESSFUL'
+  AND p."sourcePaymentId" IS NULL;
