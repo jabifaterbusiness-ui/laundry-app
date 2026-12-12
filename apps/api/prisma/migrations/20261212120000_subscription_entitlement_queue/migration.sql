@@ -86,7 +86,6 @@ JOIN "businesses" b ON b."id" = s."businessId"
 WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
   AND b."slug" = '10star-laundry'
   AND s."plan" = 'WEEKLY'
-  AND s."startsAt" > CURRENT_TIMESTAMP
   AND s."endsAt" > s."startsAt"
   AND s."createdAt" < s."startsAt"
   AND EXISTS (
@@ -110,6 +109,8 @@ WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
     FROM "subscription_periods" p
     WHERE p."subscriptionId" = s."id"
       AND p."status" = 'ACTIVE'
+      AND p."startsAt" < s."startsAt"
+      AND p."endsAt" > s."createdAt"
   );
 
 -- Associate the queued weekly period with its already verified payment.
@@ -117,8 +118,8 @@ UPDATE "subscription_periods" p
 SET "sourcePaymentId" = sp."id"
 FROM "subscription_payments" sp
 WHERE p."subscriptionId" = 'd9447206-264e-422a-8055-d3375b5cedb0'
-  AND p."status" = 'QUEUED'
   AND p."plan" = 'WEEKLY'
+  AND p."startsAt" = (SELECT s."startsAt" FROM "subscriptions" s WHERE s."id" = p."subscriptionId")
   AND sp."id" = '56e60257-47ee-4db6-aa1a-26d9ee3f0e56'
   AND sp."subscriptionId" = p."subscriptionId"
   AND sp."status" = 'SUCCESSFUL'
