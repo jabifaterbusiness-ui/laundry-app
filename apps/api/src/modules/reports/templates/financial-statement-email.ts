@@ -44,7 +44,7 @@ export function renderFinancialStatementEmail(input: {
 
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "Profit" : "Loss";
-  const operationalSummaryRows = [
+  const operationalSummaryRows: Array<[string, string]> = [
     ["Total orders", report.operationalSummary.totalOrders.toLocaleString("en-NG")],
     ["Completed orders", report.operationalSummary.completedOrders.toLocaleString("en-NG")],
     ["Cancelled orders", report.operationalSummary.cancelledOrders.toLocaleString("en-NG")],

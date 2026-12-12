@@ -95,8 +95,16 @@ export function isOperationalReportScheduleDue(type: PeriodType, now: Date, time
     (p.hour === config.annualHour && p.minute >= config.annualMinute);
 }
 
-function deliveryIsComplete(existing: { status: string; retryable: boolean; attemptCount: number; lastAttemptAt: Date | null } | null) {
+export function isOperationalReportDeliveryComplete(
+  existing: { status: string; retryable: boolean; attemptCount: number; lastAttemptAt: Date | null } | null,
+  now = new Date(),
+) {
   if (existing?.status === "SUBMITTED" || existing?.status === "SENT") return true;
+  if (
+    existing?.status === "PENDING" &&
+    existing.lastAttemptAt &&
+    now.getTime() - existing.lastAttemptAt.getTime() < 15 * 60 * 1000
+  ) return true;
   if (existing?.status === "FAILED" && !existing.retryable) return true;
   if (existing && existing.attemptCount >= 5) return true;
   if (existing?.status === "FAILED" && existing.lastAttemptAt &&
@@ -121,7 +129,7 @@ async function sendOne(input: {
   const existing = await prisma.operationalReportDelivery.findUnique({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
   });
-  if (deliveryIsComplete(existing)) return "SKIPPED" as const;
+  if (isOperationalReportDeliveryComplete(existing)) return "SKIPPED" as const;
   const delivery = await prisma.operationalReportDelivery.upsert({
     where: { businessId_branchId_recipientId_periodType_periodStart_periodEnd_channel: unique },
     create: { ...unique, destination: recipient.email, status: "PENDING" },
@@ -385,13 +393,20 @@ export async function processScheduledOperationalReports(now = new Date()) {
 }
 
 let schedulerTimer: ReturnType<typeof setInterval> | null = null;
+let schedulerRunInProgress = false;
 
 export function startOperationalReportScheduler() {
   if (schedulerTimer) return;
   const run = () => {
-    void processScheduledOperationalReports().catch((error) => {
-      logger.error({ errorType: error instanceof Error ? error.name : typeof error }, "Operational report scheduler failed.");
-    });
+    if (schedulerRunInProgress) return;
+    schedulerRunInProgress = true;
+    void processScheduledOperationalReports()
+      .catch((error) => {
+        logger.error({ errorType: error instanceof Error ? error.name : typeof error }, "Operational report scheduler failed.");
+      })
+      .finally(() => {
+        schedulerRunInProgress = false;
+      });
   };
   schedulerTimer = setInterval(run, 60_000);
   schedulerTimer.unref?.();

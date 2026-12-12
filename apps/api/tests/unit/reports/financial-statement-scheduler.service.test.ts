@@ -523,6 +523,36 @@ describe("financial statement scheduler", () => {
     }));
   });
 
+  it("does not duplicate a pending delivery while its previous attempt is still in progress", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-01T08:10:00.000Z"));
+
+    prismaMock.business.findMany.mockResolvedValue([business]);
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([
+      {
+        id: "recipient-1",
+        whatsappNumber: null,
+        user: {
+          id: "owner-1",
+          email: "owner@example.com",
+          fullName: "Owner",
+          role: "BUSINESS_OWNER",
+          isActive: true,
+        },
+      },
+    ]);
+    prismaMock.financialStatementDelivery.upsert.mockResolvedValue({
+      id: "delivery-1",
+      status: "PENDING",
+      attemptCount: 1,
+      lastAttemptAt: new Date("2026-09-01T08:05:00.000Z"),
+    });
+
+    await processMonthlyFinancialStatements(new Date("2026-09-01T08:10:00.000Z"));
+
+    expect(emailMock.sendEmail).not.toHaveBeenCalled();
+  });
+
   it("does not resend a delivery already marked SENT", async () => {
     prismaMock.business.findMany.mockResolvedValue([business]);
 

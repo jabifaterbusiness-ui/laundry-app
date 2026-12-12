@@ -221,6 +221,11 @@ async function deliverOne(
   });
 
   if (delivery.status === "SENT" || delivery.status === "SUBMITTED") return false;
+  if (
+    delivery.status === "PENDING" &&
+    delivery.lastAttemptAt &&
+    Date.now() - delivery.lastAttemptAt.getTime() < DELIVERY_RETRY_INTERVAL_MS
+  ) return false;
   if (delivery.status === "FAILED" && !delivery.retryable) return false;
   if (delivery.attemptCount >= MAX_DELIVERY_ATTEMPTS) return false;
   if (
@@ -618,13 +623,20 @@ export async function processScheduledFinancialStatements(now = new Date()) {
 }
 
 let schedulerTimer: ReturnType<typeof setInterval> | null = null;
+let schedulerRunInProgress = false;
 
 export function startFinancialStatementScheduler() {
   if (schedulerTimer) return;
   const run = () => {
-    void processScheduledFinancialStatements().catch((error) => {
-      logger.error({ errorType: safeErrorType(error) }, "Financial statement scheduler failed");
-    });
+    if (schedulerRunInProgress) return;
+    schedulerRunInProgress = true;
+    void processScheduledFinancialStatements()
+      .catch((error) => {
+        logger.error({ errorType: safeErrorType(error) }, "Financial statement scheduler failed");
+      })
+      .finally(() => {
+        schedulerRunInProgress = false;
+      });
   };
   schedulerTimer = setInterval(run, 60_000);
   schedulerTimer.unref?.();
