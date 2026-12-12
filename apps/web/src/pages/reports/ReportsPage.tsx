@@ -47,6 +47,9 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
     { section: "Period", item: "From", value: report.period.from ?? "All available data" },
     { section: "Period", item: "To", value: report.period.to ?? "All available data" },
     { section: "Orders", item: "Total orders", value: report.orders.total },
+    { section: "Orders", item: "Completed orders", value: report.orders.completed },
+    { section: "Orders", item: "Cancelled orders", value: report.orders.cancelled },
+    { section: "Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
     { section: "Invoices", item: "Invoice count", value: report.invoices.total },
     { section: "Invoices", item: "Total invoice value", value: report.invoices.totalAmount },
     { section: "Invoices", item: "Outstanding balance", value: report.invoices.outstandingAmount },
@@ -561,6 +564,10 @@ export function ReportsPage() {
           <section aria-labelledby="orders-report-heading">
             <h2 id="orders-report-heading">Orders</h2>
             <p>Total orders: {report.orders.total.toLocaleString()}</p>
+            <p>Completed orders: {report.orders.completed.toLocaleString()}</p>
+            <p>Cancelled orders: {report.orders.cancelled.toLocaleString()}</p>
+            <p>Order completion rate: {report.orders.completionRate.toFixed(1)}%</p>
+            <p><small>Completed orders as a percentage of non-cancelled orders in the selected period</small></p>
           </section>
 
           <section aria-labelledby="invoices-report-heading">
