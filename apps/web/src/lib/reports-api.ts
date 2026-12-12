@@ -12,6 +12,9 @@ export interface DashboardReport {
   };
   orders: {
     total: number;
+    completed: number;
+    cancelled: number;
+    completionRate: number;
   };
   invoices: {
     total: number;
