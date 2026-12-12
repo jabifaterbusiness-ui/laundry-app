@@ -82,6 +82,8 @@ export async function getDashboardReport(
 
   const [
     ordersTotal,
+    ordersCompleted,
+    ordersCancelled,
     invoices,
     customersActive,
     inventoryItems,
@@ -92,6 +94,22 @@ export async function getDashboardReport(
       where: {
         businessId: scope.businessId,
         branchId: scope.branchId,
+        ...dateWhere,
+      },
+    }),
+    prisma.order.count({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: { in: ["PICKED_UP", "COMPLETED"] },
+        ...dateWhere,
+      },
+    }),
+    prisma.order.count({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "CANCELLED",
         ...dateWhere,
       },
     }),
@@ -341,6 +359,10 @@ export async function getDashboardReport(
 
   const collectionRate =
     invoiced > 0 ? (collected / invoiced) * 100 : 0;
+  const eligibleOrders = Math.max(ordersTotal - ordersCancelled, 0);
+  const orderCompletionRate = eligibleOrders > 0
+    ? (Math.min(ordersCompleted, eligibleOrders) / eligibleOrders) * 100
+    : 0;
 
   const managementInsights = [
     outstanding > 0
@@ -350,6 +372,10 @@ export async function getDashboardReport(
     unpickedGarments.length > 0
       ? `${unpickedGarments.length.toLocaleString()} garments remain unpicked from the selected order period.`
       : "There are no unpicked garments from the selected order period.",
+
+    eligibleOrders > 0
+      ? `Order completion is ${orderCompletionRate.toFixed(1)}% (${ordersCompleted.toLocaleString()} of ${eligibleOrders.toLocaleString()} non-cancelled orders).`
+      : "No non-cancelled orders were recorded for the selected period.",
 
     invoiced > 0
       ? `Collection performance is ${collectionRate.toFixed(1)}%.`
@@ -372,6 +398,9 @@ export async function getDashboardReport(
 
     orders: {
       total: ordersTotal,
+      completed: ordersCompleted,
+      cancelled: ordersCancelled,
+      completionRate: orderCompletionRate,
     },
 
     invoices: {
