@@ -100,6 +100,10 @@ function exportFinancialStatement(
     { section: "Expenses", item: "Salary", value: statement.expenses.salary },
     { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
     { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
+    { section: "Operational context", item: "Total orders", value: statement.operationalSummary.totalOrders },
+    { section: "Operational context", item: "Completed orders", value: statement.operationalSummary.completedOrders },
+    { section: "Operational context", item: "Cancelled orders", value: statement.operationalSummary.cancelledOrders },
+    { section: "Operational context", item: "Order completion rate (%)", value: statement.operationalSummary.completionRate },
   ];
 
   for (const [category, amount] of Object.entries(statement.expenses.byCategory)) {
@@ -671,6 +675,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </article>
           </div>
 
+          <section className="finance-operational-context" aria-labelledby="statement-operational-context-heading">
+            <h3 id="statement-operational-context-heading">Operational context</h3>
+            <p>Total orders: {statement.operationalSummary.totalOrders.toLocaleString()}</p>
+            <p>Completed orders: {statement.operationalSummary.completedOrders.toLocaleString()}</p>
+            <p>Cancelled orders: {statement.operationalSummary.cancelledOrders.toLocaleString()}</p>
+            <p>Order completion rate: {statement.operationalSummary.completionRate.toFixed(1)}%</p>
+            <small>Completed orders as a percentage of non-cancelled orders in the selected statement period.</small>
+          </section>
           <p>
             Period: {formatDate(statement.period.from)} to{" "}
             {formatDate(statement.period.to)}
