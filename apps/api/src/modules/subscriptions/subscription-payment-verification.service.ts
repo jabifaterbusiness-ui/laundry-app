@@ -285,6 +285,7 @@ export async function verifySubscriptionPayment(
 
       const existingPayment = await prisma.subscriptionPayment.findUnique({
         where: { intentId: intent.id },
+        include: { subscriptionPeriod: true },
       });
 
       if (existingPayment?.status === "SUCCESSFUL") {
@@ -302,11 +303,18 @@ export async function verifySubscriptionPayment(
         const subscription = await prisma.subscription.findUnique({
           where: { businessId },
         });
+        if (!subscription) {
+          throw new AppError(
+            "Subscription record is missing for a successful payment",
+            409,
+          );
+        }
 
         result = {
           intent: latestIntent,
           payment: existingPayment,
           subscription,
+          period: existingPayment.subscriptionPeriod,
           alreadyProcessed: true,
         };
         break;
