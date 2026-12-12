@@ -64,6 +64,13 @@ enum SubscriptionStatus {
   CANCELLED
 }
 
+enum SubscriptionPeriodStatus {
+  ACTIVE
+  QUEUED
+  EXPIRED
+  CANCELLED
+}
+
 enum CustomerAccountSharingMode {
   SHARED
   SEPARATE
@@ -193,6 +200,7 @@ model Business {
   offlineSyncOperations        OfflineSyncOperation[]
   subscriptionPaymentIntents   SubscriptionPaymentIntent[]
   subscriptionPayments         SubscriptionPayment[]
+  subscriptionPeriods          SubscriptionPeriod[]
   paymentWebhookEvents         PaymentWebhookEvent[]
   backupSettings               BackupSettings?
   whatsappConnection           WhatsAppBusinessConnection?
@@ -450,9 +458,30 @@ model Subscription {
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
   SubscriptionPayment SubscriptionPayment[]
+  periods SubscriptionPeriod[]
 
   @@index([status, endsAt])
   @@map("subscriptions")
+}
+
+model SubscriptionPeriod {
+  id             String                   @id @default(uuid())
+  businessId     String
+  business       Business                 @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  subscriptionId String
+  subscription   Subscription             @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  plan           SubscriptionPlan
+  status         SubscriptionPeriodStatus @default(QUEUED)
+  startsAt       DateTime
+  endsAt         DateTime
+  sourcePaymentId String?                 @unique
+  sourcePayment   SubscriptionPayment?    @relation(fields: [sourcePaymentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  @@index([businessId, status, startsAt])
+  @@index([subscriptionId, status, endsAt])
+  @@map("subscription_periods")
 }
 
 // Refresh tokens stored server-side (hashed) so they can be revoked.
@@ -2617,6 +2646,7 @@ model SubscriptionPayment {
 
   subscriptionId String?
   subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  subscriptionPeriod SubscriptionPeriod?
 
   intentId String                    @unique
   intent   SubscriptionPaymentIntent @relation(fields: [intentId], references: [id], onDelete: Restrict)
