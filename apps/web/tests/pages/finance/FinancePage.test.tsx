@@ -139,6 +139,12 @@ const statement = {
     amount: 90000,
     type: "PROFIT" as const,
   },
+  operationalSummary: {
+    totalOrders: 12,
+    completedOrders: 8,
+    cancelledOrders: 2,
+    completionRate: 80,
+  },
   detail: {
     invoices: [],
     refunds: [],
@@ -146,6 +152,7 @@ const statement = {
     finalizedPayroll: [],
   },
   counts: {
+    orders: 12,
     invoices: 10,
     refunds: 1,
     recognizedExpenses: 2,
@@ -262,6 +269,7 @@ describe("FinancePage", () => {
     renderPage();
 
     expect(await screen.findByText("Gross invoiced")).toBeInTheDocument();
+    expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("₦125,000.00")).toBeInTheDocument();
     expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
     const profitArticle = screen
@@ -508,7 +516,7 @@ describe("FinancePage", () => {
     expect(within(section as HTMLElement).queryByLabelText("Daily minute")).not.toBeInTheDocument();
   });
 
-  it("saves supported statement schedules while keeping unsupported WhatsApp channels disabled", async () => {
+  it("saves monthly and annual WhatsApp statement channels when selected", async () => {
     const user = userEvent.setup();
 
     renderPage([
@@ -544,10 +552,12 @@ describe("FinancePage", () => {
     await user.clear(minuteInput);
     await user.type(minuteInput, "30");
 
-    expect(await within(section).findByRole("checkbox", { name: "WhatsApp" })).toBeDisabled();
+    const monthlyWhatsApp = await within(section).findByRole("checkbox", { name: "WhatsApp" });
+    expect(monthlyWhatsApp).toBeEnabled();
     expect(within(section).queryByRole("checkbox", { name: "Daily WhatsApp" })).not.toBeInTheDocument();
-    expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeDisabled();
-    expect(within(section).getByText(/WhatsApp financial-statement delivery is temporarily unavailable/i)).toHaveAttribute("role", "note");
+    expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeEnabled();
+    expect(within(section).getByText(/WhatsApp delivery requires a connected business WhatsApp number/i)).toHaveAttribute("role", "note");
+    await user.click(monthlyWhatsApp);
 
     await user.click(
       within(section).getByRole("button", {
@@ -565,7 +575,7 @@ describe("FinancePage", () => {
           hour: 9,
           minute: 30,
           emailEnabled: true,
-          whatsappEnabled: false,
+          whatsappEnabled: true,
           dailyEnabled: false,
           dailyHour: 8,
           dailyMinute: 0,

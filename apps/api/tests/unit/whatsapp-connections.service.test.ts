@@ -44,7 +44,44 @@ vi.mock("../../src/modules/whatsapp/whatsapp-templates.service.js", () => ({
   listApprovedWhatsAppTemplates: mocks.listApprovedWhatsAppTemplates,
 }));
 
-import { updateWhatsAppReceiptTemplate } from "../../src/modules/whatsapp/whatsapp-connections.service.js";
+import { updateWhatsAppReceiptTemplate, updateWhatsAppStaffReportTemplate } from "../../src/modules/whatsapp/whatsapp-connections.service.js";
+
+describe("WhatsApp staff report template settings", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.connectionFindUnique.mockResolvedValue({ status: "CONNECTED" });
+    mocks.listApprovedWhatsAppTemplates.mockResolvedValue([{
+      id: "template-report", name: "laundry_staff_report", language: "en",
+      category: "UTILITY", headerFormat: "IMAGE", bodyVariableCount: 4,
+    }]);
+    mocks.connectionUpdate.mockResolvedValue({
+      staffReportTemplateName: "laundry_staff_report",
+      staffReportTemplateLanguage: "en",
+    });
+  });
+
+  it("saves an approved UTILITY image template with four report variables", async () => {
+    await expect(updateWhatsAppStaffReportTemplate("business-1", "laundry_staff_report", "en")).resolves.toEqual({
+      staffReportTemplateName: "laundry_staff_report",
+      staffReportTemplateLanguage: "en",
+    });
+    expect(mocks.connectionUpdate).toHaveBeenCalledWith({
+      where: { businessId: "business-1" },
+      data: { staffReportTemplateName: "laundry_staff_report", staffReportTemplateLanguage: "en" },
+      select: { staffReportTemplateName: true, staffReportTemplateLanguage: true },
+    });
+  });
+
+  it("rejects staff templates without an image header or four variables", async () => {
+    mocks.listApprovedWhatsAppTemplates.mockResolvedValue([{
+      id: "template-report", name: "plain_report", language: "en",
+      category: "UTILITY", headerFormat: null, bodyVariableCount: 4,
+    }]);
+    await expect(updateWhatsAppStaffReportTemplate("business-1", "plain_report", "en"))
+      .rejects.toThrow("IMAGE header and exactly four BODY variables");
+    expect(mocks.connectionUpdate).not.toHaveBeenCalled();
+  });
+});
 
 describe("WhatsApp receipt template settings", () => {
   beforeEach(() => {

@@ -1,11 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { isOperationalReportScheduleDue, previousPeriod } from "../../../src/modules/reports/operational-report-scheduler.service.js";
+import {
+  isOperationalReportDeliveryComplete,
+  isOperationalReportScheduleDue,
+  previousPeriod,
+} from "../../../src/modules/reports/operational-report-scheduler.service.js";
 
 const config = {
   dailyHour: 8, dailyMinute: 0,
   monthlyDayOfMonth: 5, monthlyHour: 8, monthlyMinute: 0,
   annualMonth: 12, annualDayOfMonth: 5, annualHour: 8, annualMinute: 0,
 };
+
+describe("operational report delivery deduplication", () => {
+  it("skips a pending delivery while its recent attempt is in progress", () => {
+    const now = new Date("2026-12-12T10:00:00.000Z");
+    expect(isOperationalReportDeliveryComplete({
+      status: "PENDING",
+      retryable: false,
+      attemptCount: 1,
+      lastAttemptAt: new Date("2026-12-12T09:55:00.000Z"),
+    }, now)).toBe(true);
+  });
+
+  it("allows a new pending delivery that has not been attempted", () => {
+    expect(isOperationalReportDeliveryComplete({
+      status: "PENDING",
+      retryable: false,
+      attemptCount: 0,
+      lastAttemptAt: null,
+    })).toBe(false);
+  });
+
+  it("allows a pending delivery to recover after the retry window", () => {
+    const now = new Date("2026-12-12T10:00:00.000Z");
+    expect(isOperationalReportDeliveryComplete({
+      status: "PENDING",
+      retryable: false,
+      attemptCount: 1,
+      lastAttemptAt: new Date("2026-12-12T09:40:00.000Z"),
+    }, now)).toBe(false);
+  });
+});
 
 describe("operational report schedule periods", () => {
   it("uses the business timezone for daily delivery eligibility and period boundaries", () => {

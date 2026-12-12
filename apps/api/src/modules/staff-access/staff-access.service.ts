@@ -106,7 +106,7 @@ export function evaluateStaffAccessDecision(input: {
   const start = minutes(startTime);
   const end = minutes(endTime);
 
-  if (start < 0 || end < 0 || start >= end) {
+  if (start < 0 || end < 0 || start === end) {
     return {
       allowed: false as const,
       message: "Your staff access window is not configured correctly. Contact management.",
@@ -114,7 +114,10 @@ export function evaluateStaffAccessDecision(input: {
   }
 
   const current = localMinutes(now, business.timezone);
-  if (current >= start && current < end) return { allowed: true as const };
+  const withinWindow = start < end
+    ? current >= start && current < end
+    : current >= start || current < end;
+  if (withinWindow) return { allowed: true as const };
 
   return {
     allowed: false as const,

@@ -48,7 +48,7 @@ const report = {
     from: "2026-09-01T00:00:00.000Z",
     to: "2026-09-11T23:59:59.999Z",
   },
-  orders: { total: 120 },
+  orders: { total: 120, completed: 90, cancelled: 10, completionRate: 81.8 },
   invoices: {
     total: 100,
     totalAmount: 1000000,

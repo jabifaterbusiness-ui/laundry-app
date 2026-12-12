@@ -47,6 +47,9 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
     { section: "Period", item: "From", value: report.period.from ?? "All available data" },
     { section: "Period", item: "To", value: report.period.to ?? "All available data" },
     { section: "Orders", item: "Total orders", value: report.orders.total },
+    { section: "Orders", item: "Completed orders", value: report.orders.completed },
+    { section: "Orders", item: "Cancelled orders", value: report.orders.cancelled },
+    { section: "Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
     { section: "Invoices", item: "Invoice count", value: report.invoices.total },
     { section: "Invoices", item: "Total invoice value", value: report.invoices.totalAmount },
     { section: "Invoices", item: "Outstanding balance", value: report.invoices.outstandingAmount },
@@ -100,6 +103,10 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Collection", item: "Outstanding balance", value: report.collection.yearEndOutstandingAmount },
     { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
   ];
+  rows.push({ section: "Operational completion", item: "Total orders", value: report.operationalSummary.totalOrders });
+  rows.push({ section: "Operational completion", item: "Completed orders", value: report.operationalSummary.completedOrders });
+  rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
+  rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
   for (const month of report.monthlyTrend) {
     rows.push({ section: "Monthly trend", item: `${month.month} revenue`, value: month.netRevenue });
     rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
@@ -203,7 +210,7 @@ export function ReportsPage() {
 
   const customOperationalDeliveryMutation = useMutation({
     mutationFn: (range: { from: string; to: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
-    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + " email(s) submitted, " + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
+    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + (result.submitted === 1 ? " delivery submitted, " : " deliveries submitted, ") + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
     onError: (error: Error) => setCustomDeliveryMessage(error.message || "The operational report could not be sent to shared recipients."),
   });
 
@@ -265,7 +272,7 @@ export function ReportsPage() {
       <p>
         Business performance and operational summary for the selected branch.
       </p>
-      <p role="note">Email and download delivery are available. WhatsApp report delivery remains disabled until an approved operational-report message template is configured.</p>
+      <p role="note">Email, download and consent-gated WhatsApp delivery are available when a connected business WhatsApp number and approved staff-report template are configured under Communications.</p>
       {branding && (
         <div className="reports-business-branding">
           {branding.logoUrl && <img src={branding.logoUrl} alt={`${branding.name} logo`} />}
@@ -279,7 +286,7 @@ export function ReportsPage() {
       {canManageReports && (
         <section aria-labelledby="operational-schedule-heading">
           <h2 id="operational-schedule-heading">Operational report delivery schedule</h2>
-          <p>Scheduled reports are emailed to the enabled shared recipients configured under Finance. Times use the business timezone.</p>
+          <p>Scheduled reports use the enabled shared recipients configured under Finance. Each period can use email, WhatsApp or both; WhatsApp requires recorded recipient consent. Times use the business timezone.</p>
           {operationalScheduleQuery.isLoading && <p>Loading schedule settings…</p>}
           {operationalScheduleQuery.isError && <p role="alert">Unable to load operational report schedule.</p>}
           {operationalSchedule && (
@@ -287,23 +294,29 @@ export function ReportsPage() {
               <label><input type="checkbox" checked={operationalSchedule.enabled} onChange={(event) => updateOperationalSchedule("enabled", event.target.checked)} /> Enable operational report scheduling</label>
               <fieldset><legend>Daily report</legend>
                 <label><input type="checkbox" checked={operationalSchedule.dailyEnabled} onChange={(event) => updateOperationalSchedule("dailyEnabled", event.target.checked)} /> Enable daily report</label>
+                <label><input type="checkbox" checked={operationalSchedule.dailyEmailEnabled} onChange={(event) => updateOperationalSchedule("dailyEmailEnabled", event.target.checked)} /> Daily email</label>
+                <label><input type="checkbox" checked={operationalSchedule.dailyWhatsappEnabled} onChange={(event) => updateOperationalSchedule("dailyWhatsappEnabled", event.target.checked)} /> Daily WhatsApp</label>
                 <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.dailyHour} onChange={(event) => updateOperationalSchedule("dailyHour", Number(event.target.value))} /></label>
                 <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.dailyMinute} onChange={(event) => updateOperationalSchedule("dailyMinute", Number(event.target.value))} /></label>
               </fieldset>
               <fieldset><legend>Monthly report</legend>
                 <label><input type="checkbox" checked={operationalSchedule.monthlyEnabled} onChange={(event) => updateOperationalSchedule("monthlyEnabled", event.target.checked)} /> Enable monthly report</label>
+                <label><input type="checkbox" checked={operationalSchedule.monthlyEmailEnabled} onChange={(event) => updateOperationalSchedule("monthlyEmailEnabled", event.target.checked)} /> Monthly email</label>
+                <label><input type="checkbox" checked={operationalSchedule.monthlyWhatsappEnabled} onChange={(event) => updateOperationalSchedule("monthlyWhatsappEnabled", event.target.checked)} /> Monthly WhatsApp</label>
                 <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.monthlyDayOfMonth} onChange={(event) => updateOperationalSchedule("monthlyDayOfMonth", Number(event.target.value))} /></label>
                 <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.monthlyHour} onChange={(event) => updateOperationalSchedule("monthlyHour", Number(event.target.value))} /></label>
                 <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.monthlyMinute} onChange={(event) => updateOperationalSchedule("monthlyMinute", Number(event.target.value))} /></label>
               </fieldset>
               <fieldset><legend>Annual report</legend>
                 <label><input type="checkbox" checked={operationalSchedule.annualEnabled} onChange={(event) => updateOperationalSchedule("annualEnabled", event.target.checked)} /> Enable annual report</label>
+                <label><input type="checkbox" checked={operationalSchedule.annualEmailEnabled} onChange={(event) => updateOperationalSchedule("annualEmailEnabled", event.target.checked)} /> Annual email</label>
+                <label><input type="checkbox" checked={operationalSchedule.annualWhatsappEnabled} onChange={(event) => updateOperationalSchedule("annualWhatsappEnabled", event.target.checked)} /> Annual WhatsApp</label>
                 <label>Month <input type="number" min="1" max="12" value={operationalSchedule.annualMonth} onChange={(event) => updateOperationalSchedule("annualMonth", Number(event.target.value))} /></label>
                 <label>Day of month <input type="number" min="1" max="28" value={operationalSchedule.annualDayOfMonth} onChange={(event) => updateOperationalSchedule("annualDayOfMonth", Number(event.target.value))} /></label>
                 <label>Delivery hour <input type="number" min="0" max="23" value={operationalSchedule.annualHour} onChange={(event) => updateOperationalSchedule("annualHour", Number(event.target.value))} /></label>
                 <label>Delivery minute <input type="number" min="0" max="59" value={operationalSchedule.annualMinute} onChange={(event) => updateOperationalSchedule("annualMinute", Number(event.target.value))} /></label>
               </fieldset>
-              <p>Email delivery uses the shared Finance recipient list. WhatsApp delivery remains unavailable until an approved staff-report template is configured.</p>
+              <p>Email and WhatsApp use the shared Finance recipient list. Each WhatsApp recipient must have a phone number and recorded consent, and the approved staff-report template must be selected under Communications.</p>
               <button type="submit" disabled={saveOperationalScheduleMutation.isPending || operationalScheduleQuery.isLoading}>{saveOperationalScheduleMutation.isPending ? "Saving…" : "Save operational schedule"}</button>
               {scheduleMessage && <p role="status">{scheduleMessage}</p>}
             </form>
@@ -405,7 +418,7 @@ export function ReportsPage() {
             >
               Download annual report
             </button>
-            {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: annualYear + "-01-01", to: annualYear + "-12-31" }); }}>Email annual report to shared recipients</button>}
+            {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: annualYear + "-01-01", to: annualYear + "-12-31" }); }}>Send annual report to shared recipients</button>}
             {canManageReports && (
               <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailAnnualReportMutation.mutate(); }}>
                 <label>
@@ -469,6 +482,12 @@ export function ReportsPage() {
               )}
             </p>
             <p><small>Amount customers still owe</small></p>
+
+            <h3>Operational completion</h3>
+            <p>Total orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
+            <p>Completed orders: {annualReportQuery.data.operationalSummary.completedOrders.toLocaleString()}</p>
+            <p>Cancelled orders: {annualReportQuery.data.operationalSummary.cancelledOrders.toLocaleString()}</p>
+            <p>Order completion rate: {annualReportQuery.data.operationalSummary.completionRate.toFixed(1)}%</p>
 
             <h3>Monthly financial trend</h3>
             <table>
@@ -537,7 +556,7 @@ export function ReportsPage() {
           >
             Download operational report
           </button>
-          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Email custom-period report to shared recipients</button>}
+          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Send custom-period report to shared recipients</button>}
           {customDeliveryMessage && <p role="status">{customDeliveryMessage}</p>}
           {canManageReports && (
             <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailReportMutation.mutate(); }}>
@@ -555,6 +574,10 @@ export function ReportsPage() {
           <section aria-labelledby="orders-report-heading">
             <h2 id="orders-report-heading">Orders</h2>
             <p>Total orders: {report.orders.total.toLocaleString()}</p>
+            <p>Completed orders: {report.orders.completed.toLocaleString()}</p>
+            <p>Cancelled orders: {report.orders.cancelled.toLocaleString()}</p>
+            <p>Order completion rate: {report.orders.completionRate.toFixed(1)}%</p>
+            <p><small>Completed orders as a percentage of non-cancelled orders in the selected period</small></p>
           </section>
 
           <section aria-labelledby="invoices-report-heading">

@@ -12,6 +12,9 @@ export interface DashboardReport {
   };
   orders: {
     total: number;
+    completed: number;
+    cancelled: number;
+    completionRate: number;
   };
   invoices: {
     total: number;
@@ -155,6 +158,12 @@ export interface AnnualReport {
     totalExpenses: number;
     profitOrLoss: number;
   }>;
+  operationalSummary: {
+    totalOrders: number;
+    completedOrders: number;
+    cancelledOrders: number;
+    completionRate: number;
+  };
   managementInsights: string[];
 }
 

@@ -34,13 +34,6 @@ export const operationalReportConfigSchema = z.object({
         message: "Enable at least one delivery channel for " + period + " operational reports.",
       });
     }
-    if (active && whatsappEnabled) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [period + "WhatsappEnabled"],
-        message: "WhatsApp operational-report delivery is unavailable until an approved staff report template is configured. Use email delivery instead.",
-      });
-    }
   }
   if (value.enabled && !value.dailyEnabled && !value.monthlyEnabled && !value.annualEnabled) {
     ctx.addIssue({

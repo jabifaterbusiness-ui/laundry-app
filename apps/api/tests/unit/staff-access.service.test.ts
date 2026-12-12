@@ -61,6 +61,33 @@ describe("staff access window policy", () => {
     if (!result.allowed) expect(result.message).toContain("08:00 and 20:00");
   });
 
+  it("supports an overnight business window and closes access at the next-morning boundary", async () => {
+    businessFindUnique.mockResolvedValue({
+      id: "business-1",
+      timezone: "Africa/Lagos",
+      staffAccessWindowEnabled: true,
+      staffAccessStartTime: "20:00",
+      staffAccessEndTime: "08:00",
+    });
+
+    const evening = await getStaffAccessDecision({
+      userId: "user-1", businessId: "business-1", branchId: "branch-1",
+      now: new Date("2026-12-11T19:30:00.000Z"),
+    });
+    const beforeResume = await getStaffAccessDecision({
+      userId: "user-1", businessId: "business-1", branchId: "branch-1",
+      now: new Date("2026-12-12T06:59:00.000Z"),
+    });
+    const atResume = await getStaffAccessDecision({
+      userId: "user-1", businessId: "business-1", branchId: "branch-1",
+      now: new Date("2026-12-12T07:00:00.000Z"),
+    });
+
+    expect(evening).toEqual({ allowed: true });
+    expect(beforeResume).toEqual({ allowed: true });
+    expect(atResume.allowed).toBe(false);
+  });
+
   it("uses a branch-specific window in preference to the business default", async () => {
     branchFindFirst.mockResolvedValue({
       staffAccessWindowEnabled: true,

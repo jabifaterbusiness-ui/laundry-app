@@ -14,7 +14,7 @@ const report = {
     from: "2026-09-01T00:00:00.000Z",
     to: "2026-09-07T00:00:00.000Z",
   },
-  orders: { total: 12 },
+  orders: { total: 12, completed: 8, cancelled: 2, completionRate: 80 },
   invoices: {
     total: 10,
     totalAmount: 125000,
@@ -124,6 +124,7 @@ const annualReport = {
     },
   ],
   branchSummary: {},
+  operationalSummary: { totalOrders: 120, completedOrders: 90, cancelledOrders: 10, completionRate: 81.8 },
   managementInsights: ["Collection performance was 80.0%."],
 };
 
@@ -192,13 +193,13 @@ describe("ReportsPage", () => {
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
     await screen.findByText("Total orders: 12");
-    await user.click(screen.getByRole("button", { name: "Email custom-period report to shared recipients" }));
+    await user.click(screen.getByRole("button", { name: "Send custom-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
       { accessToken: "test-token" },
       "33333333-3333-4333-8333-333333333333",
     ));
-    expect(await screen.findByText(/1 email\(s\) submitted/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 delivery submitted/)).toBeInTheDocument();
   });
 
   it("saves operational report schedule settings", async () => {
@@ -220,6 +221,8 @@ describe("ReportsPage", () => {
     renderPage();
 
     expect(await screen.findByText("Total orders: 12")).toBeInTheDocument();
+    expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
+    expect(screen.getByText("Completed orders: 8")).toBeInTheDocument();
     expect(screen.getByText("Total invoices: 10")).toBeInTheDocument();
     expect(screen.getByText("Total Invoice Value: ₦125,000")).toBeInTheDocument();
     expect(screen.getAllByText("Unpaid Invoice Balance: ₦40,000")).toHaveLength(2);
@@ -245,6 +248,9 @@ describe("ReportsPage", () => {
 
     expect(
       await screen.findByText("Gross revenue: ₦1,000,000"),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Order completion rate: 81.8%"),
     ).toBeInTheDocument();
 
     expect(

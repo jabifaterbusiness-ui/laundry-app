@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../middleware/error-handler.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import type { OperationalReportConfigInput } from "./operational-report-delivery.validation.js";
 
@@ -41,6 +42,16 @@ export async function updateOperationalReportConfig(
   actorUserId: string,
   correlationId: string | null,
 ) {
+  if (input.dailyWhatsappEnabled || input.monthlyWhatsappEnabled || input.annualWhatsappEnabled) {
+    const connection = await prisma.whatsAppBusinessConnection.findUnique({
+      where: { businessId },
+      select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
+    });
+    if (connection?.status !== "CONNECTED" || !connection.staffReportTemplateName || !connection.staffReportTemplateLanguage) {
+      throw new AppError("Connect WhatsApp and select an approved staff-report template under Communications before enabling WhatsApp operational-report delivery.", 422);
+    }
+  }
+
   const config = await prisma.operationalReportConfig.upsert({
     where: { businessId },
     create: { businessId, ...input },

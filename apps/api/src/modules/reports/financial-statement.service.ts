@@ -47,6 +47,9 @@ export async function getFinancialStatement(
     refunds,
     recognizedExpenses,
     finalizedPayroll,
+    ordersTotal,
+    ordersCompleted,
+    ordersCancelled,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -146,6 +149,32 @@ export async function getFinancialStatement(
         },
       },
     }),
+
+    prisma.order.count({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        createdAt: { gte: range.from, lte: range.to },
+      },
+    }),
+
+    prisma.order.count({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: { in: ["PICKED_UP", "COMPLETED"] },
+        createdAt: { gte: range.from, lte: range.to },
+      },
+    }),
+
+    prisma.order.count({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        status: "CANCELLED",
+        createdAt: { gte: range.from, lte: range.to },
+      },
+    }),
   ]);
 
   const grossRevenue = invoices.reduce(
@@ -172,6 +201,10 @@ export async function getFinancialStatement(
 
   const totalExpenses = explicitExpenses + salaryExpense;
   const profitOrLoss = netRevenue - totalExpenses;
+  const eligibleOrders = Math.max(ordersTotal - ordersCancelled, 0);
+  const orderCompletionRate = eligibleOrders > 0
+    ? (Math.min(ordersCompleted, eligibleOrders) / eligibleOrders) * 100
+    : 0;
 
   const expensesByCategory = new Map<string, number>();
 
@@ -215,6 +248,13 @@ export async function getFinancialStatement(
     profitOrLoss: {
       amount: profitOrLoss,
       type: profitOrLoss >= 0 ? "PROFIT" : "LOSS",
+    },
+
+    operationalSummary: {
+      totalOrders: ordersTotal,
+      completedOrders: ordersCompleted,
+      cancelledOrders: ordersCancelled,
+      completionRate: orderCompletionRate,
     },
 
     detail: {

@@ -28,15 +28,14 @@ describe("operationalReportConfigSchema", () => {
     expect(operationalReportConfigSchema.parse(config)).toEqual(config);
   });
 
-  it("rejects WhatsApp schedules until an approved staff report template exists", () => {
+  it("accepts daily, monthly and annual WhatsApp channels for enabled periods", () => {
     const result = operationalReportConfigSchema.safeParse({
       ...config,
       dailyWhatsappEnabled: true,
+      monthlyWhatsappEnabled: true,
+      annualWhatsappEnabled: true,
     });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues.some((issue) => issue.path.join(".") === "dailyWhatsappEnabled")).toBe(true);
-    }
+    expect(result.success).toBe(true);
   });
 
   it("requires at least one schedule when the scheduler is enabled", () => {

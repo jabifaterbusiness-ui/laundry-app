@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
+  order: { count: vi.fn() },
   invoice: {
     findMany: vi.fn(),
   },
@@ -24,6 +25,11 @@ import { getBusinessFinancialStatement } from "../../../src/modules/reports/busi
 describe("getBusinessFinancialStatement", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
+    prismaMock.order.count
+      .mockResolvedValueOnce(12)
+      .mockResolvedValueOnce(8)
+      .mockResolvedValueOnce(2);
 
     prismaMock.invoice.findMany.mockResolvedValue([
       {
@@ -126,9 +132,16 @@ describe("getBusinessFinancialStatement", () => {
       amount: 65000,
       type: "PROFIT",
     });
+    expect(report.operationalSummary).toEqual({
+      totalOrders: 12,
+      completedOrders: 8,
+      cancelledOrders: 2,
+      completionRate: 80,
+    });
 
     expect(report.counts).toEqual({
       invoices: 2,
+      orders: 12,
       refunds: 1,
       recognizedExpenses: 2,
       finalizedPayrollRecords: 2,
@@ -159,6 +172,15 @@ describe("getBusinessFinancialStatement", () => {
         }),
       }),
     }));
+    expect(prismaMock.order.count).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      where: expect.objectContaining({ createdAt: { gte: from, lt: to } }),
+    }));
+    expect(prismaMock.order.count).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: expect.objectContaining({ status: { in: ["PICKED_UP", "COMPLETED"] }, createdAt: { gte: from, lt: to } }),
+    }));
+    expect(prismaMock.order.count).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      where: expect.objectContaining({ status: "CANCELLED", createdAt: { gte: from, lt: to } }),
+    }));
   });
 
   it("does not apply branch filtering to the consolidated queries", async () => {
@@ -186,6 +208,7 @@ describe("getBusinessFinancialStatement", () => {
     expect(
       prismaMock.payrollRecord.findMany.mock.calls[0]![0].where,
     ).not.toHaveProperty("branchId");
+    expect(prismaMock.order.count.mock.calls[0]![0].where).not.toHaveProperty("branchId");
   });
 
   it("does not count payroll payments, IOU deductions or loan principal as additional expenses", async () => {
@@ -233,6 +256,7 @@ describe("getBusinessFinancialStatement", () => {
     ).rejects.toThrow("The statement start date must be before the exclusive end boundary");
 
     expect(prismaMock.invoice.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.order.count).not.toHaveBeenCalled();
   });
   it("rejects an empty date range", async () => {
     const boundary = new Date("2026-10-01T00:00:00Z");
@@ -240,6 +264,7 @@ describe("getBusinessFinancialStatement", () => {
       getBusinessFinancialStatement("business-1", { from: boundary, to: boundary }),
     ).rejects.toThrow("The statement start date must be before the exclusive end boundary");
     expect(prismaMock.invoice.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.order.count).not.toHaveBeenCalled();
   });
 
 });

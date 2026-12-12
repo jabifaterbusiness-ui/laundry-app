@@ -6,6 +6,8 @@ import { renderFinancialStatementEmail } from "./templates/financial-statement-e
 import { logger } from "../../lib/logger.js";
 import { getPlatformConfig } from "../platform/platform-config.service.js";
 import { readBusinessLogo } from "../businesses/business-branding.storage.js";
+import { renderFinancialStatementImage } from "./templates/financial-statement-image.js";
+import { sendStaffReportWhatsApp } from "./staff-report-whatsapp-delivery.service.js";
 
 type BusinessForScheduler = {
   id: string;
@@ -48,8 +50,6 @@ type DeliveryChannel = "EMAIL" | "WHATSAPP";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
 const DELIVERY_RETRY_INTERVAL_MS = 15 * 60 * 1000;
-// Staff statements must not use the customer receipt workflow without an approved statement template.
-const FINANCIAL_STATEMENT_WHATSAPP_ENABLED = false;
 const SAFE_DELIVERY_FAILURE_REASON = "Delivery failed; retry may be attempted.";
 
 function safeErrorType(error: unknown) {
@@ -206,11 +206,12 @@ async function deliverOne(
     businessPhone?: string | null;
     businessWebsite?: string | null;
     logo?: Buffer | null;
+    whatsappImage?: Buffer | null;
+    staffReportTemplateName?: string | null;
+    staffReportTemplateLanguage?: string | null;
   },
+  consentRecorded = false,
 ) {
-  if (channel !== "EMAIL") {
-    throw new Error("WhatsApp financial-statement delivery is unavailable until an approved staff statement-template workflow is implemented.");
-  }
   const delivery = await prisma.financialStatementDelivery.upsert({
     where: {
       statementId_recipientId_channel: { statementId, recipientId, channel },
@@ -220,6 +221,11 @@ async function deliverOne(
   });
 
   if (delivery.status === "SENT" || delivery.status === "SUBMITTED") return false;
+  if (
+    delivery.status === "PENDING" &&
+    delivery.lastAttemptAt &&
+    Date.now() - delivery.lastAttemptAt.getTime() < DELIVERY_RETRY_INTERVAL_MS
+  ) return false;
   if (delivery.status === "FAILED" && !delivery.retryable) return false;
   if (delivery.attemptCount >= MAX_DELIVERY_ATTEMPTS) return false;
   if (
@@ -239,25 +245,46 @@ async function deliverOne(
   });
 
   try {
-    const subject = input.businessName + " — " + input.periodTitle +
-      " Financial Statement — " + input.periodLabel;
-    const result = await sendEmail({
-      to: destination,
-      subject,
-      html: renderFinancialStatementEmail(input),
-      ...(input.logo ? { attachments: [{ filename: "business-logo.png", content: input.logo, contentType: "image/png", contentId: "business-logo" }] } : {}),
-      fromName: input.businessName,
-      replyTo: input.businessEmail,
-      feature: "statement",
-      idempotencyKey: "financial-statement:" + businessId + ":" +
-        statementId + ":" + recipientId + ":" + channel,
-    });
+    let providerMessageId: string;
+    if (channel === "EMAIL") {
+      const subject = input.businessName + " — " + input.periodTitle +
+        " Financial Statement — " + input.periodLabel;
+      const result = await sendEmail({
+        to: destination,
+        subject,
+        html: renderFinancialStatementEmail(input),
+        ...(input.logo ? { attachments: [{ filename: "business-logo.png", content: input.logo, contentType: "image/png", contentId: "business-logo" }] } : {}),
+        fromName: input.businessName,
+        replyTo: input.businessEmail,
+        feature: "statement",
+        idempotencyKey: "financial-statement:" + businessId + ":" +
+          statementId + ":" + recipientId + ":" + channel,
+      });
+      providerMessageId = result.id;
+    } else {
+      if (!input.whatsappImage) throw new Error("The financial statement WhatsApp image could not be prepared.");
+      const result = await sendStaffReportWhatsApp({
+        businessId,
+        phone: destination,
+        templateName: input.staffReportTemplateName ?? null,
+        language: input.staffReportTemplateLanguage ?? null,
+        variables: [
+          input.businessName,
+          input.periodTitle + " Financial Statement",
+          input.periodLabel,
+          input.report.profitOrLoss.type + ": " + Math.abs(input.report.profitOrLoss.amount).toLocaleString("en-NG") + " " + input.currencyCode,
+        ],
+        image: input.whatsappImage,
+        consentRecorded,
+      });
+      providerMessageId = result.providerMessageId;
+    }
 
     await prisma.financialStatementDelivery.update({
       where: { id: delivery.id },
       data: {
         status: channel === "EMAIL" ? "SUBMITTED" : "SENT",
-        providerMessageId: result.id,
+        providerMessageId,
         sentAt: new Date(),
         failureReason: null,
         retryable: false,
@@ -314,6 +341,31 @@ async function processBusinessPeriod(
     },
   });
 
+  const connection = await prisma.whatsAppBusinessConnection.findUnique({
+    where: { businessId: business.id },
+    select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
+  });
+  const staffTemplateReady = connection?.status === "CONNECTED" &&
+    Boolean(connection.staffReportTemplateName && connection.staffReportTemplateLanguage);
+  let logo: Buffer | null = null;
+  if (period.emailEnabled || (period.whatsappEnabled && platformConfig.whatsappMessagingEnabled && staffTemplateReady)) {
+    try { logo = await readBusinessLogo(business.id); } catch { /* Logo is optional for report delivery. */ }
+  }
+  let whatsappImage: Buffer | null = null;
+  if (period.whatsappEnabled && platformConfig.whatsappMessagingEnabled && staffTemplateReady) {
+    whatsappImage = await renderFinancialStatementImage({
+      businessName: business.name,
+      periodTitle: period.title,
+      periodLabel: period.label,
+      currencyCode: business.currencyCode,
+      report,
+      address: business.address,
+      phone: business.phone,
+      email: business.email,
+      website: business.website,
+      logo,
+    });
+  }
   const input = {
     businessName: business.name,
     businessEmail: business.email,
@@ -321,6 +373,13 @@ async function processBusinessPeriod(
     periodLabel: period.label,
     currencyCode: business.currencyCode,
     report,
+    businessAddress: business.address,
+    businessPhone: business.phone,
+    businessWebsite: business.website,
+    logo,
+    whatsappImage,
+    staffReportTemplateName: connection?.staffReportTemplateName ?? null,
+    staffReportTemplateLanguage: connection?.staffReportTemplateLanguage ?? null,
   };
 
   for (const recipient of recipients) {
@@ -338,7 +397,6 @@ async function processBusinessPeriod(
     }
 
     if (
-      FINANCIAL_STATEMENT_WHATSAPP_ENABLED &&
       platformConfig.whatsappMessagingEnabled &&
       period.whatsappEnabled &&
       recipient.whatsappNumber &&
@@ -346,7 +404,7 @@ async function processBusinessPeriod(
       recipient.whatsappOptInSource
     ) {
       try {
-        await deliverOne(business.id, statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, input);
+        await deliverOne(business.id, statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, input, true);
       } catch (error) {
         logger.error({
           errorType: safeErrorType(error),
@@ -395,18 +453,57 @@ export async function sendCustomFinancialStatementNow(input: { businessId: strin
   const to = zonedMidnightUtc(dayAfter.getUTCFullYear(), dayAfter.getUTCMonth() + 1, business.timezone, dayAfter.getUTCDate());
   const generated = await generateBusinessFinancialStatement({ businessId: business.id, from, to });
   await ensureOwnerRecipients(business.id);
-  const recipients = await prisma.financialStatementRecipient.findMany({ where: { businessId: business.id, enabled: true, user: { isActive: true } }, select: { id: true, user: { select: { id: true, email: true, isActive: true } } } });
-  const emailRecipients = recipients.filter((recipient) => recipient.user.isActive && recipient.user.email);
+  const [recipients, connection, platformConfig] = await Promise.all([
+    prisma.financialStatementRecipient.findMany({
+      where: { businessId: business.id, enabled: true, user: { isActive: true } },
+      select: {
+        id: true, whatsappNumber: true, whatsappOptInAt: true, whatsappOptInSource: true,
+        user: { select: { id: true, email: true, isActive: true } },
+      },
+    }),
+    prisma.whatsAppBusinessConnection.findUnique({
+      where: { businessId: business.id },
+      select: { status: true, staffReportTemplateName: true, staffReportTemplateLanguage: true },
+    }),
+    getPlatformConfig(),
+  ]);
   const logo = await readBusinessLogo(business.id).catch(() => null);
-  const deliveryInput = { businessName: business.name, businessEmail: business.email, businessAddress: business.address, businessPhone: business.phone, businessWebsite: business.website, logo, periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to, currencyCode: business.currencyCode, report: generated.report };
+  const staffTemplateReady = connection?.status === "CONNECTED" &&
+    Boolean(connection.staffReportTemplateName && connection.staffReportTemplateLanguage);
+  const whatsappImage = platformConfig.whatsappMessagingEnabled && staffTemplateReady
+    ? await renderFinancialStatementImage({
+        businessName: business.name, periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to,
+        currencyCode: business.currencyCode, report: generated.report, address: business.address,
+        phone: business.phone, email: business.email, website: business.website, logo,
+      })
+    : null;
+  const deliveryInput = {
+    businessName: business.name, businessEmail: business.email, businessAddress: business.address,
+    businessPhone: business.phone, businessWebsite: business.website, logo,
+    periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to,
+    currencyCode: business.currencyCode, report: generated.report, whatsappImage,
+    staffReportTemplateName: connection?.staffReportTemplateName ?? null,
+    staffReportTemplateLanguage: connection?.staffReportTemplateLanguage ?? null,
+  };
   let submitted = 0;
   let failed = 0;
-  for (const recipient of emailRecipients) {
-    try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email!, deliveryInput)) submitted += 1; }
-    catch { failed += 1; }
+  for (const recipient of recipients) {
+    if (recipient.user.isActive && recipient.user.email) {
+      try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email, deliveryInput)) submitted += 1; }
+      catch { failed += 1; }
+    }
+    if (recipient.whatsappNumber && recipient.whatsappOptInAt && recipient.whatsappOptInSource) {
+      try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, deliveryInput, true)) submitted += 1; }
+      catch { failed += 1; }
+    }
   }
-  await recordAuditEvent({ action: "financial_statement.custom_period.delivery_requested", entityType: "FinancialStatement", entityId: generated.statement.id, businessId: business.id, actorUserId: input.actorUserId, correlationId: input.correlationId, metadata: { from: input.from, to: input.to, recipients: emailRecipients.length, submitted, failed, channel: "EMAIL" } });
-  return { statementId: generated.statement.id, recipients: emailRecipients.length, submitted, failed };
+  await recordAuditEvent({
+    action: "financial_statement.custom_period.delivery_requested", entityType: "FinancialStatement",
+    entityId: generated.statement.id, businessId: business.id, actorUserId: input.actorUserId,
+    correlationId: input.correlationId,
+    metadata: { from: input.from, to: input.to, recipients: recipients.length, submitted, failed, channel: "EMAIL_AND_WHATSAPP" },
+  });
+  return { statementId: generated.statement.id, recipients: recipients.length, submitted, failed };
 }
 async function loadBusinesses(): Promise<BusinessForScheduler[]> {
   return prisma.business.findMany({
@@ -526,13 +623,20 @@ export async function processScheduledFinancialStatements(now = new Date()) {
 }
 
 let schedulerTimer: ReturnType<typeof setInterval> | null = null;
+let schedulerRunInProgress = false;
 
 export function startFinancialStatementScheduler() {
   if (schedulerTimer) return;
   const run = () => {
-    void processScheduledFinancialStatements().catch((error) => {
-      logger.error({ errorType: safeErrorType(error) }, "Financial statement scheduler failed");
-    });
+    if (schedulerRunInProgress) return;
+    schedulerRunInProgress = true;
+    void processScheduledFinancialStatements()
+      .catch((error) => {
+        logger.error({ errorType: safeErrorType(error) }, "Financial statement scheduler failed");
+      })
+      .finally(() => {
+        schedulerRunInProgress = false;
+      });
   };
   schedulerTimer = setInterval(run, 60_000);
   schedulerTimer.unref?.();

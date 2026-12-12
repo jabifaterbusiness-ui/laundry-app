@@ -100,6 +100,10 @@ function exportFinancialStatement(
     { section: "Expenses", item: "Salary", value: statement.expenses.salary },
     { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
     { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
+    { section: "Operational context", item: "Total orders", value: statement.operationalSummary.totalOrders },
+    { section: "Operational context", item: "Completed orders", value: statement.operationalSummary.completedOrders },
+    { section: "Operational context", item: "Cancelled orders", value: statement.operationalSummary.cancelledOrders },
+    { section: "Operational context", item: "Order completion rate (%)", value: statement.operationalSummary.completionRate },
   ];
 
   for (const [category, amount] of Object.entries(statement.expenses.byCategory)) {
@@ -316,7 +320,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           hour: Number(deliveryHour),
           minute: Number(deliveryMinute),
           emailEnabled: deliveryEmailEnabled,
-          whatsappEnabled: false,
+          whatsappEnabled: deliveryWhatsappEnabled,
           dailyEnabled: false,
           dailyHour: 8,
           dailyMinute: 0,
@@ -328,7 +332,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           annualHour: Number(annualDeliveryHour),
           annualMinute: Number(annualDeliveryMinute),
           annualEmailEnabled: annualDeliveryEmailEnabled,
-          annualWhatsappEnabled: false,
+          annualWhatsappEnabled: annualDeliveryWhatsappEnabled,
         },
         { accessToken },
       );
@@ -339,14 +343,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       setDeliveryHour(String(config.hour));
       setDeliveryMinute(String(config.minute));
       setDeliveryEmailEnabled(config.emailEnabled);
-      setDeliveryWhatsappEnabled(false);
+      setDeliveryWhatsappEnabled(config.whatsappEnabled);
       setAnnualDeliveryEnabled(config.annualEnabled);
       setAnnualDeliveryMonth(String(config.annualMonth));
       setAnnualDeliveryDay(String(config.annualDayOfMonth));
       setAnnualDeliveryHour(String(config.annualHour));
       setAnnualDeliveryMinute(String(config.annualMinute));
       setAnnualDeliveryEmailEnabled(config.annualEmailEnabled);
-      setAnnualDeliveryWhatsappEnabled(false);
+      setAnnualDeliveryWhatsappEnabled(config.annualWhatsappEnabled);
       setDeliveryMessage("Delivery settings saved.");
       await queryClient.invalidateQueries({
         queryKey: ["finance", "delivery-config"],
@@ -366,16 +370,16 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     onSuccess: (result) => {
       setStatementDeliveryMessage(
         result.submitted > 0
-          ? "Business-wide financial statement submitted to " + result.submitted + " recipient(s)." + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
+          ? "Business-wide financial statement: " + result.submitted + (result.submitted === 1 ? " delivery submitted." : " deliveries submitted.") + (result.failed ? " " + result.failed + " delivery attempt(s) failed." : "")
           : result.failed > 0
-            ? result.failed + " financial statement email delivery attempt(s) could not be submitted."
+            ? result.failed + " financial statement delivery attempt(s) could not be submitted."
             : result.recipients === 0
-              ? "No enabled financial statement recipients have an email address."
-              : "No new email was submitted. The recipients may already have this statement or its retry policy may prevent another attempt.",
+              ? "No enabled recipients have an email address or a consented WhatsApp number."
+              : "No new delivery was submitted. The recipients may already have this statement or its retry policy may prevent another attempt.",
       );
     },
     onError: (error) => {
-      setStatementDeliveryMessage(error instanceof ApiError ? error.message : "The financial statement could not be emailed.");
+      setStatementDeliveryMessage(error instanceof ApiError ? error.message : "The financial statement could not be delivered.");
     },
   });
 
@@ -542,14 +546,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     setDeliveryHour(String(deliveryConfig.hour));
     setDeliveryMinute(String(deliveryConfig.minute));
     setDeliveryEmailEnabled(deliveryConfig.emailEnabled);
-    setDeliveryWhatsappEnabled(false);
+    setDeliveryWhatsappEnabled(deliveryConfig.whatsappEnabled);
     setAnnualDeliveryEnabled(deliveryConfig.annualEnabled);
     setAnnualDeliveryMonth(String(deliveryConfig.annualMonth));
     setAnnualDeliveryDay(String(deliveryConfig.annualDayOfMonth));
     setAnnualDeliveryHour(String(deliveryConfig.annualHour));
     setAnnualDeliveryMinute(String(deliveryConfig.annualMinute));
     setAnnualDeliveryEmailEnabled(deliveryConfig.annualEmailEnabled);
-    setAnnualDeliveryWhatsappEnabled(false);
+    setAnnualDeliveryWhatsappEnabled(deliveryConfig.annualWhatsappEnabled);
   }, [deliveryConfig, deliveryConfigMutation.isPending]);
 
   useLayoutEffect(() => {
@@ -671,6 +675,14 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </article>
           </div>
 
+          <section className="finance-operational-context" aria-labelledby="statement-operational-context-heading">
+            <h3 id="statement-operational-context-heading">Operational context</h3>
+            <p>Total orders: {statement.operationalSummary.totalOrders.toLocaleString()}</p>
+            <p>Completed orders: {statement.operationalSummary.completedOrders.toLocaleString()}</p>
+            <p>Cancelled orders: {statement.operationalSummary.cancelledOrders.toLocaleString()}</p>
+            <p>Order completion rate: {statement.operationalSummary.completionRate.toFixed(1)}%</p>
+            <small>Completed orders as a percentage of non-cancelled orders in the selected statement period.</small>
+          </section>
           <p>
             Period: {formatDate(statement.period.from)} to{" "}
             {formatDate(statement.period.to)}
@@ -681,7 +693,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           >
             Download financial statement
           </button>
-          <p role="note">Instant email sends the business-wide statement to enabled recipients across all branches. The statement shown above remains scoped to the selected branch.</p>
+          <p role="note">Instant delivery sends the business-wide statement to enabled recipients through the configured email and consented WhatsApp channels across all branches. The statement shown above remains scoped to the selected branch.</p>
           {canManageReports && (
             <button
               type="button"
@@ -691,7 +703,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 sendStatementNowMutation.mutate();
               }}
             >
-              {sendStatementNowMutation.isPending ? "Sending…" : "Email financial statement now"}
+              {sendStatementNowMutation.isPending ? "Sending…" : "Send financial statement now"}
             </button>
           )}
           {statementDeliveryMessage && <p role="status">{statementDeliveryMessage}</p>}
@@ -747,7 +759,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
           {deliveryConfig && (
             <>
-              <p role="note">WhatsApp financial-statement delivery is temporarily unavailable until an approved staff statement-template workflow is implemented. Email delivery remains available.</p>
+              <p role="note">WhatsApp delivery requires a connected business WhatsApp number, an approved staff-report template selected under Communications, and recorded consent for each recipient.</p>
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -876,8 +888,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     <label>
                       <input
                         type="checkbox"
-                        checked={false}
-                        disabled
+                        checked={deliveryWhatsappEnabled}
                         onChange={(event) =>
                           setDeliveryWhatsappEnabled(event.target.checked)
                         }
@@ -945,8 +956,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   </p>
                   <p>
                     <label>
-                      <input type="checkbox" checked={false}
-                        disabled
+                      <input type="checkbox" checked={annualDeliveryWhatsappEnabled}
                         aria-label="Annual WhatsApp"
                         onChange={(event) => setAnnualDeliveryWhatsappEnabled(event.target.checked)} />{" "}
                       WhatsApp

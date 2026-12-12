@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  orderCount: vi.fn(),
   invoiceFindMany: vi.fn(),
   paymentFindMany: vi.fn(),
   expenseFindMany: vi.fn(),
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../../src/lib/prisma.js", () => ({
   prisma: {
+    order: { count: mocks.orderCount },
     invoice: {
       findMany: mocks.invoiceFindMany,
     },
@@ -30,6 +32,10 @@ describe("getFinancialStatement", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
+    mocks.orderCount
+      .mockResolvedValueOnce(12)
+      .mockResolvedValueOnce(8)
+      .mockResolvedValueOnce(2);
     mocks.invoiceFindMany.mockResolvedValue([]);
     mocks.paymentFindMany.mockResolvedValue([]);
     mocks.expenseFindMany.mockResolvedValue([]);
@@ -114,6 +120,12 @@ describe("getFinancialStatement", () => {
 
     expect(report.profitOrLoss.amount).toBe(85000);
     expect(report.profitOrLoss.type).toBe("PROFIT");
+    expect(report.operationalSummary).toEqual({
+      totalOrders: 12,
+      completedOrders: 8,
+      cancelledOrders: 2,
+      completionRate: 80,
+    });
 
     expect(report.expenses.byCategory).toEqual({
       RENT: 20000,

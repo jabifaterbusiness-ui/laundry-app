@@ -272,6 +272,18 @@ export async function getAnnualReport(input: AnnualReportInput) {
     );
   }
 
+  const eligibleOrders = Math.max(
+    report.operationalSummary.totalOrders - report.operationalSummary.cancelledOrders,
+    0,
+  );
+  if (eligibleOrders > 0) {
+    managementInsights.push(
+      `Order completion was ${report.operationalSummary.completionRate.toFixed(1)}% (${report.operationalSummary.completedOrders} of ${eligibleOrders} non-cancelled orders).`,
+    );
+  } else {
+    managementInsights.push("No non-cancelled orders were recorded for the year.");
+  }
+
   if (annualCollectionRate < 70 && annualInvoiceAmount > 0) {
     managementInsights.push(
       `Collection performance was ${annualCollectionRate.toFixed(1)}%; management should review overdue balances and collection follow-up.`,
@@ -321,6 +333,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
     outstandingByYearMonth,
     monthlyTrend: monthly,
     branchSummary: report.branchSummary,
+    operationalSummary: report.operationalSummary,
     managementInsights,
   };
 }

@@ -89,6 +89,8 @@ export interface WhatsAppBusinessConnection {
   lastError: string | null;
   receiptTemplateName: string | null;
   receiptTemplateLanguage: string | null;
+  staffReportTemplateName: string | null;
+  staffReportTemplateLanguage: string | null;
 }
 export interface WhatsAppConnectionStatus {
   configured: boolean;
@@ -107,6 +109,12 @@ export async function completeWhatsAppConnection(input: { code: string; wabaId: 
 export async function saveWhatsAppReceiptTemplate(input: { templateName: string | null; language: string | null }, auth: { accessToken: string | null }) {
   return apiFetch<{ receiptTemplateName: string | null; receiptTemplateLanguage: string | null }>(
     "/whatsapp/connection/receipt-template",
+    { method: "PATCH", accessToken: auth.accessToken, body: JSON.stringify(input) },
+  );
+}
+export async function saveWhatsAppStaffReportTemplate(input: { templateName: string | null; language: string | null }, auth: { accessToken: string | null }) {
+  return apiFetch<{ staffReportTemplateName: string | null; staffReportTemplateLanguage: string | null }>(
+    "/whatsapp/connection/staff-report-template",
     { method: "PATCH", accessToken: auth.accessToken, body: JSON.stringify(input) },
   );
 }

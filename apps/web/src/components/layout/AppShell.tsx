@@ -160,10 +160,14 @@ export function AppShell({ children }: PropsWithChildren) {
   });
   const inboxUnreadCount = inboxQuery.data?.unreadCount ?? 0;
   const chatUnreadQuery = useQuery({
-    queryKey: ["chat-conversations"],
+    queryKey: ["chat-conversations", activeBranchId],
     queryFn: getChatConversations,
     enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view")),
-    refetchInterval: 3_000,
+    // ChatAlertManager receives new messages over SSE and invalidates this
+    // branch-scoped query. Keep a slower foreground fallback for reconnects;
+    // do not repeatedly fetch every conversation while the app is backgrounded.
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   const chatUnreadCount = chatUnreadQuery.data?.data.reduce((total, conversation) => total + conversation.unreadCount, 0) ?? 0;
   const appMode = useWorkstationModeStore((state) => state.mode);

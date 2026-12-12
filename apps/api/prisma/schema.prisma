@@ -3326,6 +3326,8 @@ model WhatsAppBusinessConnection {
   lastError             String?  @db.Text
   receiptTemplateName   String?
   receiptTemplateLanguage String?
+  staffReportTemplateName String?
+  staffReportTemplateLanguage String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
