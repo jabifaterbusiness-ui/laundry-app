@@ -700,24 +700,38 @@ export async function cancelPlatformBusinessSubscription(
   }
 
   const now = new Date();
-  const updated = when === "IMMEDIATE"
-    ? await prisma.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          status: "CANCELLED",
-          endsAt: now,
-          cancelAtPeriodEnd: false,
-          cancelledAt: now,
-          cancellationReason: reason,
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = when === "IMMEDIATE"
+      ? await tx.subscription.update({
+          where: { id: subscription.id },
+          data: {
+            status: "CANCELLED",
+            endsAt: now,
+            cancelAtPeriodEnd: false,
+            cancelledAt: now,
+            cancellationReason: reason,
+          },
+        })
+      : await tx.subscription.update({
+          where: { id: subscription.id },
+          data: {
+            cancelAtPeriodEnd: true,
+            cancellationReason: reason,
+          },
+        });
+
+    if (when === "IMMEDIATE") {
+      await tx.subscriptionPeriod.updateMany({
+        where: {
+          subscriptionId: subscription.id,
+          status: { in: ["ACTIVE", "QUEUED"] },
         },
-      })
-    : await prisma.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          cancelAtPeriodEnd: true,
-          cancellationReason: reason,
-        },
+        data: { status: "CANCELLED" },
       });
+    }
+
+    return result;
+  });
 
   await prisma.businessInboxMessage.updateMany({
     where: { sourceSubscriptionId: subscription.id },
