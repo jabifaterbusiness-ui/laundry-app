@@ -109,11 +109,19 @@ export async function resolveSubscriptionEntitlement(
       });
       if (activated.count === 1) {
         active = { ...due, status: "ACTIVE" };
+        periods = periods.map((period) =>
+          period.id === due.id ? { ...period, status: "ACTIVE" } : period,
+        );
       } else {
         const refreshed = await tx.subscriptionPeriod.findUnique({
           where: { id: due.id },
         });
-        if (refreshed?.status === "ACTIVE") active = refreshed;
+        if (refreshed?.status === "ACTIVE") {
+          active = refreshed;
+          periods = periods.map((period) =>
+            period.id === due.id ? refreshed : period,
+          );
+        }
       }
     }
   }
