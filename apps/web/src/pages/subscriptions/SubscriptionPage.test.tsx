@@ -256,6 +256,21 @@ beforeEach(() => {
 });
 
 describe("SubscriptionPage", () => {
+  it("shows a future-start subscription as scheduled and counts down to its start", async () => {
+    mockedGetSubscription.mockResolvedValue({
+      ...subscription,
+      startsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+      endsAt: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+
+    renderSubscription();
+
+    expect(await screen.findByText("SCHEDULED")).toBeInTheDocument();
+    expect(screen.getByText("Subscription starts in")).toBeInTheDocument();
+    expect(screen.getByText("days until start")).toBeInTheDocument();
+    expect(screen.queryByText("Access remaining")).not.toBeInTheDocument();
+  });
+
   it("renders the current subscription and configured prices", async () => {
     renderSubscription();
 
