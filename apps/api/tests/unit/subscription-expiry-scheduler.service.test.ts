@@ -96,8 +96,7 @@ describe("subscription expiry scheduler", () => {
     };
 
     tx.subscriptionPeriod.findMany
-      .mockResolvedValueOnce([active, queued] as never)
-      .mockResolvedValueOnce([queued] as never);
+      .mockResolvedValueOnce([active, queued] as never);
     tx.subscriptionPeriod.updateMany
       .mockResolvedValueOnce({ count: 1 } as never)
       .mockResolvedValueOnce({ count: 1 } as never);
