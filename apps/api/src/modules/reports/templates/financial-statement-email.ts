@@ -24,6 +24,7 @@ export function renderFinancialStatementEmail(input: {
   currencyCode: string;
   businessAddress?: string | null;
   businessPhone?: string | null;
+  businessEmail?: string | null;
   businessWebsite?: string | null;
   logo?: Buffer | null;
   report: Awaited<ReturnType<typeof getBusinessFinancialStatement>>;
