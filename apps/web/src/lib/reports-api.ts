@@ -158,6 +158,12 @@ export interface AnnualReport {
     totalExpenses: number;
     profitOrLoss: number;
   }>;
+  operationalSummary: {
+    totalOrders: number;
+    completedOrders: number;
+    cancelledOrders: number;
+    completionRate: number;
+  };
   managementInsights: string[];
 }
 
