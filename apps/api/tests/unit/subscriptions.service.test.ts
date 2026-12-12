@@ -56,6 +56,7 @@ beforeEach(() => {
     cancellationReason: null,
     createdAt: new Date("2026-12-01T00:00:00.000Z"),
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    currentPeriodEndsAt: data.currentPeriodEndsAt ?? null,
   }) as never);
   periodFindMany.mockResolvedValue([] as never);
   periodCreate.mockResolvedValue({ id: "period-new" } as never);
@@ -83,6 +84,7 @@ describe("subscription entitlement queue", () => {
       status: "ACTIVE",
       startsAt: activeStart,
       endsAt: activeEnd,
+      currentPeriodEndsAt: activeEnd,
       cancelAtPeriodEnd: false,
       cancelledAt: null,
       cancellationReason: null,
@@ -147,7 +149,8 @@ describe("subscription entitlement queue", () => {
       plan: "WEEKLY",
       status: "ACTIVE",
       startsAt: firstStart,
-      endsAt: thirdEnd,
+      endsAt: fourthEnd,
+      currentPeriodEndsAt: firstEnd,
       cancelAtPeriodEnd: false,
       cancelledAt: null,
       cancellationReason: null,
@@ -187,6 +190,7 @@ describe("subscription entitlement queue", () => {
       plan: "WEEKLY",
       startsAt: firstEnd,
       endsAt: fourthEnd,
+      currentPeriodEndsAt: secondEnd,
     } as never);
 
     const result = await getBusinessSubscription("biz-1");
@@ -218,7 +222,7 @@ describe("subscription entitlement queue", () => {
     const end = new Date("2026-12-15T00:00:00.000Z");
     const scheduled = {
       id: "sub-1", businessId: "biz-1", plan: "WEEKLY", status: "ACTIVE",
-      startsAt: start, endsAt: end, cancelAtPeriodEnd: false,
+      startsAt: start, endsAt: end, currentPeriodEndsAt: null, cancelAtPeriodEnd: false,
       cancelledAt: null, cancellationReason: null, createdAt: start, updatedAt: start,
     };
     const queued = {
@@ -245,7 +249,7 @@ describe("subscription entitlement queue", () => {
     const end = new Date("2026-12-08T00:00:00.000Z");
     const existing = {
       id: "sub-1", businessId: "biz-1", plan: "WEEKLY", status: "ACTIVE",
-      startsAt: start, endsAt: end, cancelAtPeriodEnd: false,
+      startsAt: start, endsAt: end, currentPeriodEndsAt: end, cancelAtPeriodEnd: false,
       cancelledAt: null, cancellationReason: null, createdAt: start, updatedAt: start,
     };
     const active = {
