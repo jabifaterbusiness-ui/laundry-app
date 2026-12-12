@@ -131,10 +131,13 @@ describe("subscription entitlement queue", () => {
 
   it("activates the next queued period exactly when the active period expires and retains later queued days", async () => {
     const now = new Date("2026-12-08T00:00:00.000Z");
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
     const firstStart = new Date("2026-12-01T00:00:00.000Z");
     const firstEnd = new Date("2026-12-08T00:00:00.000Z");
     const secondEnd = new Date("2026-12-15T00:00:00.000Z");
     const thirdEnd = new Date("2026-12-22T00:00:00.000Z");
+    const fourthEnd = new Date("2026-12-29T00:00:00.000Z");
     const existing = {
       id: "sub-1",
       businessId: "biz-1",
@@ -163,11 +166,16 @@ describe("subscription entitlement queue", () => {
       plan: "WEEKLY", status: "QUEUED", startsAt: secondEnd, endsAt: thirdEnd,
       createdAt: firstStart, updatedAt: firstStart,
     };
+    const fourth = {
+      id: "period-4", businessId: "biz-1", subscriptionId: "sub-1",
+      plan: "WEEKLY", status: "QUEUED", startsAt: thirdEnd, endsAt: fourthEnd,
+      createdAt: firstStart, updatedAt: firstStart,
+    };
 
     subscriptionFindUnique.mockResolvedValue(existing as never);
     periodFindMany
-      .mockResolvedValueOnce([first, second, third] as never)
-      .mockResolvedValueOnce([second, third] as never);
+      .mockResolvedValueOnce([first, second, third, fourth] as never)
+      .mockResolvedValueOnce([second, third, fourth] as never);
     periodUpdateMany
       .mockResolvedValueOnce({ count: 1 } as never)
       .mockResolvedValueOnce({ count: 1 } as never);
@@ -175,16 +183,17 @@ describe("subscription entitlement queue", () => {
       ...existing,
       plan: "WEEKLY",
       startsAt: firstEnd,
-      endsAt: thirdEnd,
+      endsAt: fourthEnd,
     } as never);
 
     const result = await getBusinessSubscription("biz-1");
 
     expect(result.startsAt).toEqual(firstEnd);
     expect(result.currentPeriodEndsAt).toEqual(secondEnd);
-    expect(result.endsAt).toEqual(thirdEnd);
-    expect(result.queuedPeriods).toHaveLength(1);
-    expect(result.queuedPeriods[0]?.id).toBe("period-3");
+    expect(result.endsAt).toEqual(fourthEnd);
+    expect(result.queuedPeriods).toHaveLength(2);
+    expect(result.queuedPeriods.map((period) => period.id)).toEqual(["period-3", "period-4"]);
+    vi.useRealTimers();
     expect(periodUpdateMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
       where: expect.objectContaining({ endsAt: { lte: now } }),
       data: { status: "EXPIRED" },
