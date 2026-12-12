@@ -220,6 +220,8 @@ describe("ReportsPage", () => {
     renderPage();
 
     expect(await screen.findByText("Total orders: 12")).toBeInTheDocument();
+    expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
+    expect(screen.getByText("Completed orders: 8")).toBeInTheDocument();
     expect(screen.getByText("Total invoices: 10")).toBeInTheDocument();
     expect(screen.getByText("Total Invoice Value: ₦125,000")).toBeInTheDocument();
     expect(screen.getAllByText("Unpaid Invoice Balance: ₦40,000")).toHaveLength(2);
