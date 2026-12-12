@@ -18,6 +18,8 @@ type BusinessForScheduler = {
   address: string | null;
   phone: string | null;
   website: string | null;
+  receiptPrimaryColor: string | null;
+  receiptAccentColor: string | null;
   financialStatementConfig: {
     id: string;
     businessId: string;
@@ -443,7 +445,7 @@ function parseLocalDate(value: string) {
 }
 
 export async function sendCustomFinancialStatementNow(input: { businessId: string; from: string; to: string; actorUserId: string; correlationId: string | null }) {
-  const business = await prisma.business.findUnique({ where: { id: input.businessId }, select: { id: true, name: true, email: true, phone: true, address: true, website: true, timezone: true, currencyCode: true } });
+  const business = await prisma.business.findUnique({ where: { id: input.businessId }, select: { id: true, name: true, email: true, phone: true, address: true, website: true, timezone: true, currencyCode: true, receiptPrimaryColor: true, receiptAccentColor: true } });
   if (!business) throw new Error("Business not found");
   if (input.from > input.to) throw new Error("The statement start date must be before or equal to the end date.");
   const start = parseLocalDate(input.from);
@@ -475,6 +477,8 @@ export async function sendCustomFinancialStatementNow(input: { businessId: strin
         businessName: business.name, periodTitle: "Custom-period", periodLabel: input.from + " to " + input.to,
         currencyCode: business.currencyCode, report: generated.report, address: business.address,
         phone: business.phone, email: business.email, website: business.website, logo,
+        primaryColor: business.receiptPrimaryColor,
+        accentColor: business.receiptAccentColor,
       })
     : null;
   const deliveryInput = {
@@ -492,7 +496,7 @@ export async function sendCustomFinancialStatementNow(input: { businessId: strin
       try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "EMAIL", recipient.user.email, deliveryInput)) submitted += 1; }
       catch { failed += 1; }
     }
-    if (recipient.whatsappNumber && recipient.whatsappOptInAt && recipient.whatsappOptInSource) {
+    if (recipient.whatsappNumber && recipient.whatsappOptInAt && recipient.whatsappOptInSource && platformConfig.whatsappMessagingEnabled && staffTemplateReady) {
       try { if (await deliverOne(business.id, generated.statement.id, recipient.id, "WHATSAPP", recipient.whatsappNumber, deliveryInput, true)) submitted += 1; }
       catch { failed += 1; }
     }
@@ -517,6 +521,8 @@ async function loadBusinesses(): Promise<BusinessForScheduler[]> {
       address: true,
       phone: true,
       website: true,
+      receiptPrimaryColor: true,
+      receiptAccentColor: true,
       financialStatementConfig: {
         select: {
           id: true,
