@@ -451,6 +451,7 @@ model Subscription {
   status   SubscriptionStatus @default(ACTIVE)
   startsAt DateTime
   endsAt   DateTime
+  currentPeriodEndsAt DateTime?
   cancelAtPeriodEnd Boolean @default(false)
   cancelledAt DateTime?
   cancellationReason String?
