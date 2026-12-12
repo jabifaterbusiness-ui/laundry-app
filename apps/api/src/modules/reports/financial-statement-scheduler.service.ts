@@ -366,6 +366,8 @@ async function processBusinessPeriod(
       email: business.email,
       website: business.website,
       logo,
+      primaryColor: business.receiptPrimaryColor,
+      accentColor: business.receiptAccentColor,
     });
   }
   const input = {
