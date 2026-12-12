@@ -43,6 +43,14 @@ export async function sendSubscriptionPaymentConfirmationEmail(
           endsAt: true,
         },
       },
+      subscriptionPeriod: {
+        select: {
+          plan: true,
+          startsAt: true,
+          endsAt: true,
+          status: true,
+        },
+      },
     },
   });
 
@@ -150,9 +158,10 @@ export async function sendSubscriptionPaymentConfirmationEmail(
       paymentMethod: payment.paymentMethodKey,
       amount: payment.amount,
       currencyCode: payment.currencyCode,
-      plan: payment.subscription.plan,
-      startsAt: payment.subscription.startsAt,
-      endsAt: payment.subscription.endsAt,
+      plan: payment.subscriptionPeriod?.plan ?? payment.subscription.plan,
+      startsAt: payment.subscriptionPeriod?.startsAt ?? payment.subscription.startsAt,
+      endsAt: payment.subscriptionPeriod?.endsAt ?? payment.subscription.endsAt,
+      periodStatus: payment.subscriptionPeriod?.status,
       businessCode: payment.business.paymentIdentity?.businessCode ?? null,
       paymentCode: payment.business.paymentIdentity?.paymentCode ?? null,
     });
