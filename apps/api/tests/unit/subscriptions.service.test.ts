@@ -17,6 +17,7 @@ const tx = vi.hoisted(() => ({
 const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(),
   businessInboxMessage: { updateMany: vi.fn() },
+  subscription: { findUnique: vi.fn() },
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({ prisma: prismaMock }));
@@ -30,6 +31,7 @@ import {
 } from "../../src/modules/subscriptions/subscriptions.service.js";
 
 const subscriptionFindUnique = vi.mocked(tx.subscription.findUnique);
+const subscriptionLookup = vi.mocked(prisma.subscription.findUnique);
 const subscriptionUpdate = vi.mocked(tx.subscription.update);
 const periodFindMany = vi.mocked(tx.subscriptionPeriod.findMany);
 const periodCreate = vi.mocked(tx.subscriptionPeriod.create);
@@ -41,6 +43,7 @@ beforeEach(() => {
     callback(tx as never),
   );
   subscriptionFindUnique.mockResolvedValue(null);
+  subscriptionLookup.mockResolvedValue(null);
   subscriptionUpdate.mockImplementation(async ({ data }: any) => ({
     id: "sub-1",
     businessId: "biz-1",
@@ -224,6 +227,7 @@ describe("subscription entitlement queue", () => {
       createdAt: start, updatedAt: start,
     };
     subscriptionFindUnique.mockResolvedValue(scheduled as never);
+    subscriptionLookup.mockResolvedValue(scheduled as never);
     periodFindMany.mockResolvedValue([queued] as never);
 
     await expect(requireActiveSubscription("biz-1")).rejects.toMatchObject({
@@ -250,6 +254,7 @@ describe("subscription entitlement queue", () => {
       createdAt: start, updatedAt: start,
     };
     subscriptionFindUnique.mockResolvedValue(existing as never);
+    subscriptionLookup.mockResolvedValue(existing as never);
     periodFindMany
       .mockResolvedValueOnce([active] as never)
       .mockResolvedValueOnce([] as never);
