@@ -151,11 +151,14 @@ export async function resolveSubscriptionEntitlement(
   const nextStartsAt = active?.startsAt ?? firstEntitlement?.startsAt ?? subscription.startsAt;
   const nextPlan = active?.plan ?? firstEntitlement?.plan ?? subscription.plan;
   const nextEndsAt = finalEnd ?? subscription.endsAt;
+  const nextCurrentPeriodEndsAt = active?.endsAt ?? null;
 
   const needsUpdate =
     subscription.status !== nextStatus ||
     subscription.startsAt.getTime() !== nextStartsAt.getTime() ||
     subscription.endsAt.getTime() !== nextEndsAt.getTime() ||
+    (subscription.currentPeriodEndsAt?.getTime() ?? null) !==
+      (nextCurrentPeriodEndsAt?.getTime() ?? null) ||
     subscription.plan !== nextPlan ||
     (nextStatus === "CANCELLED" && !subscription.cancelledAt);
 
@@ -166,6 +169,7 @@ export async function resolveSubscriptionEntitlement(
         status: nextStatus,
         startsAt: nextStartsAt,
         endsAt: nextEndsAt,
+        currentPeriodEndsAt: nextCurrentPeriodEndsAt,
         plan: nextPlan,
         ...(nextStatus === "CANCELLED"
           ? { cancelledAt: subscription.cancelledAt ?? nextEndsAt }
@@ -176,7 +180,6 @@ export async function resolveSubscriptionEntitlement(
 
   return {
     ...subscription,
-    currentPeriodEndsAt: active?.endsAt ?? null,
     queuedPeriods: queued.map((period) => ({
       id: period.id,
       plan: period.plan,
@@ -237,6 +240,8 @@ export async function prepareSubscriptionPeriod(
           status: "ACTIVE",
           startsAt: summaryStartsAt,
           endsAt,
+          currentPeriodEndsAt: currentPeriod?.endsAt ??
+            (periodStatus === "ACTIVE" ? endsAt : null),
           cancelAtPeriodEnd: false,
           cancelledAt: null,
           cancellationReason: null,
@@ -249,6 +254,7 @@ export async function prepareSubscriptionPeriod(
           status: "ACTIVE",
           startsAt,
           endsAt,
+          currentPeriodEndsAt: periodStatus === "ACTIVE" ? endsAt : null,
           cancelAtPeriodEnd: false,
         },
       });
