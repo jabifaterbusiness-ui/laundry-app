@@ -35,8 +35,15 @@ vi.mock("../../src/lib/prisma.js", () => ({
     subscription: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      create: vi.fn(),
       upsert: vi.fn(),
       update: vi.fn(),
+    },
+    subscriptionPeriod: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
     },
     payment: {
       aggregate: vi.fn(),
@@ -109,6 +116,25 @@ const STAFF_A = jwt.sign(
 
 beforeEach(() => {
   vi.clearAllMocks();
+
+  vi.mocked(prisma.$transaction).mockImplementation(async (callback: any) =>
+    callback({
+      subscription: {
+        findUnique: prisma.subscription.findUnique,
+        create: prisma.subscription.create,
+        update: prisma.subscription.update,
+      },
+      subscriptionPeriod: {
+        findMany: prisma.subscriptionPeriod.findMany,
+        findUnique: prisma.subscriptionPeriod.findUnique,
+        create: prisma.subscriptionPeriod.create,
+        updateMany: prisma.subscriptionPeriod.updateMany,
+      },
+    } as never),
+  );
+  vi.mocked(prisma.subscriptionPeriod.findMany).mockResolvedValue([] as never);
+  vi.mocked(prisma.subscriptionPeriod.updateMany).mockResolvedValue({ count: 0 } as never);
+  vi.mocked(prisma.subscriptionPeriod.create).mockResolvedValue({ id: "period-1" } as never);
 
   vi.mocked(prisma.$queryRaw).mockResolvedValue([{ ok: 1 }] as never);
 
@@ -1394,13 +1420,13 @@ describe("Platform Owner routes - audit visibility", () => {
       endsAt: new Date("2026-10-01T00:00:00.000Z"),
     } as never);
 
-    vi.mocked(prisma.subscription.upsert).mockResolvedValue({
+    vi.mocked(prisma.subscription.update).mockResolvedValue({
       id: "sub-A",
       businessId: "biz-A",
       plan: "YEARLY",
       status: "ACTIVE",
-      startsAt: new Date("2026-10-01T00:00:00.000Z"),
-      endsAt: new Date("2027-10-01T00:00:00.000Z"),
+      startsAt: new Date("2026-12-12T00:00:00.000Z"),
+      endsAt: new Date("2027-12-12T00:00:00.000Z"),
     } as never);
 
     const response = await request(app)
@@ -1425,13 +1451,18 @@ describe("Platform Owner routes - audit visibility", () => {
         name: true,
       },
     });
-    expect(prisma.subscription.upsert).toHaveBeenCalledWith(
+    expect(prisma.subscription.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { businessId: "biz-A" },
-        update: expect.objectContaining({
+        where: { id: "sub-A" },
+        data: expect.objectContaining({
           plan: "YEARLY",
           status: "ACTIVE",
         }),
+      }),
+    );
+    expect(prisma.subscriptionPeriod.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ plan: "YEARLY" }),
       }),
     );
   });
