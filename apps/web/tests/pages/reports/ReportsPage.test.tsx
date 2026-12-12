@@ -198,7 +198,7 @@ describe("ReportsPage", () => {
       { accessToken: "test-token" },
       "33333333-3333-4333-8333-333333333333",
     ));
-    expect(await screen.findByText(/1 email\(s\) submitted/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 delivery\(ies\) submitted/)).toBeInTheDocument();
   });
 
   it("saves operational report schedule settings", async () => {
