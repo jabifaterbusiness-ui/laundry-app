@@ -139,6 +139,12 @@ const statement = {
     amount: 90000,
     type: "PROFIT" as const,
   },
+  operationalSummary: {
+    totalOrders: 12,
+    completedOrders: 8,
+    cancelledOrders: 2,
+    completionRate: 80,
+  },
   detail: {
     invoices: [],
     refunds: [],
@@ -262,6 +268,7 @@ describe("FinancePage", () => {
     renderPage();
 
     expect(await screen.findByText("Gross invoiced")).toBeInTheDocument();
+    expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("₦125,000.00")).toBeInTheDocument();
     expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
     const profitArticle = screen
