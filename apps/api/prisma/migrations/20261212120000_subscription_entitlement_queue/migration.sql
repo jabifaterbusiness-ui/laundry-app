@@ -1,3 +1,14 @@
+ALTER TABLE "subscriptions" ADD COLUMN "currentPeriodEndsAt" TIMESTAMP(3);
+
+UPDATE "subscriptions"
+SET "currentPeriodEndsAt" = CASE
+  WHEN "status" = 'ACTIVE'
+    AND "startsAt" <= CURRENT_TIMESTAMP
+    AND "endsAt" > CURRENT_TIMESTAMP
+  THEN "endsAt"
+  ELSE NULL
+END;
+
 CREATE TYPE "SubscriptionPeriodStatus" AS ENUM ('ACTIVE', 'QUEUED', 'EXPIRED', 'CANCELLED');
 
 CREATE TABLE "subscription_periods" (
@@ -111,6 +122,22 @@ WHERE s."id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
       AND p."status" = 'ACTIVE'
       AND p."startsAt" < s."startsAt"
       AND p."endsAt" > s."createdAt"
+  );
+
+-- Restore the summary row to the still-running administrator-granted period.
+-- Its currentPeriodEndsAt is the exact start boundary of the paid weekly period.
+UPDATE "subscriptions"
+SET
+  "plan" = 'MONTHLY',
+  "startsAt" = "createdAt",
+  "currentPeriodEndsAt" = "startsAt",
+  "status" = 'ACTIVE'
+WHERE "id" = 'd9447206-264e-422a-8055-d3375b5cedb0'
+  AND EXISTS (
+    SELECT 1 FROM "subscription_periods" p
+    WHERE p."subscriptionId" = "subscriptions"."id"
+      AND p."status" = 'ACTIVE'
+      AND p."endsAt" = "subscriptions"."startsAt"
   );
 
 -- Associate the queued weekly period with its already verified payment.
