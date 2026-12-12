@@ -180,8 +180,7 @@ describe("subscription entitlement queue", () => {
     subscriptionFindUnique.mockResolvedValue(existing as never);
     subscriptionLookup.mockResolvedValue(existing as never);
     periodFindMany
-      .mockResolvedValueOnce([first, second, third, fourth] as never)
-      .mockResolvedValueOnce([second, third, fourth] as never);
+      .mockResolvedValueOnce([first, second, third, fourth] as never);
     periodUpdateMany
       .mockResolvedValueOnce({ count: 1 } as never)
       .mockResolvedValueOnce({ count: 1 } as never);
