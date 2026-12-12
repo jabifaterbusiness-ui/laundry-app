@@ -669,9 +669,13 @@ export async function renewPlatformBusinessSubscription(
     ...(correlationId !== undefined ? { correlationId } : {}),
     metadata: {
       businessName: business.name,
-      plan: subscription.plan,
-      startsAt: subscription.startsAt,
-      endsAt: subscription.endsAt,
+      plan: subscription.queuedPeriod?.plan ?? subscription.plan,
+      startsAt: subscription.queuedPeriod?.startsAt ?? subscription.startsAt,
+      endsAt: subscription.queuedPeriod?.endsAt ?? subscription.endsAt,
+      currentPlan: subscription.plan,
+      currentPeriodEndsAt: subscription.currentPeriodEndsAt,
+      totalEntitlementEndsAt: subscription.endsAt,
+      queuedPeriodStatus: subscription.queuedPeriod?.status ?? null,
     },
   });
 
