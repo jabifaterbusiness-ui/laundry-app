@@ -56,6 +56,7 @@ export async function createOrRenewSubscription(
 ) {
   const now = new Date();
   let subscription: Awaited<ReturnType<typeof prepareSubscriptionPeriod>>["subscription"] | null = null;
+  let queuedPeriod: Awaited<ReturnType<typeof prepareSubscriptionPeriod>>["period"] | null = null;
   let lastError: unknown;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -75,6 +76,7 @@ export async function createOrRenewSubscription(
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
       subscription = result.subscription;
+      queuedPeriod = result.period;
       break;
     } catch (error) {
       lastError = error;
@@ -94,7 +96,7 @@ export async function createOrRenewSubscription(
     data: { expiresAt: now },
   });
 
-  return subscription;
+  return { ...subscription, queuedPeriod };
 }
 
 export async function requireActiveSubscription(businessId: string) {
