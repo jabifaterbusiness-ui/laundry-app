@@ -54,6 +54,12 @@ export interface FinancialStatement {
     amount: number;
     type: "PROFIT" | "LOSS";
   };
+  operationalSummary: {
+    totalOrders: number;
+    completedOrders: number;
+    cancelledOrders: number;
+    completionRate: number;
+  };
   detail: {
     invoices: Array<{
       id: string;
