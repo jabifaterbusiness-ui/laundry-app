@@ -163,8 +163,8 @@ describe("sendSubscriptionPaymentConfirmationEmail", () => {
     const html = emailMock.sendEmail.mock.calls[0]?.[0]?.html ?? "";
     expect(html).toContain("Weekly");
     expect(html).toContain("queued and will start automatically");
-    expect(html).toContain("December 16, 2026");
-    expect(html).toContain("December 23, 2026");
+    expect(html).toMatch(/16 Dec 2026/);
+    expect(html).toMatch(/23 Dec 2026/);
   });
 
   it("does not send a duplicate confirmation email", async () => {
