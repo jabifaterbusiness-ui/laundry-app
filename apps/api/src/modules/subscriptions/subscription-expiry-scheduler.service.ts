@@ -1,7 +1,6 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { logger } from "../../lib/logger.js";
-import { resolveSubscriptionEntitlement } from "./subscription-entitlement-queue.service.js";
+import { resolveBusinessSubscription } from "./subscriptions.service.js";
 
 const SCHEDULER_INTERVAL_MS = 60_000;
 
@@ -23,10 +22,7 @@ export async function processExpiredSubscriptions(now = new Date()) {
   let queuedPeriodsActivated = 0;
 
   for (const { businessId } of dueBusinesses) {
-    const resolved = await prisma.$transaction(
-      (tx) => resolveSubscriptionEntitlement(tx, businessId, now),
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    const resolved = await resolveBusinessSubscription(businessId, now);
 
     if (!resolved) continue;
 
