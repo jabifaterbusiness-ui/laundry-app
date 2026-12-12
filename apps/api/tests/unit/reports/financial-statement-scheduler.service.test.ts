@@ -132,6 +132,8 @@ describe("financial statement scheduler", () => {
     address: "12 Laundry Road",
     phone: "+2348000000000",
     website: "https://laundryangel.test",
+    receiptPrimaryColor: "#123456",
+    receiptAccentColor: "#e67e22",
     financialStatementConfig: null,
   };
 
@@ -241,6 +243,10 @@ describe("financial statement scheduler", () => {
     });
 
     expect(result).toMatchObject({ recipients: 1, submitted: 1, failed: 0 });
+    expect(templateMock.renderFinancialStatementImage).toHaveBeenCalledWith(expect.objectContaining({
+      primaryColor: "#123456",
+      accentColor: "#e67e22",
+    }));
     expect(staffReportMock.sendStaffReportWhatsApp).toHaveBeenCalledWith(expect.objectContaining({
       businessId: "business-1",
       phone: "+2348012345678",
@@ -251,6 +257,47 @@ describe("financial statement scheduler", () => {
     expect(prismaMock.financialStatementDelivery.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ status: "SENT", providerMessageId: "whatsapp-statement-1" }),
     }));
+  });
+
+  it("skips custom WhatsApp delivery when platform messaging is disabled", async () => {
+    prismaMock.financialStatementRecipient.findMany.mockResolvedValue([
+      {
+        id: "recipient-wa",
+        whatsappNumber: "+2348012345678",
+        whatsappOptInAt: new Date("2026-08-01T10:00:00.000Z"),
+        whatsappOptInSource: "USER_WRITTEN",
+        user: { id: "staff-1", email: null, isActive: true },
+      },
+    ]);
+    prismaMock.whatsAppBusinessConnection.findUnique.mockResolvedValue({
+      status: "CONNECTED",
+      staffReportTemplateName: "laundry_staff_report",
+      staffReportTemplateLanguage: "en",
+    });
+    prismaMock.platformConfig.upsert.mockResolvedValueOnce({
+      id: "00000000-0000-4000-8000-000000000001",
+      allowNewBusinessRegistration: true,
+      maintenanceMode: false,
+      whatsappMessagingEnabled: false,
+      automatedNotificationsEnabled: true,
+      offlineSyncEnabled: true,
+      version: 2,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    });
+
+    const result = await sendCustomFinancialStatementNow({
+      businessId: "business-1",
+      from: "2026-08-01",
+      to: "2026-08-31",
+      actorUserId: "owner-1",
+      correlationId: "corr-wa-disabled",
+    });
+
+    expect(result).toMatchObject({ recipients: 1, submitted: 0, failed: 0 });
+    expect(templateMock.renderFinancialStatementImage).not.toHaveBeenCalled();
+    expect(staffReportMock.sendStaffReportWhatsApp).not.toHaveBeenCalled();
+    expect(prismaMock.financialStatementDelivery.upsert).not.toHaveBeenCalled();
   });
 
   it("emails a custom-period financial statement to enabled recipients using the business timezone", async () => {
