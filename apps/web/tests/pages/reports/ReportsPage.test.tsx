@@ -249,6 +249,9 @@ describe("ReportsPage", () => {
     expect(
       await screen.findByText("Gross revenue: ₦1,000,000"),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Order completion rate: 81.8%"),
+    ).toBeInTheDocument();
 
     expect(
       screen.getByText("Total Invoice Value: ₦1,000,000"),
