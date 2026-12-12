@@ -125,8 +125,7 @@ describe("subscription expiry scheduler", () => {
       updatedAt: new Date("2026-12-01T00:00:00.000Z"),
     };
     tx.subscriptionPeriod.findMany
-      .mockResolvedValueOnce([active] as never)
-      .mockResolvedValueOnce([] as never);
+      .mockResolvedValueOnce([active] as never);
     tx.subscriptionPeriod.updateMany.mockResolvedValue({ count: 1 } as never);
     tx.subscription.update.mockResolvedValue({
       id: "sub-1",
