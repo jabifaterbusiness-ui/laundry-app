@@ -203,7 +203,7 @@ export function ReportsPage() {
 
   const customOperationalDeliveryMutation = useMutation({
     mutationFn: (range: { from: string; to: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
-    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + " delivery(ies) submitted, " + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
+    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + (result.submitted === 1 ? " delivery submitted, " : " deliveries submitted, ") + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
     onError: (error: Error) => setCustomDeliveryMessage(error.message || "The operational report could not be sent to shared recipients."),
   });
 
