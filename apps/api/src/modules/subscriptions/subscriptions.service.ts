@@ -98,8 +98,31 @@ export async function createOrRenewSubscription(
 }
 
 export async function requireActiveSubscription(businessId: string) {
-  const subscription = await getBusinessSubscription(businessId);
   const now = new Date();
+  const current = await prisma.subscription.findUnique({
+    where: { businessId },
+  });
+
+  if (!current) {
+    throw new AppError("Business subscription not found", 404);
+  }
+
+  // Most requests remain on the fast path. Only a period boundary, a future
+  // start, or an expired/cancelled state needs the transactional queue resolver.
+  const currentPeriodEndsAt = current.currentPeriodEndsAt ?? current.endsAt;
+  if (
+    current.status === "ACTIVE" &&
+    current.startsAt <= now &&
+    currentPeriodEndsAt > now
+  ) {
+    return {
+      ...current,
+      currentPeriodEndsAt,
+      queuedPeriods: [],
+    };
+  }
+
+  const subscription = await getBusinessSubscription(businessId);
 
   if (subscription.startsAt > now) {
     throw new AppError(
