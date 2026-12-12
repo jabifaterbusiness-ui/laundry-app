@@ -26,7 +26,6 @@ import { prisma } from "../../src/lib/prisma.js";
 import {
   createOrRenewSubscription,
   getSubscriptionStatus,
-  getBusinessSubscription,
   requireActiveSubscription,
 } from "../../src/modules/subscriptions/subscriptions.service.js";
 
@@ -179,6 +178,7 @@ describe("subscription entitlement queue", () => {
     };
 
     subscriptionFindUnique.mockResolvedValue(existing as never);
+    subscriptionLookup.mockResolvedValue(existing as never);
     periodFindMany
       .mockResolvedValueOnce([first, second, third, fourth] as never)
       .mockResolvedValueOnce([second, third, fourth] as never);
@@ -193,7 +193,7 @@ describe("subscription entitlement queue", () => {
       currentPeriodEndsAt: secondEnd,
     } as never);
 
-    const result = await getBusinessSubscription("biz-1");
+    const result = await requireActiveSubscription("biz-1");
 
     expect(result.startsAt).toEqual(firstEnd);
     expect(result.currentPeriodEndsAt).toEqual(secondEnd);
