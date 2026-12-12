@@ -133,7 +133,7 @@ describe("verifySubscriptionPayment", () => {
           findMany: vi.fn().mockResolvedValue([]),
           updateMany: vi.fn().mockResolvedValue({ count: 0 }),
           findUnique: vi.fn().mockResolvedValue(null),
-          create: vi.fn().mockImplementation(({ data }) => ({
+          create: vi.fn().mockImplementation(({ data }: any) => ({
             id: "period-1",
             ...data,
           })),
