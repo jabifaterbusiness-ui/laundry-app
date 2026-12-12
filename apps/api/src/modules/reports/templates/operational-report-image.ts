@@ -47,7 +47,7 @@ export async function renderOperationalReportImage(input: {
     ["Active customers", report.customers.active.toLocaleString("en-NG")],
   ];
   const rowMarkup = rows.map(([label, value], index) => {
-    const y = 360 + index * 76;
+    const y = 340 + index * 66;
     return '<text x="70" y="' + y + '" font-family="Arial" font-size="27" fill="#52606d">' + escapeXml(label) + '</text>' +
       '<text x="1125" y="' + y + '" text-anchor="end" font-family="Arial" font-size="28" font-weight="bold" fill="#17202a">' + escapeXml(value) + '</text>' +
       '<line x1="70" y1="' + (y + 22) + '" x2="1130" y2="' + (y + 22) + '" stroke="#e5e7eb" stroke-width="1"/>';
