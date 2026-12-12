@@ -1,98 +1,133 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const tx = vi.hoisted(() => ({
+  subscription: {
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
+  subscriptionPeriod: {
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+  },
+}));
+
 const mocks = vi.hoisted(() => ({
-  updateMany: vi.fn(),
+  transaction: vi.fn(),
+  duePeriods: vi.fn(),
   info: vi.fn(),
   error: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
-    subscription: {
-      updateMany: mocks.updateMany,
-    },
+    $transaction: mocks.transaction,
+    subscriptionPeriod: { findMany: mocks.duePeriods },
   },
 }));
 
 vi.mock("../../src/lib/logger.js", () => ({
-  logger: {
-    info: mocks.info,
-    error: mocks.error,
-  },
+  logger: { info: mocks.info, error: mocks.error },
 }));
 
-import {
-  processExpiredSubscriptions,
-} from "../../src/modules/subscriptions/subscription-expiry-scheduler.service.js";
+import { processExpiredSubscriptions } from "../../src/modules/subscriptions/subscription-expiry-scheduler.service.js";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.transaction.mockImplementation(async (callback: any) => callback(tx as never));
+  mocks.duePeriods.mockResolvedValue([{ businessId: "biz-1" }]);
+  tx.subscription.findUnique.mockResolvedValue({
+    id: "sub-1",
+    businessId: "biz-1",
+    plan: "WEEKLY",
+    status: "ACTIVE",
+    startsAt: new Date("2026-12-01T00:00:00.000Z"),
+    endsAt: new Date("2026-12-22T00:00:00.000Z"),
+    cancelAtPeriodEnd: false,
+    cancelledAt: null,
+    cancellationReason: null,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+  });
+  tx.subscriptionPeriod.findMany.mockResolvedValue([]);
+  tx.subscriptionPeriod.updateMany.mockResolvedValue({ count: 0 });
+  tx.subscriptionPeriod.create.mockResolvedValue({ id: "period-1" });
+  tx.subscription.update.mockResolvedValue({ id: "sub-1" });
 });
 
 describe("subscription expiry scheduler", () => {
-  it("expires overdue active subscriptions that are not set to cancel at period end", async () => {
-    const now = new Date("2026-12-04T12:00:00.000Z");
-    mocks.updateMany
-      .mockResolvedValueOnce({ count: 3 })
-      .mockResolvedValueOnce({ count: 0 });
+  it("activates a queued paid period when the active period expires", async () => {
+    const now = new Date("2026-12-08T00:00:00.000Z");
+    const active = {
+      id: "period-1",
+      businessId: "biz-1",
+      subscriptionId: "sub-1",
+      plan: "WEEKLY",
+      status: "ACTIVE",
+      startsAt: new Date("2026-12-01T00:00:00.000Z"),
+      endsAt: now,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    };
+    const queued = {
+      id: "period-2",
+      businessId: "biz-1",
+      subscriptionId: "sub-1",
+      plan: "WEEKLY",
+      status: "QUEUED",
+      startsAt: now,
+      endsAt: new Date("2026-12-15T00:00:00.000Z"),
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    };
 
-    await expect(processExpiredSubscriptions(now)).resolves.toEqual({
-      subscriptionsExpired: 3,
-      subscriptionsCancelled: 0,
-    });
+    tx.subscriptionPeriod.findMany
+      .mockResolvedValueOnce([active, queued] as never)
+      .mockResolvedValueOnce([queued] as never);
+    tx.subscriptionPeriod.updateMany
+      .mockResolvedValueOnce({ count: 1 } as never)
+      .mockResolvedValueOnce({ count: 1 } as never);
 
-    expect(mocks.updateMany).toHaveBeenNthCalledWith(1, {
-      where: {
-        status: "ACTIVE",
-        endsAt: { lte: now },
-        cancelAtPeriodEnd: false,
-      },
-      data: { status: "EXPIRED" },
-    });
-    expect(mocks.updateMany).toHaveBeenNthCalledWith(2, {
-      where: {
-        status: "ACTIVE",
-        endsAt: { lte: now },
-        cancelAtPeriodEnd: true,
-      },
-      data: { status: "CANCELLED", cancelledAt: now },
+    const result = await processExpiredSubscriptions(now);
+
+    expect(result.queuedPeriodsActivated).toBe(1);
+    expect(result.subscriptionsExpired).toBe(0);
+    expect(tx.subscriptionPeriod.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { id: "period-2", status: "QUEUED" },
+      data: { status: "ACTIVE" },
     });
   });
 
-  it("marks subscriptions cancelled when their paid period ends after cancellation was requested", async () => {
-    const now = new Date("2026-12-04T12:00:00.000Z");
-    mocks.updateMany
-      .mockResolvedValueOnce({ count: 0 })
-      .mockResolvedValueOnce({ count: 2 });
+  it("terminates a subscription when its final paid period expires and no queue remains", async () => {
+    const now = new Date("2026-12-08T00:00:00.000Z");
+    const active = {
+      id: "period-1",
+      businessId: "biz-1",
+      subscriptionId: "sub-1",
+      plan: "WEEKLY",
+      status: "ACTIVE",
+      startsAt: new Date("2026-12-01T00:00:00.000Z"),
+      endsAt: now,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    };
+    tx.subscriptionPeriod.findMany
+      .mockResolvedValueOnce([active] as never)
+      .mockResolvedValueOnce([] as never);
+    tx.subscriptionPeriod.updateMany.mockResolvedValue({ count: 1 } as never);
+    tx.subscription.update.mockResolvedValue({
+      id: "sub-1",
+      status: "EXPIRED",
+    } as never);
 
-    await expect(processExpiredSubscriptions(now)).resolves.toEqual({
-      subscriptionsExpired: 0,
-      subscriptionsCancelled: 2,
+    const result = await processExpiredSubscriptions(now);
+
+    expect(result.subscriptionsExpired).toBe(1);
+    expect(result.queuedPeriodsActivated).toBe(0);
+    expect(tx.subscription.update).toHaveBeenCalledWith({
+      where: { id: "sub-1" },
+      data: expect.objectContaining({ status: "EXPIRED" }),
     });
-    expect(mocks.updateMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      where: expect.objectContaining({ cancelAtPeriodEnd: true }),
-      data: { status: "CANCELLED", cancelledAt: now },
-    }));
-  });
-
-  it("reports zero when no subscriptions are overdue", async () => {
-    mocks.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(
-      processExpiredSubscriptions(new Date("2026-12-04T12:00:00.000Z")),
-    ).resolves.toEqual({
-      subscriptionsExpired: 0,
-      subscriptionsCancelled: 0,
-    });
-
-    expect(mocks.updateMany).toHaveBeenCalledTimes(2);
-  });
-
-  it("propagates database errors for the scheduler wrapper to log", async () => {
-    mocks.updateMany.mockRejectedValue(new Error("Database unavailable"));
-
-    await expect(processExpiredSubscriptions()).rejects.toThrow(
-      "Database unavailable",
-    );
   });
 });
