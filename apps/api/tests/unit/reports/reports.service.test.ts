@@ -212,6 +212,11 @@ describe("reports.service", () => {
       },
     ]);
 
+    mocks.orderCount
+      .mockResolvedValueOnce(12)
+      .mockResolvedValueOnce(8)
+      .mockResolvedValueOnce(2);
+
     const result = await getDashboardReport(
       {
         businessId: "business-1",
@@ -221,6 +226,12 @@ describe("reports.service", () => {
       { from, to },
     );
 
+    expect(result.orders).toEqual({
+      total: 12,
+      completed: 8,
+      cancelled: 2,
+      completionRate: 80,
+    });
     expect(result.invoices.total).toBe(2);
     expect(result.invoices.totalAmount).toBe(600000);
     expect(result.invoices.collectedAmount).toBe(425000);
