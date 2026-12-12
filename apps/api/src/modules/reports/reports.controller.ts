@@ -210,7 +210,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
     ["Total orders", report.orders.total],
     ["Completed orders", report.orders.completed],
     ["Cancelled orders", report.orders.cancelled],
-    ["Order completion rate (%)", report.orders.completionRate],
+    ["Order completion rate", report.orders.completionRate.toFixed(1) + "%"],
     ["Total invoices", report.invoices.total],
     ["Total invoice value", report.invoices.totalAmount],
     ["Outstanding invoice balance", report.invoices.outstandingAmount],
@@ -250,7 +250,7 @@ export async function emailAnnualOperationalReport(req: Request, res: Response) 
     ["Total orders", report.operationalSummary.totalOrders],
     ["Completed orders", report.operationalSummary.completedOrders],
     ["Cancelled orders", report.operationalSummary.cancelledOrders],
-    ["Order completion rate (%)", report.operationalSummary.completionRate],
+    ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
   ];
   for (const month of report.monthlyTrend) {
     rows.push([month.month + " — revenue", month.netRevenue]);
