@@ -90,6 +90,7 @@ export interface FinancialStatement {
     }>;
   };
   counts: {
+    orders: number;
     invoices: number;
     refunds: number;
     recognizedExpenses: number;
