@@ -278,6 +278,8 @@ describe("FinancePage", () => {
     expect((await screen.findAllByText("Payments received")).length).toBeGreaterThan(0);
     expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("Total outstanding invoices")).toBeInTheDocument();
+    expect(screen.getByText("Net revenue")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Operational context" })).not.toBeInTheDocument();
     expect(screen.getAllByText("₦45,000.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₦125,000.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₦120,000.00").length).toBeGreaterThan(0);
