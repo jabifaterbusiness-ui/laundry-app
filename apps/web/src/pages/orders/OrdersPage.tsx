@@ -93,7 +93,7 @@ function parseReadyTimeInput(value: string, format: ReadyTimeFormat): string | n
 }
 
 function statusLabel(status: OrderStatus) {
-  return status.replaceAll("_", " ");
+  return status === "RECEIVED" ? "Drop-off / Received Order" : status.replaceAll("_", " ");
 }
 
 export function OrdersPage() {
@@ -2221,7 +2221,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       {hasDailyReportFilter && reportDate ? (
         <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "12px 0", padding: 12, borderRadius: 10, background: "#fdf2f8", color: "#831843" }}>
           <span>
-            Showing {reportMetric === "pickups" ? "all orders picked up" : "all orders received"} on {new Date(`${reportDate}T00:00:00`).toLocaleDateString()}.
+            Showing {reportMetric === "pickups" ? "all orders picked up" : "all drop-offs / received orders"} on {new Date(`${reportDate}T00:00:00`).toLocaleDateString()}.
           </span>
           <button type="button" onClick={() => navigate("/orders", { replace: true })}>Clear report filter</button>
         </div>
@@ -2246,7 +2246,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           {[
             {
               id: "received" as const,
-              title: "Received",
+              title: "Drop-off / Received Order",
               count: receivedOrders.length,
             },
             {
