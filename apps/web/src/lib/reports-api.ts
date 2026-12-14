@@ -52,6 +52,7 @@ export interface DashboardReport {
   payments: {
     received: number;
     accountCredits: number;
+    accountApplied: number;
     refunded: number;
     netReceived: number;
     byMethod: { CASH: number; POS: number; TRANSFER: number; PAY_FROM_ACCOUNT: number };
