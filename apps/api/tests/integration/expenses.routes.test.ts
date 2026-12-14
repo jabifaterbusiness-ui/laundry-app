@@ -135,6 +135,8 @@ const expenseFixture = {
   incurredAt: new Date("2026-09-10T00:00:00.000Z"),
   recognizedAt: null,
   recognizedById: null,
+  paidAt: null,
+  paidById: null,
   createdById: "user-owner-a",
   approvedById: null,
   approvedAt: null,
@@ -544,6 +546,8 @@ describe("Expenses routes - recognition", () => {
       status: "APPROVED",
       recognizedAt: new Date("2026-09-15T10:00:00.000Z"),
       recognizedById: "user-owner-a",
+      paidAt: new Date("2026-09-15T10:00:00.000Z"),
+      paidById: "user-owner-a",
     } as never);
 
     const res = await request(app)
@@ -566,7 +570,7 @@ describe("Expenses routes - recognition", () => {
 
     expect(auditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: "expense.recognized",
+        action: "expense.paid",
         entityId: EXPENSE_A,
       }),
     );
@@ -584,11 +588,11 @@ describe("Expenses routes - recognition", () => {
     expect(expenseUpdate).not.toHaveBeenCalled();
   });
 
-  it("does not recognize an already recognized expense", async () => {
+  it("does not mark an already paid expense again", async () => {
     expenseFindFirst.mockResolvedValue({
       ...expenseFixture,
       status: "APPROVED",
-      recognizedAt: new Date("2026-09-15T10:00:00.000Z"),
+      paidAt: new Date("2026-09-15T10:00:00.000Z"),
     } as never);
 
     const res = await request(app)
@@ -606,7 +610,7 @@ describe("Expenses routes - voiding", () => {
     expenseFindFirst.mockResolvedValue({
       ...expenseFixture,
       status: "APPROVED",
-      recognizedAt: new Date("2026-09-15T10:00:00.000Z"),
+      paidAt: new Date("2026-09-15T10:00:00.000Z"),
     } as never);
 
     expenseUpdate.mockResolvedValue({
