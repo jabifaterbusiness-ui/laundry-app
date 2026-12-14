@@ -236,6 +236,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
     ["Collected against invoices", report.invoices.collectedAmount],
     ["Collection rate (%)", report.invoices.collectionRate],
     ["Payments received", report.payments.received],
+    ["Customer account funding included", report.payments.accountCredits],
     ["Refunds paid", report.payments.refunded],
     ["Net payments retained", report.payments.netReceived],
     ["Garments picked up", report.pickup.pickedUpCount],
