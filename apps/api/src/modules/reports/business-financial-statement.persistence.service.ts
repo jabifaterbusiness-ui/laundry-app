@@ -66,6 +66,7 @@ export async function generateBusinessFinancialStatement(
       salaryExpense: report.expenses.salary,
       totalExpenses: report.expenses.total,
       profitOrLoss: report.profitOrLoss.amount,
+      outstandingInvoiceAmount: report.totalOutstandingInvoices,
       generatedAt: new Date(),
     },
   });
