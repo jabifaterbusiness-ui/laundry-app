@@ -93,13 +93,14 @@ function exportFinancialStatement(
     { section: "Business", item: "Logo URL", value: business?.logoUrl ?? "" },
     { section: "Period", item: "From", value: statement.period.from },
     { section: "Period", item: "To", value: statement.period.to },
-    { section: "Revenue", item: "Gross invoiced", value: statement.revenue.grossInvoiced },
+    { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds", value: statement.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
     { section: "Expenses", item: "Explicit expenses", value: statement.expenses.explicit },
     { section: "Expenses", item: "Salary", value: statement.expenses.salary },
     { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
     { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
+    { section: "Outstanding invoices", item: "Total outstanding invoices", value: statement.totalOutstandingInvoices },
     { section: "Operational context", item: "Total orders", value: statement.operationalSummary.totalOrders },
     { section: "Operational context", item: "Completed orders", value: statement.operationalSummary.completedOrders },
     { section: "Operational context", item: "Cancelled orders", value: statement.operationalSummary.cancelledOrders },
@@ -109,6 +110,9 @@ function exportFinancialStatement(
   for (const [category, amount] of Object.entries(statement.expenses.byCategory)) {
     rows.push({ section: "Expense category", item: label(category), value: amount });
   }
+  for (const invoice of statement.detail.outstandingInvoices) {
+    rows.push({ section: "Outstanding invoice", item: invoice.invoiceNumber, value: invoice.amount });
+  }
   for (const invoice of statement.detail.invoices) {
     rows.push({ section: "Invoice", item: invoice.invoiceNumber, value: invoice.amount });
   }
@@ -116,10 +120,10 @@ function exportFinancialStatement(
     rows.push({ section: "Refund", item: refund.invoiceId, value: refund.amount });
   }
   for (const expense of statement.detail.recognizedExpenses) {
-    rows.push({ section: "Recognized expense", item: expense.description || label(expense.category), value: expense.amount });
+    rows.push({ section: "Paid expense", item: expense.description || label(expense.category), value: expense.amount });
   }
   for (const payroll of statement.detail.finalizedPayroll) {
-    rows.push({ section: "Finalized payroll", item: payroll.employeeId, value: payroll.grossPay });
+    rows.push({ section: "Salary payment", item: payroll.employeeId, value: payroll.grossPay });
   }
 
   const title = `${business?.name ?? "LaundryAngel"} Financial Statement — ${from} to ${to}`;
@@ -593,7 +597,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       <header>
         <h1>Finance</h1>
         <p>
-          Financial performance, recognized expenses, and expense approvals for
+          Cash received, refunds, paid expenses, and financial performance for
           the selected branch.
         </p>
         {businessBranding && (
@@ -647,8 +651,8 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
           <div className="finance-kpi-grid">
             <article className="finance-kpi finance-kpi-revenue">
-              <h3>Gross invoiced</h3>
-              <strong>{formatMoney(statement.revenue.grossInvoiced)}</strong>
+              <h3>Payments received</h3>
+              <strong>{formatMoney(statement.revenue.grossPaymentsReceived)}</strong>
             </article>
 
             <article className="finance-kpi finance-kpi-refunds">
@@ -672,6 +676,11 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 {formatMoney(statement.profitOrLoss.amount)}{" "}
                 {label(statement.profitOrLoss.type)}
               </strong>
+            </article>
+
+            <article className="finance-kpi finance-kpi-outstanding">
+              <h3>Total outstanding invoices</h3>
+              <strong>{formatMoney(statement.totalOutstandingInvoices)}</strong>
             </article>
           </div>
 
@@ -725,7 +734,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             <tbody>
               {Object.entries(statement.expenses.byCategory).length === 0 ? (
                 <tr>
-                  <td colSpan={2}>No recognized expenses in this period.</td>
+                  <td colSpan={2}>No paid expenses in this period.</td>
                 </tr>
               ) : (
                 Object.entries(statement.expenses.byCategory).map(
@@ -1361,7 +1370,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 <th>Description</th>
                 <th>Amount</th>
                 <th>Status</th>
-                <th>Recognized</th>
+                <th>Paid</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -1373,7 +1382,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   <td>{expense.description}</td>
                   <td>{formatMoney(expense.amount)}</td>
                   <td>{label(expense.status)}</td>
-                  <td>{formatDateTime(expense.recognizedAt)}</td>
+                  <td>{formatDateTime(expense.paidAt)}</td>
                   <td>
                     {expense.status === "PENDING" && canApproveExpense && (
                       <>
@@ -1414,7 +1423,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     )}
 
                     {expense.status === "APPROVED" &&
-                      !expense.recognizedAt &&
+                      !expense.paidAt &&
                       canRecognizeExpense && (
                         <button
                           type="button"
@@ -1428,7 +1437,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                             )
                           }
                         >
-                          Recognize
+                          Mark paid
                         </button>
                       )}
 
