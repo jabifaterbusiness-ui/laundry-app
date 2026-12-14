@@ -248,7 +248,7 @@ describe("globalSearch", () => {
         type: "ORDER",
         id: "latest-order",
         title: "Order #00005",
-        subtitle: "Aaron Daniel · RECEIVED",
+        subtitle: "Aaron Daniel · Drop-off / Received Order",
         href: "/orders?orderId=latest-order",
       },
     ]);
