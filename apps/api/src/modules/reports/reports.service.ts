@@ -258,6 +258,10 @@ export async function getDashboardReport(
   );
 
   const customerAccountCredits = accountCredits.reduce((sum, credit) => sum + credit.amount, 0);
+  const customerAccountApplied = periodPayments.reduce(
+    (sum, payment) => sum + (payment.type === "PAYMENT" && payment.method === "PAY_FROM_ACCOUNT" ? payment.amount : 0),
+    0,
+  );
   const grossReceived = periodPayments.reduce(
     (sum, payment) =>
       sum + (payment.type === "PAYMENT" && payment.method !== "PAY_FROM_ACCOUNT" ? payment.amount : 0),
@@ -424,6 +428,7 @@ export async function getDashboardReport(
     payments: {
       received: grossReceived,
       accountCredits: customerAccountCredits,
+      accountApplied: customerAccountApplied,
       refunded: refundAmount,
       netReceived: grossReceived - refundAmount,
       byMethod,
