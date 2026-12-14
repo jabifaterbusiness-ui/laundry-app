@@ -41,7 +41,7 @@ export async function renderFinancialStatementImage(input: {
   const outstandingIndex = profitIndex + 1;
   const rows: Array<[string, string]> = [
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
-    ["Refunds", money(report.revenue.refunds, input.currencyCode)],
+    ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
     ["Gross profit", money(report.revenue.netRevenue, input.currencyCode)],
     ...expenseRows,
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
