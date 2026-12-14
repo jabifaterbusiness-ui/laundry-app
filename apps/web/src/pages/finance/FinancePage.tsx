@@ -650,6 +650,62 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       )}
 
       {statement && canViewReports && (
+        <section className="finance-section finance-statement-section" aria-labelledby="finance-statement-heading">
+          <h2 id="finance-statement-heading">Cash-basis financial statement</h2>
+          <p>Period: {formatDate(statement.period.from)} to {formatDate(statement.period.to)}</p>
+          <div className="finance-table-wrap">
+            <table className="finance-table">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>Payments received</th>
+                  <td>{formatMoney(statement.revenue.grossPaymentsReceived)}</td>
+                </tr>
+                <tr>
+                  <th>Refunds paid</th>
+                  <td>({formatMoney(statement.revenue.refunds)})</td>
+                </tr>
+                <tr>
+                  <th>Net revenue</th>
+                  <td><strong>{formatMoney(statement.revenue.netRevenue)}</strong></td>
+                </tr>
+                <tr>
+                  <th colSpan={2}>Expenses</th>
+                </tr>
+                {Object.entries(statement.expenses.byCategory).length === 0 ? (
+                  <tr><td colSpan={2}>No paid expenses in this period.</td></tr>
+                ) : (
+                  Object.entries(statement.expenses.byCategory).map(([category, amount]) => (
+                    <tr key={category}>
+                      <td>{label(category)}</td>
+                      <td>{formatMoney(amount)}</td>
+                    </tr>
+                  ))
+                )}
+                <tr>
+                  <th>Total expenses</th>
+                  <td><strong>{formatMoney(statement.expenses.total)}</strong></td>
+                </tr>
+                <tr>
+                  <th>Profit / Loss</th>
+                  <td><strong>{formatMoney(statement.profitOrLoss.amount)} ({label(statement.profitOrLoss.type)})</strong></td>
+                </tr>
+                <tr className="finance-total-outstanding">
+                  <th>TOTAL OUTSTANDING INVOICES</th>
+                  <td><strong>{formatMoney(statement.totalOutstandingInvoices)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {statement && canViewReports && (
         <section className="finance-section finance-overview-section" aria-labelledby="finance-overview-heading">
           <h2 id="finance-overview-heading">Financial overview</h2>
 
@@ -720,39 +776,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </button>
           )}
           {statementDeliveryMessage && <p role="status">{statementDeliveryMessage}</p>}
-        </section>
-      )}
-
-      {statement && canViewReports && (
-        <section className="finance-section finance-breakdown-section" aria-labelledby="finance-breakdown-heading">
-          <h2 id="finance-breakdown-heading">Expense breakdown</h2>
-
-          <div className="finance-table-wrap">
-            <table className="finance-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(statement.expenses.byCategory).length === 0 ? (
-                <tr>
-                  <td colSpan={2}>No paid expenses in this period.</td>
-                </tr>
-              ) : (
-                Object.entries(statement.expenses.byCategory).map(
-                  ([key, value]) => (
-                    <tr key={key}>
-                      <td>{label(key)}</td>
-                      <td>{formatMoney(value)}</td>
-                    </tr>
-                  ),
-                )
-              )}
-            </tbody>
-            </table>
-          </div>
         </section>
       )}
 
