@@ -37,7 +37,6 @@ export async function sendCustomOperationalReportController(req: Request, res: R
   if (!req.user) throw new AppError("Authentication required", 401);
   const businessId = requireBusinessId(req);
   if (!req.branchId) throw new AppError("A valid branch context is required", 400);
-  const parsed = reportDateRangeSchema.parse(req.body);
   const hasFrom = typeof req.body.from === "string" && req.body.from.length > 0;
   const hasTo = typeof req.body.to === "string" && req.body.to.length > 0;
   if (hasFrom !== hasTo) {
