@@ -165,6 +165,7 @@ describe("financial statement scheduler", () => {
       amount: 45000,
       type: "PROFIT",
     },
+    totalOutstandingInvoices: 25000,
     operationalSummary: {
       totalOrders: 12,
       completedOrders: 8,
@@ -174,6 +175,8 @@ describe("financial statement scheduler", () => {
     branchSummary: {},
     detail: {
       invoices: [],
+      payments: [],
+      outstandingInvoices: [],
       refunds: [],
       recognizedExpenses: [],
       finalizedPayroll: [],
