@@ -51,6 +51,7 @@ export interface DashboardReport {
   };
   payments: {
     received: number;
+    accountCredits: number;
     refunded: number;
     netReceived: number;
     byMethod: { CASH: number; POS: number; TRANSFER: number; PAY_FROM_ACCOUNT: number };
@@ -192,6 +193,7 @@ export interface TodaysReport {
   payments: {
     transactionCount: number;
     amountReceived: number;
+    accountCredits: number;
     refundAmount: number;
     netCollected: number;
   };
