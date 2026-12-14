@@ -42,7 +42,7 @@ describe("generateBusinessFinancialStatement", () => {
         to,
       },
       revenue: {
-        grossInvoiced: 150000,
+        grossPaymentsReceived: 150000,
         refunds: 10000,
         netRevenue: 140000,
       },
