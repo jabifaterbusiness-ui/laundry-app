@@ -230,8 +230,10 @@ describe("ReportsPage", () => {
     expect(screen.getAllByText("Unpaid Invoice Balance: ₦40,000")).toHaveLength(2);
     expect(screen.getByText("Payments Received: ₦90,000")).toBeInTheDocument();
     expect(screen.getByText("Actual payments collected against invoices")).toBeInTheDocument();
-    expect(screen.getByText("Refunds Issued: ₦5,000")).toBeInTheDocument();
+    expect(screen.getByText("Refunds Paid: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Net Payments Retained: ₦85,000")).toBeInTheDocument();
+    expect(screen.getByText("Customer account funding: ₦5,000")).toBeInTheDocument();
+    expect(screen.getByText("Customer account applied to invoices: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Cash: ₦50,000")).toBeInTheDocument();
     expect(screen.getByText("POS: ₦25,000")).toBeInTheDocument();
     expect(screen.getByText("Total approved expenses: ₦40,000")).toBeInTheDocument();
