@@ -94,7 +94,7 @@ describe("AppShell", () => {
 
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Customers" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Drop-offs / Orders" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Drop-offs / Received Orders" })).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Invoices & Receipts" }),
     ).toBeInTheDocument();
@@ -283,7 +283,7 @@ describe("AppShell", () => {
   it("highlights the active navigation item", () => {
     renderShell("/orders");
 
-    const ordersLink = screen.getByRole("link", { name: "Drop-offs / Orders" });
+    const ordersLink = screen.getByRole("link", { name: "Drop-offs / Received Orders" });
 
     expect(ordersLink).toHaveStyle({
       fontWeight: "700",
