@@ -445,7 +445,7 @@ export function ReportsPage() {
               Refunds issued: {formatMoney(annualReportQuery.data.revenue.refunds)}
             </p>
             <p>
-              Net revenue:{" "}
+              Gross profit:{" "}
               {formatMoney(annualReportQuery.data.revenue.netRevenue)}
             </p>
             <div aria-label="Expenses">
