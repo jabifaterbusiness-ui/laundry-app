@@ -79,6 +79,7 @@ export async function getFinancialStatement(
         amount: true,
         type: true,
         method: true,
+        branchId: true,
         createdAt: true,
       },
       orderBy: { createdAt: "asc" },
