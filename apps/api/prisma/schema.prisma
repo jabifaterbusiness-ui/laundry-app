@@ -2824,6 +2824,7 @@ model FinancialStatement {
   salaryExpense    Int
   totalExpenses    Int
   profitOrLoss     Int
+  outstandingInvoiceAmount Int @default(0)
 
   generatedAt DateTime @default(now())
 
