@@ -57,9 +57,11 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
     { section: "Invoices", item: "Collected amount", value: report.invoices.collectedAmount },
     { section: "Invoices", item: "Collection rate (%)", value: report.invoices.collectionRate },
     { section: "Payments", item: "Received", value: report.payments.received },
+    { section: "Payments", item: "Customer account funding", value: report.payments.accountCredits },
+    { section: "Payments", item: "Customer account applied to invoices", value: report.payments.accountApplied },
     { section: "Payments", item: "Refunded", value: report.payments.refunded },
     { section: "Payments", item: "Net received", value: report.payments.netReceived },
-    ...Object.entries(report.payments.byMethod).map(([method, amount]) => ({ section: "Payments by method", item: method, value: amount })),
+    ...Object.entries(report.payments.byMethod).filter(([method]) => method !== "PAY_FROM_ACCOUNT").map(([method, amount]) => ({ section: "Payments by method", item: method, value: amount })),
     { section: "Expenses", item: "Recognized approved expenses", value: report.expenses.total },
     ...report.expenses.items.map((expense) => ({ section: "Expenses", item: expense.description + " (" + expense.category + ")", value: expense.amount })),
     { section: "Pickup", item: "Picked up garments", value: report.pickup.pickedUpCount },
@@ -646,7 +648,8 @@ export function ReportsPage() {
               <li>Cash: {formatMoney(report.payments.byMethod.CASH)}</li>
               <li>POS: {formatMoney(report.payments.byMethod.POS)}</li>
               <li>Bank transfer: {formatMoney(report.payments.byMethod.TRANSFER)}</li>
-              <li>Customer account: {formatMoney(report.payments.byMethod.PAY_FROM_ACCOUNT)}</li>
+              <li>Customer account funding: {formatMoney(report.payments.accountCredits)}</li>
+              <li>Customer account applied to invoices: {formatMoney(report.payments.accountApplied)}</li>
             </ul>
           </section>
 
