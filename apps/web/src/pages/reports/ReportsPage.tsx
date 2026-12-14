@@ -73,6 +73,7 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
   for (const insight of report.managementInsights) {
     rows.push({ section: "Management insight", item: insight, value: "" });
   }
+  rows.push({ section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: report.collection.yearEndOutstandingAmount });
   const from = report.period.from?.slice(0, 10) ?? "all";
   const to = report.period.to?.slice(0, 10) ?? "data";
   downloadExcelXml(
@@ -111,7 +112,6 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
   rows.push({ section: "Operational completion", item: "Completed orders", value: report.operationalSummary.completedOrders });
   rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
   rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
-  rows.push({ section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: report.collection.yearEndOutstandingAmount });
   for (const month of report.monthlyTrend) {
     rows.push({ section: "Monthly trend", item: `${month.month} revenue`, value: month.netRevenue });
     rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
