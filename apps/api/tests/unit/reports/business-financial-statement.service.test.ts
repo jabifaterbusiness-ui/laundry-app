@@ -4,6 +4,7 @@ const prismaMock = vi.hoisted(() => ({
   order: { count: vi.fn() },
   invoice: { findMany: vi.fn() },
   payment: { findMany: vi.fn() },
+  customerAccountTransaction: { findMany: vi.fn() },
   expense: { findMany: vi.fn() },
   payrollPayment: { findMany: vi.fn() },
 }));
@@ -23,6 +24,7 @@ describe("getBusinessFinancialStatement cash basis", () => {
     prismaMock.order.count.mockResolvedValueOnce(12).mockResolvedValueOnce(8).mockResolvedValueOnce(2);
     prismaMock.invoice.findMany.mockResolvedValue([]);
     prismaMock.payment.findMany.mockResolvedValue([]);
+    prismaMock.customerAccountTransaction.findMany.mockResolvedValue([]);
     prismaMock.expense.findMany.mockResolvedValue([]);
     prismaMock.payrollPayment.findMany.mockResolvedValue([]);
   });
@@ -90,6 +92,9 @@ describe("getBusinessFinancialStatement cash basis", () => {
     }));
     expect(prismaMock.payment.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ businessId: "business-1", branchId: "branch-a" }),
+    }));
+    expect(prismaMock.customerAccountTransaction.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ businessId: "business-1", branchId: "branch-a", type: "CREDIT" }),
     }));
     expect(prismaMock.expense.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ businessId: "business-1", branchId: "branch-a" }),
