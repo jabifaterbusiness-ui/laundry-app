@@ -104,7 +104,7 @@ export function renderFinancialStatementEmail(input: {
       </table>
 
       <p style="margin-top:28px;color:#667085;font-size:12px">
-        This statement is generated from recognized accounting records for the business-wide reporting period.
+        This cash-basis statement uses posted customer payments and refunds, paid approved expenses, and posted payroll disbursements for the business-wide reporting period.
       </p>
     </div>
   </body>
