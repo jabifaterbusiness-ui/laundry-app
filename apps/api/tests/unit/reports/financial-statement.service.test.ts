@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   orderCount: vi.fn(),
   invoiceFindMany: vi.fn(),
   paymentFindMany: vi.fn(),
+  accountCreditFindMany: vi.fn(),
   expenseFindMany: vi.fn(),
   payrollPaymentFindMany: vi.fn(),
 }));
@@ -13,6 +14,7 @@ vi.mock("../../../src/lib/prisma.js", () => ({
     order: { count: mocks.orderCount },
     invoice: { findMany: mocks.invoiceFindMany },
     payment: { findMany: mocks.paymentFindMany },
+    customerAccountTransaction: { findMany: mocks.accountCreditFindMany },
     expense: { findMany: mocks.expenseFindMany },
     payrollPayment: { findMany: mocks.payrollPaymentFindMany },
   },
@@ -31,6 +33,7 @@ describe("getFinancialStatement cash basis", () => {
     mocks.orderCount.mockResolvedValueOnce(12).mockResolvedValueOnce(8).mockResolvedValueOnce(2);
     mocks.invoiceFindMany.mockResolvedValue([]);
     mocks.paymentFindMany.mockResolvedValue([]);
+    mocks.accountCreditFindMany.mockResolvedValue([]);
     mocks.expenseFindMany.mockResolvedValue([]);
     mocks.payrollPaymentFindMany.mockResolvedValue([]);
   });
@@ -111,6 +114,20 @@ describe("getFinancialStatement cash basis", () => {
     expect(report.totalOutstandingInvoices).toBe(20000);
     expect(report.detail.outstandingInvoices).toEqual([
       expect.objectContaining({ id: "unpaid", invoiceNumber: "000099", amount: 20000 }),
+    ]);
+  });
+
+  it("counts customer-account funding once and excludes later account-funded invoice settlement", async () => {
+    mocks.paymentFindMany.mockResolvedValue([
+      { id: "account-settlement", invoiceId: "invoice-1", amount: 10000, type: "PAYMENT", method: "PAY_FROM_ACCOUNT", createdAt: new Date("2026-09-12T10:00:00Z") },
+    ]);
+    mocks.accountCreditFindMany.mockResolvedValue([
+      { id: "account-credit", branchId: "branch-1", amount: 10000, createdAt: new Date("2026-09-10T10:00:00Z") },
+    ]);
+    const report = await getFinancialStatement({ businessId: "business-1", branchId: "branch-1" }, range);
+    expect(report.revenue.grossPaymentsReceived).toBe(10000);
+    expect(report.detail.payments).toEqual([
+      expect.objectContaining({ id: "account-credit", source: "CUSTOMER_ACCOUNT_CREDIT", amount: 10000 }),
     ]);
   });
 
