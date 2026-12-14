@@ -361,6 +361,10 @@ export async function voidExpense({
     throw new AppError("Expense not found", 404);
   }
 
+  if (expense.paidAt) {
+    throw new AppError("A paid expense cannot be voided because it is part of the cash-basis statement. Record a separate correction instead.", 422);
+  }
+
   if (
     expense.status !== ExpenseStatus.APPROVED &&
     expense.status !== ExpenseStatus.REJECTED &&
