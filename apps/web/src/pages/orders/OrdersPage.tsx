@@ -93,7 +93,7 @@ function parseReadyTimeInput(value: string, format: ReadyTimeFormat): string | n
 }
 
 function statusLabel(status: OrderStatus) {
-  return status.replaceAll("_", " ");
+  return status === "RECEIVED" ? "Drop-off / Received Order" : status.replaceAll("_", " ");
 }
 
 export function OrdersPage() {
@@ -193,7 +193,7 @@ useEffect(() => {
 
   // Keep page-level UI state synchronized with the selected
   // customer workspace. Workspace mode, rather than activeOrder
-  // being null, determines whether this workspace is in New Order
+  // being null, determines whether this workspace is in New Drop-off / Received Order
   // or Order Management mode.
   useEffect(() => {
     if (!activeWorkspace) {
@@ -619,7 +619,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           ? error.message
           : error instanceof OfflineSyncStorageError
             ? error.message
-          : "Unable to create order. Please try again.",
+          : "Unable to record the drop-off / received order. Please try again.",
       );
     },
   });
@@ -1562,7 +1562,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     const newOrderContent = showOrderForm ? (
 
         <section aria-labelledby="new-order-heading">
-          <h2 id="new-order-heading">Order Details</h2>
+          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "Drop-off / Received Order Details" : "Order Details"}</h2>
           <form onSubmit={submitOrder} onChange={() => markOrderFormDirty(true)}>
             <div>
               <div>
@@ -2109,7 +2109,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                   ? "Creating..."
                   : activeWorkspace?.mode === "edit"
                     ? "Save Invoice Changes"
-                    : "Create order"}
+                    : "Record drop-off / received order"}
             </button>
 
             <button type="button" onClick={closeForm}>
@@ -2121,7 +2121,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
   return (
     <main>
-      <h1>{isOrderManagementRoute ? "ORDER MANAGEMENT" : "Orders"}</h1>
+      <h1>{isOrderManagementRoute ? "ORDER MANAGEMENT" : "Drop-offs / Received Orders"}</h1>
       {orderNotice ? <p role="status">{orderNotice}</p> : null}
       {isOrderManagementRoute ? (activeWorkspace ? (
         <>
@@ -2191,7 +2191,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           ) : (
             <>
               <p>No customer or order is currently open in Order Management.</p>
-              {canCreateOrder ? <button type="button" onClick={openCreate}>New Order</button> : null}
+              {canCreateOrder ? <button type="button" onClick={openCreate}>New Drop-off / Received Order</button> : null}
             </>
           )}
         </section>
@@ -2213,7 +2213,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       {canCreateOrder ? (
         <div>
           <button type="button" onClick={openCreate}>
-            New Order
+            New Drop-off / Received Order
           </button>
         </div>
       ) : null}
@@ -2221,7 +2221,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       {hasDailyReportFilter && reportDate ? (
         <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "12px 0", padding: 12, borderRadius: 10, background: "#fdf2f8", color: "#831843" }}>
           <span>
-            Showing {reportMetric === "pickups" ? "all orders picked up" : "all orders received"} on {new Date(`${reportDate}T00:00:00`).toLocaleDateString()}.
+            Showing {reportMetric === "pickups" ? "all orders picked up" : "all drop-offs / received orders"} on {new Date(`${reportDate}T00:00:00`).toLocaleDateString()}.
           </span>
           <button type="button" onClick={() => navigate("/orders", { replace: true })}>Clear report filter</button>
         </div>
@@ -2246,7 +2246,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           {[
             {
               id: "received" as const,
-              title: "Received",
+              title: "Drop-off / Received Order",
               count: receivedOrders.length,
             },
             {

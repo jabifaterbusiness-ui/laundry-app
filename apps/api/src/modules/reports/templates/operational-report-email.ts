@@ -53,12 +53,12 @@ export function renderOperationalReportEmail(input: {
     escapeHtml(input.branchName) + ' — Operational Report</h2><p>' + escapeHtml(input.periodLabel) + '</p>' +
     '<p style="font-size:12px">' + contacts.map(escapeHtml).join(" | ") + '</p></header><section style="padding:24px">' +
     '<h2>Operational summary</h2><table style="width:100%;border-collapse:collapse"><tbody>' +
-    '<tr><td>Orders</td><td style="text-align:right">' + input.report.orders.total.toLocaleString() + '</td></tr>' +
+    '<tr><td>Drop-offs / received orders</td><td style="text-align:right">' + input.report.orders.total.toLocaleString() + '</td></tr>' +
     '<tr><td>Invoices issued</td><td style="text-align:right">' + input.report.invoices.total.toLocaleString() + '</td></tr>' +
     '<tr><td>Invoice value</td><td style="text-align:right">' + money(input.report.invoices.totalAmount, input.currencyCode) + '</td></tr>' +
     '<tr><td>Collected</td><td style="text-align:right">' + money(input.report.invoices.collectedAmount, input.currencyCode) + '</td></tr>' +
     '<tr><td>Outstanding</td><td style="text-align:right">' + money(input.report.invoices.outstandingAmount, input.currencyCode) + '</td></tr>' +
-    '<tr><td>Refunds</td><td style="text-align:right">' + money(input.report.payments.refunded, input.currencyCode) + '</td></tr>' +
+    '<tr><td>Refunds paid</td><td style="text-align:right">' + money(input.report.payments.refunded, input.currencyCode) + '</td></tr>' +
     '<tr><td>Net payments received</td><td style="text-align:right">' + money(input.report.payments.netReceived, input.currencyCode) + '</td></tr>' +
     '<tr><td>Approved expenses</td><td style="text-align:right">' + money(input.report.expenses.total, input.currencyCode) + '</td></tr>' +
     '<tr><td>Picked up garments</td><td style="text-align:right">' + input.report.pickup.pickedUpCount.toLocaleString() + '</td></tr>' +

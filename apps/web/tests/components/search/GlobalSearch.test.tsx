@@ -109,7 +109,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00001",
-        subtitle: "Jane Doe · RECEIVED",
+        subtitle: "Jane Doe · Drop-off / Received Order",
         href: "/orders",
       },
       {
@@ -133,7 +133,7 @@ describe("GlobalSearch", () => {
     ).toBeInTheDocument();
 
     expect(screen.getByText("Customers")).toBeInTheDocument();
-    expect(screen.getByText("Orders")).toBeInTheDocument();
+    expect(screen.getByText("Drop-offs / Received Orders")).toBeInTheDocument();
     expect(screen.getByText("Invoices")).toBeInTheDocument();
 
     expect(mockedSearchApi.globalSearch).toHaveBeenCalledWith(
@@ -168,7 +168,7 @@ describe("GlobalSearch", () => {
   it("exposes the search combobox accessibly and supports Arrow key selection", async () => {
     const user = userEvent.setup();
     mockedSearchApi.globalSearch.mockResolvedValue([
-      { type: "ORDER", id: "order-1", title: "Order #00001", subtitle: "Jane · RECEIVED", href: "/orders" },
+      { type: "ORDER", id: "order-1", title: "Order #00001", subtitle: "Jane · Drop-off / Received Order", href: "/orders" },
       { type: "REFUND", id: "refund-1", title: "Refund #R-100", subtitle: "Invoice #00001 · POSTED", href: "/payments" },
     ]);
 
@@ -505,7 +505,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00001",
-        subtitle: "Jane Doe · RECEIVED",
+        subtitle: "Jane Doe · Drop-off / Received Order",
         href: "/orders",
       },
     ]);
@@ -542,7 +542,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00001",
-        subtitle: "Jane Doe · RECEIVED",
+        subtitle: "Jane Doe · Drop-off / Received Order",
         href: "/orders",
       },
     ]);
@@ -701,7 +701,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-42",
         title: "Order #00042",
-        subtitle: "Ada Laundry · RECEIVED",
+        subtitle: "Ada Laundry · Drop-off / Received Order",
         href: "/orders?orderId=order-42",
       },
     ]);
@@ -735,7 +735,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00022",
-        subtitle: "Adam · RECEIVED",
+        subtitle: "Adam · Drop-off / Received Order",
         href: "/orders?orderId=order-1",
       },
       {
@@ -760,7 +760,7 @@ describe("GlobalSearch", () => {
     expect(screen.getByRole("option", { name: /Invoice #00022/i })).toBeInTheDocument();
 
     expect(screen.getByText("Customers")).toBeInTheDocument();
-    expect(screen.getByText("Orders")).toBeInTheDocument();
+    expect(screen.getByText("Drop-offs / Received Orders")).toBeInTheDocument();
     expect(screen.getByText("Invoices")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("option", { name: /Invoice #00022/i }));
@@ -799,7 +799,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-5",
         title: "Order #00005",
-        subtitle: "Aaron Daniel · RECEIVED",
+        subtitle: "Aaron Daniel · Drop-off / Received Order",
         href: "/orders?orderId=order-5",
       },
     ]);
@@ -817,14 +817,14 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-100005",
         title: "Order #100005",
-        subtitle: "Other Customer · RECEIVED",
+        subtitle: "Other Customer · Drop-off / Received Order",
         href: "/orders?orderId=order-100005",
       },
       {
         type: "ORDER",
         id: "order-5",
         title: "Order #00005",
-        subtitle: "Aaron Daniel · RECEIVED",
+        subtitle: "Aaron Daniel · Drop-off / Received Order",
         href: "/orders?orderId=order-5",
       },
     ]);
@@ -849,7 +849,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-100005",
         title: "Order #100005",
-        subtitle: "Other Customer · RECEIVED",
+        subtitle: "Other Customer · Drop-off / Received Order",
         href: "/orders?orderId=order-100005",
       },
     ]);

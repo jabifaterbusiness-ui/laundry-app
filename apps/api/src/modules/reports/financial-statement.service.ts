@@ -11,28 +11,16 @@ export interface FinancialStatementDateRange {
 }
 
 /**
- * Monthly financial statement / P&L.
+ * Cash-basis financial statement.
  *
- * Accounting treatment:
+ * Revenue is based only on successful POSTED customer payment transactions
+ * received during the selected period. Issued invoices and order values are
+ * operational/customer-balance information, never revenue by themselves.
+ * Refunds reduce revenue when the refund transaction is POSTED.
  *
- * Revenue:
- * - Issued invoices created within the statement period.
- * - Posted refunds created within the statement period reduce revenue.
- *
- * Expenses:
- * - Explicit expenses enter P&L only when APPROVED and recognizedAt
- *   falls within the statement period.
- * - Finalized payroll contributes gross payroll compensation.
- * - Payroll payments are settlement transactions and are therefore
- *   deliberately excluded from the expense calculation.
- * - IOU/loan deductions are not additional expenses.
- * - Loan principal is not revenue or operating expense.
- *
- * IMPORTANT:
- * The current Invoice model does not retain a historical "voidedAt"
- * accounting event. Therefore, revenue is based on invoices that are
- * currently ISSUED. A future accounting-event ledger can provide
- * immutable reversal history if required.
+ * Expenses enter the cash-basis result only when an approved expense is
+ * explicitly marked paid. Payroll is included only from POSTED payroll
+ * payment transactions, not merely finalized payroll records.
  */
 export async function getFinancialStatement(
   scope: FinancialStatementScope,
@@ -43,10 +31,11 @@ export async function getFinancialStatement(
   }
 
   const [
-    invoices,
-    refunds,
-    recognizedExpenses,
-    finalizedPayroll,
+    invoicesAsOfPeriodEnd,
+    periodPayments,
+    accountCredits,
+    paidExpenses,
+    salaryPayments,
     ordersTotal,
     ordersCompleted,
     ordersCancelled,
@@ -55,43 +44,61 @@ export async function getFinancialStatement(
       where: {
         businessId: scope.businessId,
         branchId: scope.branchId,
-        status: "ISSUED",
-        createdAt: {
-          gte: range.from,
-          lte: range.to,
-        },
+        OR: [
+          { status: "ISSUED" },
+          { status: "VOID", voidedAt: { gt: range.to } },
+        ],
+        createdAt: { lte: range.to },
       },
       select: {
         id: true,
         invoiceNumber: true,
         totalAmount: true,
         createdAt: true,
+        payments: {
+          where: {
+            status: "POSTED",
+            createdAt: { lte: range.to },
+          },
+          select: { amount: true, type: true },
+        },
       },
-      orderBy: {
-        createdAt: "asc",
-      },
+      orderBy: { createdAt: "asc" },
     }),
 
     prisma.payment.findMany({
       where: {
         businessId: scope.businessId,
         branchId: scope.branchId,
-        type: "REFUND",
         status: "POSTED",
-        createdAt: {
-          gte: range.from,
-          lte: range.to,
-        },
+        createdAt: { gte: range.from, lte: range.to },
       },
       select: {
         id: true,
         invoiceId: true,
         amount: true,
+        type: true,
+        method: true,
+        branchId: true,
         createdAt: true,
       },
-      orderBy: {
-        createdAt: "asc",
+      orderBy: { createdAt: "asc" },
+    }),
+
+    prisma.customerAccountTransaction.findMany({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        type: "CREDIT",
+        createdAt: { gte: range.from, lte: range.to },
       },
+      select: {
+        id: true,
+        branchId: true,
+        amount: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "asc" },
     }),
 
     prisma.expense.findMany({
@@ -99,10 +106,7 @@ export async function getFinancialStatement(
         businessId: scope.businessId,
         branchId: scope.branchId,
         status: "APPROVED",
-        recognizedAt: {
-          gte: range.from,
-          lte: range.to,
-        },
+        paidAt: { gte: range.from, lte: range.to },
       },
       select: {
         id: true,
@@ -111,43 +115,25 @@ export async function getFinancialStatement(
         amount: true,
         incurredAt: true,
         recognizedAt: true,
+        paidAt: true,
       },
-      orderBy: {
-        recognizedAt: "asc",
-      },
+      orderBy: { paidAt: "asc" },
     }),
 
-    prisma.payrollRecord.findMany({
+    prisma.payrollPayment.findMany({
       where: {
         businessId: scope.businessId,
         branchId: scope.branchId,
-        payrollPeriod: {
-          status: "FINALIZED",
-          periodStart: {
-            gte: range.from,
-          },
-          periodEnd: {
-            lte: range.to,
-          },
-        },
+        status: "POSTED",
+        createdAt: { gte: range.from, lte: range.to },
       },
       select: {
         id: true,
         employeeId: true,
-        grossPay: true,
-        payrollPeriod: {
-          select: {
-            id: true,
-            periodStart: true,
-            periodEnd: true,
-          },
-        },
+        amount: true,
+        createdAt: true,
       },
-      orderBy: {
-        payrollPeriod: {
-          periodStart: "asc",
-        },
-      },
+      orderBy: { createdAt: "asc" },
     }),
 
     prisma.order.count({
@@ -177,124 +163,143 @@ export async function getFinancialStatement(
     }),
   ]);
 
-  const grossRevenue = invoices.reduce(
-    (sum, invoice) => sum + invoice.totalAmount,
-    0,
-  );
+  const invoicePayments = periodPayments
+    .filter((payment) => payment.type === "PAYMENT" && payment.method !== "PAY_FROM_ACCOUNT")
+    .map((payment) => ({
+      id: payment.id,
+      invoiceId: payment.invoiceId,
+      branchId: payment.branchId,
+      amount: payment.amount,
+      createdAt: payment.createdAt,
+      source: "INVOICE_PAYMENT" as const,
+    }));
+  const customerAccountCredits = accountCredits.map((credit) => ({
+    id: credit.id,
+    invoiceId: null,
+    branchId: credit.branchId,
+    amount: credit.amount,
+    createdAt: credit.createdAt,
+    source: "CUSTOMER_ACCOUNT_CREDIT" as const,
+  }));
+  const customerPayments = [...invoicePayments, ...customerAccountCredits];
+  const refunds = periodPayments.filter((payment) => payment.type === "REFUND");
+  const grossPaymentsReceived = customerPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const refundAmount = refunds.reduce((sum, refund) => sum + refund.amount, 0);
+  const netRevenue = grossPaymentsReceived - refundAmount;
 
-  const refundAmount = refunds.reduce(
-    (sum, refund) => sum + refund.amount,
-    0,
-  );
-
-  const netRevenue = grossRevenue - refundAmount;
-
-  const explicitExpenses = recognizedExpenses.reduce(
-    (sum, expense) => sum + expense.amount,
-    0,
-  );
-
-  const salaryExpense = finalizedPayroll.reduce(
-    (sum, record) => sum + record.grossPay,
-    0,
-  );
-
+  const explicitExpenses = paidExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const salaryExpense = salaryPayments.reduce((sum, payment) => sum + payment.amount, 0);
   const totalExpenses = explicitExpenses + salaryExpense;
   const profitOrLoss = netRevenue - totalExpenses;
+
+  const outstandingInvoices = invoicesAsOfPeriodEnd
+    .map((invoice) => {
+      const paidNet = invoice.payments.reduce(
+        (sum, payment) => sum + (payment.type === "REFUND" ? -payment.amount : payment.amount),
+        0,
+      );
+      return {
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        amount: Math.max(invoice.totalAmount - paidNet, 0),
+        createdAt: invoice.createdAt,
+      };
+    })
+    .filter((invoice) => invoice.amount > 0);
+  const totalOutstandingInvoices = outstandingInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+
   const eligibleOrders = Math.max(ordersTotal - ordersCancelled, 0);
   const orderCompletionRate = eligibleOrders > 0
     ? (Math.min(ordersCompleted, eligibleOrders) / eligibleOrders) * 100
     : 0;
 
   const expensesByCategory = new Map<string, number>();
-
-  for (const expense of recognizedExpenses) {
+  for (const expense of paidExpenses) {
     expensesByCategory.set(
       expense.category,
       (expensesByCategory.get(expense.category) ?? 0) + expense.amount,
     );
   }
-
   if (salaryExpense > 0) {
-    expensesByCategory.set(
-      "SALARY",
-      (expensesByCategory.get("SALARY") ?? 0) + salaryExpense,
-    );
+    expensesByCategory.set("SALARY", (expensesByCategory.get("SALARY") ?? 0) + salaryExpense);
   }
 
-  return {
-    period: {
-      from: range.from,
-      to: range.to,
-    },
+  const periodInvoices = invoicesAsOfPeriodEnd.filter(
+    (invoice) => invoice.createdAt >= range.from && invoice.createdAt <= range.to,
+  );
 
+  return {
+    period: { from: range.from, to: range.to },
     revenue: {
-      grossInvoiced: grossRevenue,
+      grossPaymentsReceived,
       refunds: refundAmount,
       netRevenue,
     },
-
     expenses: {
       explicit: explicitExpenses,
       salary: salaryExpense,
       total: totalExpenses,
       byCategory: Object.fromEntries(
-        Array.from(expensesByCategory.entries()).sort(([a], [b]) =>
-          a.localeCompare(b),
-        ),
+        Array.from(expensesByCategory.entries()).sort(([a], [b]) => a.localeCompare(b)),
       ),
     },
-
     profitOrLoss: {
       amount: profitOrLoss,
       type: profitOrLoss >= 0 ? "PROFIT" : "LOSS",
     },
-
+    totalOutstandingInvoices,
     operationalSummary: {
       totalOrders: ordersTotal,
       completedOrders: ordersCompleted,
       cancelledOrders: ordersCancelled,
       completionRate: orderCompletionRate,
     },
-
     detail: {
-      invoices: invoices.map((invoice) => ({
+      invoices: periodInvoices.map((invoice) => ({
         id: invoice.id,
         invoiceNumber: invoice.invoiceNumber,
         amount: invoice.totalAmount,
         createdAt: invoice.createdAt,
       })),
-
+      payments: customerPayments.map((payment) => ({
+        id: payment.id,
+        invoiceId: payment.invoiceId,
+        amount: payment.amount,
+        createdAt: payment.createdAt,
+        source: payment.source,
+      })),
       refunds: refunds.map((refund) => ({
         id: refund.id,
         invoiceId: refund.invoiceId,
         amount: refund.amount,
         createdAt: refund.createdAt,
       })),
-
-      recognizedExpenses: recognizedExpenses.map((expense) => ({
+      outstandingInvoices,
+      recognizedExpenses: paidExpenses.map((expense) => ({
         id: expense.id,
         category: expense.category,
         description: expense.description,
         amount: expense.amount,
         incurredAt: expense.incurredAt,
         recognizedAt: expense.recognizedAt,
+        paidAt: expense.paidAt,
       })),
-
-      finalizedPayroll: finalizedPayroll.map((record) => ({
-        id: record.id,
-        employeeId: record.employeeId,
-        grossPay: record.grossPay,
-        periodStart: record.payrollPeriod.periodStart,
-        periodEnd: record.payrollPeriod.periodEnd,
+      finalizedPayroll: salaryPayments.map((payment) => ({
+        id: payment.id,
+        employeeId: payment.employeeId,
+        grossPay: payment.amount,
+        periodStart: payment.createdAt,
+        periodEnd: payment.createdAt,
       })),
     },
-
     counts: {
-      invoices: invoices.length,
+      orders: ordersTotal,
+      invoices: periodInvoices.length,
+      payments: customerPayments.length,
       refunds: refunds.length,
-      recognizedExpenses: recognizedExpenses.length,
-      finalizedPayrollRecords: finalizedPayroll.length,
+      outstandingInvoices: outstandingInvoices.length,
+      recognizedExpenses: paidExpenses.length,
+      finalizedPayrollRecords: salaryPayments.length,
     },
   };
 }

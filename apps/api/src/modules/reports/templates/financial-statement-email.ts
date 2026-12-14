@@ -45,18 +45,6 @@ export function renderFinancialStatementEmail(input: {
 
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "Profit" : "Loss";
-  const operationalSummary: Array<[string, string]> = [
-    ["Total orders", report.operationalSummary.totalOrders.toLocaleString("en-NG")],
-    ["Completed orders", report.operationalSummary.completedOrders.toLocaleString("en-NG")],
-    ["Cancelled orders", report.operationalSummary.cancelledOrders.toLocaleString("en-NG")],
-    ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
-  ];
-  const operationalSummaryRows = operationalSummary.map(([label, value]) => `
-    <tr>
-      <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(label)}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold">${escapeHtml(value)}</td>
-    </tr>
-  `).join("");
 
   return `
 <!doctype html>
@@ -72,11 +60,11 @@ export function renderFinancialStatementEmail(input: {
 
       <table style="width:100%;border-collapse:collapse">
         <tr>
-          <td style="padding:10px 0">Gross revenue</td>
-          <td style="padding:10px 0;text-align:right">${money(report.revenue.grossInvoiced, input.currencyCode)}</td>
+          <td style="padding:10px 0">Payments received</td>
+          <td style="padding:10px 0;text-align:right">${money(report.revenue.grossPaymentsReceived, input.currencyCode)}</td>
         </tr>
         <tr>
-          <td style="padding:10px 0">Refunds</td>
+          <td style="padding:10px 0">Refunds paid</td>
           <td style="padding:10px 0;text-align:right">${money(report.revenue.refunds, input.currencyCode)}</td>
         </tr>
         <tr>
@@ -84,13 +72,9 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:10px 0;text-align:right;font-weight:bold">${money(report.revenue.netRevenue, input.currencyCode)}</td>
         </tr>
         <tr>
-          <td style="padding:10px 0">Explicit recognized expenses</td>
-          <td style="padding:10px 0;text-align:right">${money(report.expenses.explicit, input.currencyCode)}</td>
+          <td colspan="2" style="padding:10px 0;font-weight:bold;border-top:1px solid #eee">Expenses</td>
         </tr>
-        <tr>
-          <td style="padding:10px 0">Salary expense</td>
-          <td style="padding:10px 0;text-align:right">${money(report.expenses.salary, input.currencyCode)}</td>
-        </tr>
+        ${categoryRows}
         <tr>
           <td style="padding:10px 0;font-weight:bold">Total expenses</td>
           <td style="padding:10px 0;text-align:right;font-weight:bold">${money(report.expenses.total, input.currencyCode)}</td>
@@ -99,26 +83,15 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:14px 0;font-size:18px;font-weight:bold;border-top:2px solid #17202a">${resultLabel}</td>
           <td style="padding:14px 0;text-align:right;font-size:18px;font-weight:bold;border-top:2px solid #17202a">${money(Math.abs(report.profitOrLoss.amount), input.currencyCode)}</td>
         </tr>
+        <tr>
+          <td style="padding:14px 0;font-size:17px;font-weight:bold;border-top:2px solid #17202a">TOTAL OUTSTANDING INVOICES</td>
+          <td style="padding:14px 0;text-align:right;font-size:17px;font-weight:bold;border-top:2px solid #17202a">${money(report.totalOutstandingInvoices, input.currencyCode)}</td>
+        </tr>
       </table>
 
-      <h2 style="margin-top:30px">Operational context</h2>
-      <table style="width:100%;border-collapse:collapse">
-        ${operationalSummaryRows}
-      </table>
-
-      ${
-        categoryRows
-          ? `
-      <h2 style="margin-top:30px">Expense breakdown</h2>
-      <table style="width:100%;border-collapse:collapse">
-        ${categoryRows}
-      </table>
-      `
-          : ""
-      }
 
       <p style="margin-top:28px;color:#667085;font-size:12px">
-        This statement is generated from recognized accounting records for the business-wide reporting period.
+        This cash-basis statement uses posted customer payments and refunds, paid approved expenses, and posted payroll disbursements for the business-wide reporting period.
       </p>
     </div>
   </body>

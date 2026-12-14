@@ -20,7 +20,7 @@ import {
 
 const RESULT_GROUPS: { type: GlobalSearchResultType; label: string }[] = [
   { type: "CUSTOMER", label: "Customers" },
-  { type: "ORDER", label: "Orders" },
+  { type: "ORDER", label: "Drop-offs / Received Orders" },
   { type: "INVOICE", label: "Invoices" },
   { type: "PAYMENT", label: "Payments" },
   { type: "REFUND", label: "Refunds" },
@@ -636,7 +636,7 @@ export function GlobalSearch() {
                   >
                     <strong>+ Add New Customer</strong>
                     <div style={{ fontSize: 13, marginTop: 3 }}>
-                      Create a customer and continue to a new order
+                      Create a customer and continue to a new drop-off / received order
                     </div>
                   </button>
                 </section>

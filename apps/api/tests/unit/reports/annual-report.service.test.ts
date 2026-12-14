@@ -38,6 +38,7 @@ describe("getAnnualReport", () => {
     mocks.businessFindUnique.mockResolvedValue({
       id: "business-1",
       currencyCode: "NGN",
+      timezone: "Africa/Lagos",
     });
 
     mocks.invoiceFindMany.mockResolvedValue([
@@ -76,7 +77,7 @@ describe("getAnnualReport", () => {
         to: new Date("2026-12-31T23:59:59.999Z"),
       },
       revenue: {
-        grossInvoiced: 100000,
+        grossPaymentsReceived: 100000,
         refunds: 5000,
         netRevenue: 95000,
       },
@@ -93,6 +94,7 @@ describe("getAnnualReport", () => {
         amount: 45000,
         type: "PROFIT",
       },
+      totalOutstandingInvoices: 70000,
       operationalSummary: {
         totalOrders: 12,
         completedOrders: 8,
@@ -108,6 +110,20 @@ describe("getAnnualReport", () => {
             invoiceNumber: "000002",
             amount: 100000,
             createdAt: new Date("2026-06-10T10:00:00.000Z"),
+          },
+        ],
+        payments: [
+          {
+            id: "payment-1",
+            invoiceId: "annual-invoice",
+            amount: 60000,
+            createdAt: new Date("2026-06-10T10:00:00.000Z"),
+          },
+          {
+            id: "payment-lagos-boundary",
+            invoiceId: "annual-invoice",
+            amount: 1000,
+            createdAt: new Date("2026-05-31T23:30:00.000Z"),
           },
         ],
         refunds: [
@@ -128,6 +144,7 @@ describe("getAnnualReport", () => {
             amount: 20000,
             incurredAt: new Date("2026-06-01T10:00:00.000Z"),
             recognizedAt: new Date("2026-06-02T10:00:00.000Z"),
+            paidAt: new Date("2026-06-02T10:00:00.000Z"),
           },
         ],
         finalizedPayroll: [
@@ -152,6 +169,8 @@ describe("getAnnualReport", () => {
     });
 
     expect(report.period.year).toBe(2026);
+    expect(report.period.from).toEqual(new Date("2025-12-31T23:00:00.000Z"));
+    expect(report.period.to).toEqual(new Date("2026-12-31T22:59:59.999Z"));
     expect(report.revenue.netRevenue).toBe(95000);
     expect(report.expenses.total).toBe(50000);
     expect(report.profitOrLoss.amount).toBe(45000);
@@ -174,13 +193,13 @@ describe("getAnnualReport", () => {
 
     expect(report.monthlyTrend[5]).toMatchObject({
       month: "June",
-      grossRevenue: 100000,
+      grossPaymentsReceived: 61000,
       refunds: 5000,
-      netRevenue: 95000,
+      netRevenue: 56000,
       explicitExpenses: 20000,
       salaryExpense: 30000,
       totalExpenses: 50000,
-      profitOrLoss: 45000,
+      profitOrLoss: 6000,
     });
   });
 

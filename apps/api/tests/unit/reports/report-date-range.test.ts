@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { normalizeReportDateRange } from "../../../src/modules/reports/report-date-range.js";
+import { dateOnlyInTimeZone, normalizeReportDateRange } from "../../../src/modules/reports/report-date-range.js";
+import { operationalReportEmailSchema } from "../../../src/modules/reports/reports.validation.js";
 
 describe("normalizeReportDateRange", () => {
   it("uses business-local midnight and includes the complete selected end date", () => {
@@ -35,5 +36,25 @@ describe("normalizeReportDateRange", () => {
       { from: "2026-02-31" },
       "Africa/Lagos",
     )).toThrow("valid calendar dates");
+  });
+});
+
+
+describe("all-time operational report ranges", () => {
+  it("derives calendar dates in the business timezone", () => {
+    expect(dateOnlyInTimeZone(new Date("2026-12-13T23:30:00.000Z"), "Africa/Lagos"))
+      .toBe("2026-12-14");
+  });
+
+  it("accepts both dates omitted for all available data", () => {
+    expect(operationalReportEmailSchema.parse({ recipientEmail: "finance@example.com" }))
+      .toEqual({ recipientEmail: "finance@example.com" });
+  });
+
+  it("rejects a partially specified date range", () => {
+    expect(operationalReportEmailSchema.safeParse({
+      recipientEmail: "finance@example.com",
+      from: "2026-12-01",
+    }).success).toBe(false);
   });
 });

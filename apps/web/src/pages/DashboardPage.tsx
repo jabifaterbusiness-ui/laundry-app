@@ -151,7 +151,7 @@ export function DashboardPage() {
 
         {canCreateOrder ? (
           <Link className="dashboard-primary-action" to="/orders">
-            + New order
+            + New drop-off / received order
           </Link>
         ) : null}
         <div className="dashboard-report-entry">
@@ -190,7 +190,7 @@ export function DashboardPage() {
             <div>
               <p className="dashboard-panel-eyebrow">Daily operations · {todayReportQuery.data?.timeZone ?? "business timezone"}</p>
               <h2 id="todays-report-heading">Today's Report</h2>
-              <p>Orders received, payments, refunds and pickups for the active branch today.</p>
+              <p>Drop-offs / Received Orders, payments, refunds and pickups for the active branch today.</p>
             </div>
             <button type="button" onClick={() => todayReportQuery.refetch()} disabled={todayReportQuery.isFetching}>
               {todayReportQuery.isFetching ? "Refreshing..." : "Refresh"}
@@ -209,11 +209,11 @@ export function DashboardPage() {
               <Link
                 className="dashboard-kpi-card dashboard-kpi-card--link"
                 to={todayReportOrdersHref}
-                aria-label={`Open all orders received on ${todayReportQuery.data.date}`}
+                aria-label={`Open all drop-offs / received orders on ${todayReportQuery.data.date}`}
               >
-                <p>Total Order Received</p>
+                <p>Drop-off / Received Order Value</p>
                 <strong>{formatMoney(todayReportQuery.data.orders.orderValueReceived)}</strong>
-                <span className="dashboard-kpi-note">Full value of orders received today, paid or unpaid</span>
+                <span className="dashboard-kpi-note">Full value of drop-offs / received orders today, paid or unpaid</span>
               </Link>
               <article className="dashboard-kpi-card">
                 <p>Refunds</p>
@@ -322,11 +322,11 @@ export function DashboardPage() {
       {report && (
         <>
           <section className="dashboard-kpi-grid" aria-label="Business performance">
-            <Link className="dashboard-kpi-card" to="/orders" aria-label="View orders">
+            <Link className="dashboard-kpi-card" to="/orders" aria-label="View drop-offs / received orders">
               <div className="dashboard-kpi-icon">↗</div>
-              <p>Orders</p>
+              <p>Drop-offs / Received Orders</p>
               <strong>{formatNumber(report.orders.total)}</strong>
-              <span>Orders in period</span>
+              <span>Drop-offs / received orders in period</span>
             </Link>
 
             <Link className="dashboard-kpi-card" to="/invoices" aria-label="View invoices">
@@ -464,7 +464,7 @@ export function DashboardPage() {
                 <Link className="dashboard-workspace-card" to="/orders">
                   <span className="dashboard-workspace-icon">▣</span>
                   <div>
-                    <strong>Orders</strong>
+                    <strong>Drop-offs / Received Orders</strong>
                     <span>Create, update and track laundry orders.</span>
                   </div>
                   <b>Open workspace →</b>

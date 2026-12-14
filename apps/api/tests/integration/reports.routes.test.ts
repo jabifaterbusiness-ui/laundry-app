@@ -11,7 +11,7 @@ vi.mock("../../src/modules/reports/annual-report.service.js", () => ({
     },
     currencyCode: "NGN",
     revenue: {
-      grossInvoiced: 1000000,
+      grossPaymentsReceived: 1000000,
       refunds: 50000,
       netRevenue: 950000,
     },
@@ -81,6 +81,11 @@ vi.mock("../../src/lib/prisma.js", () => ({
     payment: {
       findMany: vi.fn(),
       aggregate: vi.fn(),
+    },
+    customerAccountTransaction: {
+      findMany: vi.fn().mockResolvedValue([]),
+      aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }),
+      count: vi.fn().mockResolvedValue(0),
     },
     customer: {
       count: vi.fn(),

@@ -28,6 +28,10 @@ type RankedResult = GlobalSearchResult & { rank: number };
 
 const normalize = (value: string) => value.toLocaleLowerCase().replace(/[\p{P}\p{S}\s]/gu, "");
 
+function orderStatusLabel(status: string) {
+  return status === "RECEIVED" ? "Drop-off / Received Order" : status.replaceAll("_", " ");
+}
+
 function referenceVariants(query: string): string[] {
   const terms = query.match(/[\p{L}\p{N}]+/gu) ?? [];
   if (terms.length === 0) return [];
@@ -478,7 +482,7 @@ export async function globalSearch(
       const matchingCustomer = customers.find((customer) => customer.id === row.customerId);
       return rankResult(
         query,
-        { type: "ORDER", id: row.id, title: `Order #${row.orderNumber}`, subtitle: `${row.customer.name} · ${row.status}`, href: `/orders?orderId=${encodeURIComponent(row.id)}` },
+        { type: "ORDER", id: row.id, title: `Order #${row.orderNumber}`, subtitle: `${row.customer.name} · ${orderStatusLabel(row.status)}`, href: `/orders?orderId=${encodeURIComponent(row.id)}` },
         [row.orderNumber, row.customer.name ?? "", row.customer.email ?? "", row.customer.phone ?? "", matchingCustomer?.name ?? "", matchingCustomer?.email ?? "", matchingCustomer?.phone ?? ""],
       );
     }),

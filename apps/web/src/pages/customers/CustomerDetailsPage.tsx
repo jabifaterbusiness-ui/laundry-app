@@ -375,7 +375,7 @@ export function CustomerDetailsPage() {
       {canManageServicePrices && (
         <section aria-label="Customer-specific service prices">
           <h2>Special Customer Pricing</h2>
-          <p>Set individual service prices for this customer. New orders use these prices automatically. Remove an override to return that service to the standard Price List price. Existing orders are not changed.</p>
+          <p>Set individual service prices for this customer. New drop-offs / received orders use these prices automatically. Remove an override to return that service to the standard Price List price. Existing orders are not changed.</p>
           {servicesQuery.isLoading || customerPricesQuery.isLoading ? <p>Loading service prices...</p> : (
             <div>
               {(servicesQuery.data?.data ?? []).map((service) => {
@@ -422,7 +422,7 @@ export function CustomerDetailsPage() {
             )
           }
         >
-          Add New Order
+          Add Drop-off / Received Order
         </button>
       </div>
     </main>

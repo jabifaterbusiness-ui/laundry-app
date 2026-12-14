@@ -52,9 +52,11 @@ const report = {
   },
   payments: {
     received: 90000,
+    accountCredits: 5000,
+    accountApplied: 5000,
     refunded: 5000,
     netReceived: 85000,
-    byMethod: { CASH: 50000, POS: 25000, TRANSFER: 10000, PAY_FROM_ACCOUNT: 5000 },
+    byMethod: { CASH: 50000, POS: 25000, TRANSFER: 10000, PAY_FROM_ACCOUNT: 0 },
   },
   expenses: {
     total: 40000,
@@ -85,7 +87,7 @@ const annualReport = {
   },
   currencyCode: "NGN",
   revenue: {
-    grossInvoiced: 1000000,
+    grossPaymentsReceived: 1000000,
     refunds: 50000,
     netRevenue: 950000,
   },
@@ -192,8 +194,8 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
-    await screen.findByText("Total orders: 12");
-    await user.click(screen.getByRole("button", { name: "Send custom-period report to shared recipients" }));
+    await screen.findByText("Total drop-offs / received orders: 12");
+    await user.click(screen.getByRole("button", { name: "Send selected-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
       { accessToken: "test-token" },
@@ -220,16 +222,18 @@ describe("ReportsPage", () => {
   it("loads and displays the dashboard report", async () => {
     renderPage();
 
-    expect(await screen.findByText("Total orders: 12")).toBeInTheDocument();
+    expect(await screen.findByText("Total drop-offs / received orders: 12")).toBeInTheDocument();
     expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("Completed orders: 8")).toBeInTheDocument();
     expect(screen.getByText("Total invoices: 10")).toBeInTheDocument();
     expect(screen.getByText("Total Invoice Value: ₦125,000")).toBeInTheDocument();
     expect(screen.getAllByText("Unpaid Invoice Balance: ₦40,000")).toHaveLength(2);
     expect(screen.getByText("Payments Received: ₦90,000")).toBeInTheDocument();
-    expect(screen.getByText("Actual payments collected against invoices")).toBeInTheDocument();
-    expect(screen.getByText("Refunds Issued: ₦5,000")).toBeInTheDocument();
+    expect(screen.getByText("Direct customer payments plus customer-account funding, counted once")).toBeInTheDocument();
+    expect(screen.getByText("Refunds Paid: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Net Payments Retained: ₦85,000")).toBeInTheDocument();
+    expect(screen.getByText("Customer account funding: ₦5,000")).toBeInTheDocument();
+    expect(screen.getByText("Customer account applied to invoices: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Cash: ₦50,000")).toBeInTheDocument();
     expect(screen.getByText("POS: ₦25,000")).toBeInTheDocument();
     expect(screen.getByText("Total approved expenses: ₦40,000")).toBeInTheDocument();
@@ -247,7 +251,7 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByText("Gross revenue: ₦1,000,000"),
+      await screen.findByText("Payments received: ₦1,000,000"),
     ).toBeInTheDocument();
     expect(
       await screen.findByText("Order completion rate: 81.8%"),
@@ -270,7 +274,7 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText("Year-end Unpaid Invoice Balance: ₦200,000"),
+      screen.getByText("TOTAL OUTSTANDING INVOICES: ₦200,000"),
     ).toBeInTheDocument();
 
     expect(
@@ -288,7 +292,7 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
 
     const dateInputs = screen.getAllByDisplayValue(/2026-/);
 
@@ -314,7 +318,7 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
 
     await user.click(screen.getByRole("button", { name: "All time" }));
 
@@ -331,7 +335,7 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
 
     const dateInputs = screen.getAllByDisplayValue(/2026-/);
 
@@ -364,7 +368,7 @@ describe("ReportsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Total orders: 12")).toBeInTheDocument();
+    expect(await screen.findByText("Total drop-offs / received orders: 12")).toBeInTheDocument();
     expect(reportsApi.getDashboardReport).toHaveBeenCalledTimes(2);
   });
 });

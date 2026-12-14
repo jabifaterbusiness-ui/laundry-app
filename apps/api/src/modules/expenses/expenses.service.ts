@@ -300,15 +300,19 @@ export async function recognizeExpense({
     throw new AppError("Only approved expenses can be recognized", 400);
   }
 
-  if (expense.recognizedAt) {
-    throw new AppError("Expense has already been recognized", 409);
+  if (expense.paidAt) {
+    throw new AppError("Expense has already been marked as paid", 409);
   }
 
+  const paidAt = new Date();
   const updated = await prisma.expense.update({
     where: { id: expense.id },
     data: {
-      recognizedAt: new Date(),
-      recognizedById: actorUserId,
+      paidAt,
+      paidById: actorUserId,
+      // Retain the existing recognition audit fields for backwards compatibility.
+      recognizedAt: expense.recognizedAt ?? paidAt,
+      recognizedById: expense.recognizedById ?? actorUserId,
     },
   });
 
@@ -316,17 +320,17 @@ export async function recognizeExpense({
     businessId,
     branchId,
     actorUserId,
-    action: "expense.recognized",
+    action: "expense.paid",
     entityType: "Expense",
     entityId: updated.id,
     metadata: {
       category: updated.category,
       amount: updated.amount,
       before: {
-        recognizedAt: expense.recognizedAt,
+        paidAt: expense.paidAt,
       },
       after: {
-        recognizedAt: updated.recognizedAt,
+        paidAt: updated.paidAt,
       },
     },
   });
@@ -355,6 +359,10 @@ export async function voidExpense({
 
   if (!expense) {
     throw new AppError("Expense not found", 404);
+  }
+
+  if (expense.paidAt) {
+    throw new AppError("A paid expense cannot be voided because it is part of the cash-basis statement. Record a separate correction instead.", 422);
   }
 
   if (

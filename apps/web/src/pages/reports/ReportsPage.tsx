@@ -40,25 +40,28 @@ function getFirstDayOfYear() {
 
 type ReportExportRow = { section: string; item: string; value: string | number };
 
-function exportOperationalReport(report: DashboardReport, businessName: string, businessDetails: string[]) {
+function exportOperationalReport(report: DashboardReport, businessName: string, businessDetails: string[], logoUrl?: string) {
   const rows: ReportExportRow[] = [
     { section: "Business", item: "Name", value: businessName },
     ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
+    { section: "Business", item: "Logo URL", value: logoUrl ?? "" },
     { section: "Period", item: "From", value: report.period.from ?? "All available data" },
     { section: "Period", item: "To", value: report.period.to ?? "All available data" },
-    { section: "Orders", item: "Total orders", value: report.orders.total },
-    { section: "Orders", item: "Completed orders", value: report.orders.completed },
-    { section: "Orders", item: "Cancelled orders", value: report.orders.cancelled },
-    { section: "Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
+    { section: "Drop-offs / Received Orders", item: "Total drop-offs / received orders", value: report.orders.total },
+    { section: "Drop-offs / Received Orders", item: "Completed orders", value: report.orders.completed },
+    { section: "Drop-offs / Received Orders", item: "Cancelled orders", value: report.orders.cancelled },
+    { section: "Drop-offs / Received Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
     { section: "Invoices", item: "Invoice count", value: report.invoices.total },
     { section: "Invoices", item: "Total invoice value", value: report.invoices.totalAmount },
     { section: "Invoices", item: "Outstanding balance", value: report.invoices.outstandingAmount },
     { section: "Invoices", item: "Collected amount", value: report.invoices.collectedAmount },
     { section: "Invoices", item: "Collection rate (%)", value: report.invoices.collectionRate },
     { section: "Payments", item: "Received", value: report.payments.received },
-    { section: "Payments", item: "Refunded", value: report.payments.refunded },
+    { section: "Payments", item: "Customer account funding", value: report.payments.accountCredits },
+    { section: "Payments", item: "Customer account applied to invoices", value: report.payments.accountApplied },
+    { section: "Payments", item: "Refunds paid", value: report.payments.refunded },
     { section: "Payments", item: "Net received", value: report.payments.netReceived },
-    ...Object.entries(report.payments.byMethod).map(([method, amount]) => ({ section: "Payments by method", item: method, value: amount })),
+    ...Object.entries(report.payments.byMethod).filter(([method]) => method !== "PAY_FROM_ACCOUNT").map(([method, amount]) => ({ section: "Payments by method", item: method, value: amount })),
     { section: "Expenses", item: "Recognized approved expenses", value: report.expenses.total },
     ...report.expenses.items.map((expense) => ({ section: "Expenses", item: expense.description + " (" + expense.category + ")", value: expense.amount })),
     { section: "Pickup", item: "Picked up garments", value: report.pickup.pickedUpCount },
@@ -73,6 +76,7 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
   for (const insight of report.managementInsights) {
     rows.push({ section: "Management insight", item: insight, value: "" });
   }
+  rows.push({ section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: report.invoices.outstandingAmount });
   const from = report.period.from?.slice(0, 10) ?? "all";
   const to = report.period.to?.slice(0, 10) ?? "data";
   downloadExcelXml(
@@ -87,28 +91,33 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
   );
 }
 
-function exportAnnualOperationalReport(report: AnnualReport, businessName: string, businessDetails: string[]) {
+function exportAnnualOperationalReport(report: AnnualReport, businessName: string, businessDetails: string[], logoUrl?: string) {
   const rows: ReportExportRow[] = [
     { section: "Business", item: "Name", value: businessName },
     ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
+    { section: "Business", item: "Logo URL", value: logoUrl ?? "" },
     { section: "Period", item: "Year", value: report.period.year },
-    { section: "Revenue", item: "Gross invoiced", value: report.revenue.grossInvoiced },
-    { section: "Revenue", item: "Refunds", value: report.revenue.refunds },
+    { section: "Revenue", item: "Payments received", value: report.revenue.grossPaymentsReceived },
+    { section: "Revenue", item: "Refunds paid", value: report.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: report.revenue.netRevenue },
+    ...Object.entries(report.expenses.byCategory).map(([category, amount]) => ({
+      section: "Expenses",
+      item: category.replaceAll("_", " "),
+      value: amount,
+    })),
     { section: "Expenses", item: "Total expenses", value: report.expenses.total },
     { section: "Profit / Loss", item: report.profitOrLoss.type, value: report.profitOrLoss.amount },
     { section: "Collection", item: "Invoice count", value: report.collection.annualInvoiceCount },
     { section: "Collection", item: "Invoice amount", value: report.collection.annualInvoiceAmount },
     { section: "Collection", item: "Collected amount", value: report.collection.annualCollectedAmount },
-    { section: "Collection", item: "Outstanding balance", value: report.collection.yearEndOutstandingAmount },
     { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
   ];
-  rows.push({ section: "Operational completion", item: "Total orders", value: report.operationalSummary.totalOrders });
+  rows.push({ section: "Drop-offs / Received Orders", item: "Total drop-offs / received orders", value: report.operationalSummary.totalOrders });
   rows.push({ section: "Operational completion", item: "Completed orders", value: report.operationalSummary.completedOrders });
   rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
   rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
   for (const month of report.monthlyTrend) {
-    rows.push({ section: "Monthly trend", item: `${month.month} revenue`, value: month.netRevenue });
+    rows.push({ section: "Monthly trend", item: `${month.month} net revenue`, value: month.netRevenue });
     rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
     rows.push({ section: "Monthly trend", item: `${month.month} profit / loss`, value: month.profitOrLoss });
   }
@@ -180,10 +189,10 @@ export function ReportsPage() {
   });
 
   const emailReportMutation = useMutation({
-    mutationFn: () => {
-      if (!appliedRange.from || !appliedRange.to) throw new Error("Choose a report date range before emailing.");
-      return emailOperationalReport({ recipientEmail, from: appliedRange.from, to: appliedRange.to }, { accessToken }, activeBranchId);
-    },
+    mutationFn: () => emailOperationalReport({
+      recipientEmail,
+      ...(appliedRange.from && appliedRange.to ? { from: appliedRange.from, to: appliedRange.to } : {}),
+    }, { accessToken }, activeBranchId),
     onSuccess: () => setEmailMessage("Operational report submitted to the email provider."),
     onError: (error) => setEmailMessage(error instanceof Error ? error.message : "Operational report email could not be submitted."),
   });
@@ -209,8 +218,8 @@ export function ReportsPage() {
   });
 
   const customOperationalDeliveryMutation = useMutation({
-    mutationFn: (range: { from: string; to: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
-    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + (result.submitted === 1 ? " delivery submitted, " : " deliveries submitted, ") + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
+    mutationFn: (range: { from?: string; to?: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
+    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + (result.submitted === 1 ? " delivery submitted, " : " deliveries submitted, ") + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + (result.period ? "Period: " + result.period + ". " : "") + result.message),
     onError: (error: Error) => setCustomDeliveryMessage(error.message || "The operational report could not be sent to shared recipients."),
   });
 
@@ -414,7 +423,7 @@ export function ReportsPage() {
             </p>
             <button
               type="button"
-              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails)}
+              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails, branding?.logoUrl ?? undefined)}
             >
               Download annual report
             </button>
@@ -433,24 +442,37 @@ export function ReportsPage() {
 
             <h3>Annual financial summary</h3>
             <p>
-              Gross revenue:{" "}
-              {formatMoney(annualReportQuery.data.revenue.grossInvoiced)}
+              Payments received:{" "}
+              {formatMoney(annualReportQuery.data.revenue.grossPaymentsReceived)}
             </p>
             <p>
-              Refunds issued: {formatMoney(annualReportQuery.data.revenue.refunds)}
+              Refunds paid: {formatMoney(annualReportQuery.data.revenue.refunds)}
             </p>
             <p>
               Net revenue:{" "}
               {formatMoney(annualReportQuery.data.revenue.netRevenue)}
             </p>
-            <p>
-              Total expenses:{" "}
-              {formatMoney(annualReportQuery.data.expenses.total)}
-            </p>
+            <div aria-label="Expenses">
+              <h4>Expenses</h4>
+              {Object.entries(annualReportQuery.data.expenses.byCategory).length === 0 ? (
+                <p>No paid expenses in this period.</p>
+              ) : (
+                <ul>
+                  {Object.entries(annualReportQuery.data.expenses.byCategory).map(([category, amount]) => (
+                    <li key={category}>{category.replaceAll("_", " ")}: {formatMoney(amount)}</li>
+                  ))}
+                </ul>
+              )}
+              <p><strong>Total expenses: {formatMoney(annualReportQuery.data.expenses.total)}</strong></p>
+            </div>
             <p>
               Profit/Loss:{" "}
               {formatMoney(annualReportQuery.data.profitOrLoss.amount)}
             </p>
+            <p><strong>
+              TOTAL OUTSTANDING INVOICES:{" "}
+              {formatMoney(annualReportQuery.data.collection.yearEndOutstandingAmount)}
+            </strong></p>
 
             <h3>Annual collection</h3>
             <p>
@@ -475,16 +497,9 @@ export function ReportsPage() {
               Collection rate:{" "}
               {annualReportQuery.data.collection.collectionRate.toFixed(1)}%
             </p>
-            <p>
-              Year-end Unpaid Invoice Balance:{" "}
-              {formatMoney(
-                annualReportQuery.data.collection.yearEndOutstandingAmount,
-              )}
-            </p>
-            <p><small>Amount customers still owe</small></p>
 
             <h3>Operational completion</h3>
-            <p>Total orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
+            <p>Total drop-offs / received orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
             <p>Completed orders: {annualReportQuery.data.operationalSummary.completedOrders.toLocaleString()}</p>
             <p>Cancelled orders: {annualReportQuery.data.operationalSummary.cancelledOrders.toLocaleString()}</p>
             <p>Order completion rate: {annualReportQuery.data.operationalSummary.completionRate.toFixed(1)}%</p>
@@ -494,7 +509,7 @@ export function ReportsPage() {
               <thead>
                 <tr>
                   <th>Month</th>
-                  <th>Revenue</th>
+                  <th>Net revenue</th>
                   <th>Expenses</th>
                   <th>Profit/Loss</th>
                 </tr>
@@ -547,16 +562,17 @@ export function ReportsPage() {
       {report && (
         <>
           <p>
-            Showing {formatDate(report.period.from)} to{" "}
-            {formatDate(report.period.to)}
+            {appliedRange.from && appliedRange.to
+              ? `Showing ${formatDate(report.period.from)} to ${formatDate(report.period.to)}`
+              : "Showing all available data"}
           </p>
           <button
             type="button"
-            onClick={() => exportOperationalReport(report, businessName, businessDetails)}
+            onClick={() => exportOperationalReport(report, businessName, businessDetails, branding?.logoUrl ?? undefined)}
           >
             Download operational report
           </button>
-          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Send custom-period report to shared recipients</button>}
+          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate(appliedRange); }}>Send selected-period report to shared recipients</button>}
           {customDeliveryMessage && <p role="status">{customDeliveryMessage}</p>}
           {canManageReports && (
             <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailReportMutation.mutate(); }}>
@@ -564,7 +580,7 @@ export function ReportsPage() {
                 Email operational report to
                 <input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} required />
               </label>
-              <button type="submit" disabled={emailReportMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to}>
+              <button type="submit" disabled={emailReportMutation.isPending || !activeBranchId}>
                 {emailReportMutation.isPending ? "Sending…" : "Email operational report"}
               </button>
             </form>
@@ -572,8 +588,8 @@ export function ReportsPage() {
           {emailMessage && <p role="status">{emailMessage}</p>}
 
           <section aria-labelledby="orders-report-heading">
-            <h2 id="orders-report-heading">Orders</h2>
-            <p>Total orders: {report.orders.total.toLocaleString()}</p>
+            <h2 id="orders-report-heading">Drop-offs / Received Orders</h2>
+            <p>Total drop-offs / received orders: {report.orders.total.toLocaleString()}</p>
             <p>Completed orders: {report.orders.completed.toLocaleString()}</p>
             <p>Cancelled orders: {report.orders.cancelled.toLocaleString()}</p>
             <p>Order completion rate: {report.orders.completionRate.toFixed(1)}%</p>
@@ -624,15 +640,16 @@ export function ReportsPage() {
           <section aria-labelledby="payments-report-heading">
             <h2 id="payments-report-heading">Payments</h2>
             <p>Payments Received: {formatMoney(report.payments.received)}</p>
-            <p><small>Actual payments collected against invoices</small></p>
-            <p>Refunds Issued: {formatMoney(report.payments.refunded)}</p>
+            <p><small>Direct customer payments plus customer-account funding, counted once</small></p>
+            <p>Refunds Paid: {formatMoney(report.payments.refunded)}</p>
             <p>Net Payments Retained: {formatMoney(report.payments.netReceived)}</p>
             <h3>Payments by method</h3>
             <ul>
               <li>Cash: {formatMoney(report.payments.byMethod.CASH)}</li>
               <li>POS: {formatMoney(report.payments.byMethod.POS)}</li>
               <li>Bank transfer: {formatMoney(report.payments.byMethod.TRANSFER)}</li>
-              <li>Customer account: {formatMoney(report.payments.byMethod.PAY_FROM_ACCOUNT)}</li>
+              <li>Customer account funding: {formatMoney(report.payments.accountCredits)}</li>
+              <li>Customer account applied to invoices: {formatMoney(report.payments.accountApplied)}</li>
             </ul>
           </section>
 

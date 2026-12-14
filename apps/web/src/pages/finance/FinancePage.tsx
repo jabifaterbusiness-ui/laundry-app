@@ -93,34 +93,30 @@ function exportFinancialStatement(
     { section: "Business", item: "Logo URL", value: business?.logoUrl ?? "" },
     { section: "Period", item: "From", value: statement.period.from },
     { section: "Period", item: "To", value: statement.period.to },
-    { section: "Revenue", item: "Gross invoiced", value: statement.revenue.grossInvoiced },
-    { section: "Revenue", item: "Refunds", value: statement.revenue.refunds },
+    { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
+    { section: "Revenue", item: "Refunds paid", value: statement.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
-    { section: "Expenses", item: "Explicit expenses", value: statement.expenses.explicit },
-    { section: "Expenses", item: "Salary", value: statement.expenses.salary },
-    { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
-    { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
-    { section: "Operational context", item: "Total orders", value: statement.operationalSummary.totalOrders },
-    { section: "Operational context", item: "Completed orders", value: statement.operationalSummary.completedOrders },
-    { section: "Operational context", item: "Cancelled orders", value: statement.operationalSummary.cancelledOrders },
-    { section: "Operational context", item: "Order completion rate (%)", value: statement.operationalSummary.completionRate },
   ];
 
-  for (const [category, amount] of Object.entries(statement.expenses.byCategory)) {
-    rows.push({ section: "Expense category", item: label(category), value: amount });
-  }
-  for (const invoice of statement.detail.invoices) {
-    rows.push({ section: "Invoice", item: invoice.invoiceNumber, value: invoice.amount });
-  }
-  for (const refund of statement.detail.refunds) {
-    rows.push({ section: "Refund", item: refund.invoiceId, value: refund.amount });
-  }
   for (const expense of statement.detail.recognizedExpenses) {
-    rows.push({ section: "Recognized expense", item: expense.description || label(expense.category), value: expense.amount });
+    rows.push({
+      section: "Expenses",
+      item: expense.description || label(expense.category),
+      value: expense.amount,
+    });
   }
   for (const payroll of statement.detail.finalizedPayroll) {
-    rows.push({ section: "Finalized payroll", item: payroll.employeeId, value: payroll.grossPay });
+    rows.push({
+      section: "Expenses",
+      item: `Salary — ${payroll.employeeId}`,
+      value: payroll.grossPay,
+    });
   }
+  rows.push(
+    { section: "Expenses", item: "TOTAL EXPENSES", value: statement.expenses.total },
+    { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
+    { section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: statement.totalOutstandingInvoices },
+  );
 
   const title = `${business?.name ?? "LaundryAngel"} Financial Statement — ${from} to ${to}`;
   downloadExcelXml(
@@ -593,7 +589,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       <header>
         <h1>Finance</h1>
         <p>
-          Financial performance, recognized expenses, and expense approvals for
+          Cash received, refunds, paid expenses, and financial performance for
           the selected branch.
         </p>
         {businessBranding && (
@@ -642,17 +638,77 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
       )}
 
       {statement && canViewReports && (
+        <section className="finance-section finance-statement-section" aria-labelledby="finance-statement-heading">
+          <h2 id="finance-statement-heading">Cash-basis financial statement</h2>
+          <p>Period: {formatDate(statement.period.from)} to {formatDate(statement.period.to)}</p>
+          <div className="finance-table-wrap">
+            <table className="finance-table">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>Payments received</th>
+                  <td>{formatMoney(statement.revenue.grossPaymentsReceived)}</td>
+                </tr>
+                <tr>
+                  <th>Refunds paid</th>
+                  <td>({formatMoney(statement.revenue.refunds)})</td>
+                </tr>
+                <tr>
+                  <th>Net revenue</th>
+                  <td><strong>{formatMoney(statement.revenue.netRevenue)}</strong></td>
+                </tr>
+                <tr>
+                  <th colSpan={2}>Expenses</th>
+                </tr>
+                {Object.entries(statement.expenses.byCategory).length === 0 ? (
+                  <tr><td colSpan={2}>No paid expenses in this period.</td></tr>
+                ) : (
+                  Object.entries(statement.expenses.byCategory).map(([category, amount]) => (
+                    <tr key={category}>
+                      <td>{label(category)}</td>
+                      <td>{formatMoney(amount)}</td>
+                    </tr>
+                  ))
+                )}
+                <tr>
+                  <th>Total expenses</th>
+                  <td><strong>{formatMoney(statement.expenses.total)}</strong></td>
+                </tr>
+                <tr>
+                  <th>Profit / Loss</th>
+                  <td><strong>{formatMoney(statement.profitOrLoss.amount)} ({label(statement.profitOrLoss.type)})</strong></td>
+                </tr>
+                <tr className="finance-total-outstanding">
+                  <th>TOTAL OUTSTANDING INVOICES</th>
+                  <td><strong>{formatMoney(statement.totalOutstandingInvoices)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="finance-statement-note">
+            Revenue is recognised when payment is received. Drop-off / Received Order value is operational information, not revenue.
+            Outstanding invoices show unpaid customer balances as at the end of this reporting period and are not deducted from profit or loss.
+          </p>
+        </section>
+      )}
+
+      {statement && canViewReports && (
         <section className="finance-section finance-overview-section" aria-labelledby="finance-overview-heading">
           <h2 id="finance-overview-heading">Financial overview</h2>
 
           <div className="finance-kpi-grid">
             <article className="finance-kpi finance-kpi-revenue">
-              <h3>Gross invoiced</h3>
-              <strong>{formatMoney(statement.revenue.grossInvoiced)}</strong>
+              <h3>Payments received</h3>
+              <strong>{formatMoney(statement.revenue.grossPaymentsReceived)}</strong>
             </article>
 
             <article className="finance-kpi finance-kpi-refunds">
-              <h3>Refunds</h3>
+              <h3>Refunds paid</h3>
               <strong>{formatMoney(statement.revenue.refunds)}</strong>
             </article>
 
@@ -673,16 +729,13 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 {label(statement.profitOrLoss.type)}
               </strong>
             </article>
+
+            <article className="finance-kpi finance-kpi-outstanding">
+              <h3>Total outstanding invoices</h3>
+              <strong>{formatMoney(statement.totalOutstandingInvoices)}</strong>
+            </article>
           </div>
 
-          <section className="finance-operational-context" aria-labelledby="statement-operational-context-heading">
-            <h3 id="statement-operational-context-heading">Operational context</h3>
-            <p>Total orders: {statement.operationalSummary.totalOrders.toLocaleString()}</p>
-            <p>Completed orders: {statement.operationalSummary.completedOrders.toLocaleString()}</p>
-            <p>Cancelled orders: {statement.operationalSummary.cancelledOrders.toLocaleString()}</p>
-            <p>Order completion rate: {statement.operationalSummary.completionRate.toFixed(1)}%</p>
-            <small>Completed orders as a percentage of non-cancelled orders in the selected statement period.</small>
-          </section>
           <p>
             Period: {formatDate(statement.period.from)} to{" "}
             {formatDate(statement.period.to)}
@@ -707,39 +760,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </button>
           )}
           {statementDeliveryMessage && <p role="status">{statementDeliveryMessage}</p>}
-        </section>
-      )}
-
-      {statement && canViewReports && (
-        <section className="finance-section finance-breakdown-section" aria-labelledby="finance-breakdown-heading">
-          <h2 id="finance-breakdown-heading">Expense breakdown</h2>
-
-          <div className="finance-table-wrap">
-            <table className="finance-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(statement.expenses.byCategory).length === 0 ? (
-                <tr>
-                  <td colSpan={2}>No recognized expenses in this period.</td>
-                </tr>
-              ) : (
-                Object.entries(statement.expenses.byCategory).map(
-                  ([key, value]) => (
-                    <tr key={key}>
-                      <td>{label(key)}</td>
-                      <td>{formatMoney(value)}</td>
-                    </tr>
-                  ),
-                )
-              )}
-            </tbody>
-            </table>
-          </div>
         </section>
       )}
 
@@ -1361,7 +1381,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 <th>Description</th>
                 <th>Amount</th>
                 <th>Status</th>
-                <th>Recognized</th>
+                <th>Paid</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -1373,7 +1393,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   <td>{expense.description}</td>
                   <td>{formatMoney(expense.amount)}</td>
                   <td>{label(expense.status)}</td>
-                  <td>{formatDateTime(expense.recognizedAt)}</td>
+                  <td>{formatDateTime(expense.paidAt)}</td>
                   <td>
                     {expense.status === "PENDING" && canApproveExpense && (
                       <>
@@ -1414,7 +1434,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     )}
 
                     {expense.status === "APPROVED" &&
-                      !expense.recognizedAt &&
+                      !expense.paidAt &&
                       canRecognizeExpense && (
                         <button
                           type="button"
@@ -1425,10 +1445,11 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                                 { accessToken },
                                 activeBranchId,
                               ),
+                              "Expense marked as paid and included in the cash-basis statement.",
                             )
                           }
                         >
-                          Recognize
+                          Mark paid
                         </button>
                       )}
 

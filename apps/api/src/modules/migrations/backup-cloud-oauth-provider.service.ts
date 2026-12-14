@@ -301,7 +301,12 @@ export async function uploadOAuthCloudArtifact(input: {
     // creation by the business connection across API instances using a
     // transaction-scoped advisory lock.
     const folderId = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${input.businessId}), hashtext(${input.connectionId}))`;
+      await tx.$queryRaw<Array<{ locked: number }>>`
+        SELECT 1::integer AS locked
+        FROM (
+          SELECT pg_advisory_xact_lock(hashtext(${input.businessId}), hashtext(${input.connectionId}))
+        ) AS advisory_lock
+      `;
       const query = new URLSearchParams({
         q: `'root' in parents and name = '${BACKUP_FOLDER_NAME}' and mimeType = '${BACKUP_FOLDER_MIME}' and trashed = false`,
         fields: "files(id,name,mimeType,createdTime)",

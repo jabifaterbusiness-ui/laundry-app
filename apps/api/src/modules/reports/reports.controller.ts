@@ -9,6 +9,8 @@ import { sendEmail } from "../email/email.service.js";
 import { getBusinessBranding } from "../businesses/businesses.service.js";
 import { readBusinessLogo } from "../businesses/business-branding.storage.js";
 import { recordAuditEvent } from "../../lib/audit.js";
+import { prisma } from "../../lib/prisma.js";
+import { dateOnlyInTimeZone, normalizeReportDateRange } from "./report-date-range.js";
 
 function requireBusinessId(req: Request): string {
   if (!req.user?.businessId) {
@@ -138,11 +140,11 @@ function renderOperationalReportEmail(input: {
   rows: Array<[string, string | number]>;
   hasLogo: boolean;
 }) {
-  const rows = input.rows.map(([label, value]) =>
-    "<tr><td style=\"padding:10px;border-bottom:1px solid #e5e7eb\">" + escapeReportHtml(label) +
-    "</td><td style=\"padding:10px;text-align:right;border-bottom:1px solid #e5e7eb;font-weight:600\">" +
-    escapeReportHtml(typeof value === "number" ? value.toLocaleString("en-NG") : value) + "</td></tr>"
-  ).join("");
+  const rows = input.rows.map(([label, value]) => {
+    const emphasize = label === "TOTAL OUTSTANDING INVOICES" || label === "PROFIT" || label === "LOSS";
+    const weight = emphasize ? "font-weight:800;" : "";
+    return `<tr><td style="padding:10px;border-bottom:1px solid #e5e7eb;${weight}">${escapeReportHtml(label)}</td><td style="padding:10px;text-align:right;border-bottom:1px solid #e5e7eb;font-weight:600;${weight}">${escapeReportHtml(typeof value === "number" ? value.toLocaleString("en-NG") : value)}</td></tr>`;
+  }).join("");
   const details = [input.business.address, input.business.phone, input.business.email, input.business.website]
     .filter((value): value is string => Boolean(value))
     .map(escapeReportHtml).join(" · ");
@@ -200,14 +202,30 @@ export async function emailOperationalReport(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const branchId = requireBranchId(req);
   const input = operationalReportEmailSchema.parse(req.body);
-  const from = new Date(input.from + "T00:00:00.000Z");
-  const to = new Date(input.to + "T23:59:59.999Z");
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { timezone: true, createdAt: true },
+  });
+  if (!business) throw new AppError("Business not found", 404);
+  const timeZone = business.timezone || "Africa/Lagos";
+  const allTime = !input.from && !input.to;
+  const fromValue = input.from ?? dateOnlyInTimeZone(business.createdAt, timeZone);
+  const toValue = input.to ?? dateOnlyInTimeZone(new Date(), timeZone);
+  const parsedRange = reportDateRangeSchema.parse({ from: fromValue, to: toValue });
+  const range = normalizeReportDateRange(
+    { from: parsedRange.from!, to: parsedRange.to! },
+    { from: fromValue, to: toValue },
+    timeZone,
+  );
+  if (!range.from || !range.to || range.from > range.to) {
+    throw new AppError("The operational report date range is invalid", 422);
+  }
   const report = await getDashboardReport(
     { businessId, branchId, userId: req.user!.id },
-    { from, to },
+    { from: range.from, to: range.to },
   );
   const rows: Array<[string, string | number]> = [
-    ["Total orders", report.orders.total],
+    ["Drop-offs / received orders", report.orders.total],
     ["Completed orders", report.orders.completed],
     ["Cancelled orders", report.orders.cancelled],
     ["Order completion rate", report.orders.completionRate.toFixed(1) + "%"],
@@ -217,7 +235,9 @@ export async function emailOperationalReport(req: Request, res: Response) {
     ["Collected against invoices", report.invoices.collectedAmount],
     ["Collection rate (%)", report.invoices.collectionRate],
     ["Payments received", report.payments.received],
-    ["Refunds issued", report.payments.refunded],
+    ["Customer account funding included", report.payments.accountCredits],
+    ["Customer account applied to invoices", report.payments.accountApplied],
+    ["Refunds paid", report.payments.refunded],
     ["Net payments retained", report.payments.netReceived],
     ["Garments picked up", report.pickup.pickedUpCount],
     ["Garments not picked up", report.pickup.unpickedCount],
@@ -227,7 +247,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
   ];
   await deliverOperationalReportEmail({
     req, res, businessId, recipientEmail: input.recipientEmail,
-    title: "Operational Report", period: input.from + " to " + input.to, rows,
+    title: "Operational Report", period: allTime ? "All available data" : input.from + " to " + input.to, rows,
   });
 }
 
@@ -237,26 +257,30 @@ export async function emailAnnualOperationalReport(req: Request, res: Response) 
   const input = annualReportEmailSchema.parse(req.body);
   const report = await getAnnualReport({ businessId, branchId, year: input.year });
   const rows: Array<[string, string | number]> = [
-    ["Gross invoiced revenue", report.revenue.grossInvoiced],
-    ["Refunds", report.revenue.refunds],
-    ["Net revenue", report.revenue.netRevenue],
+    ["Payments received", report.revenue.grossPaymentsReceived],
+    ["Refunds paid", report.revenue.refunds],
+    ["Gross profit", report.revenue.netRevenue],
+    ...Object.entries(report.expenses.byCategory).map(([category, amount]) => [
+      "Expense — " + category.replaceAll("_", " "),
+      amount,
+    ] as [string, string | number]),
     ["Total expenses", report.expenses.total],
     [report.profitOrLoss.type, report.profitOrLoss.amount],
     ["Annual invoice count", report.collection.annualInvoiceCount],
     ["Annual invoice value", report.collection.annualInvoiceAmount],
-    ["Collected amount", report.collection.annualCollectedAmount],
-    ["Outstanding balance at year end", report.collection.yearEndOutstandingAmount],
+    ["Collected against invoices", report.collection.annualCollectedAmount],
     ["Collection rate (%)", report.collection.collectionRate],
-    ["Total orders", report.operationalSummary.totalOrders],
+    ["Drop-offs / received orders", report.operationalSummary.totalOrders],
     ["Completed orders", report.operationalSummary.completedOrders],
     ["Cancelled orders", report.operationalSummary.cancelledOrders],
     ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
   ];
   for (const month of report.monthlyTrend) {
-    rows.push([month.month + " — revenue", month.netRevenue]);
+    rows.push([month.month + " — gross profit", month.netRevenue]);
     rows.push([month.month + " — expenses", month.totalExpenses]);
     rows.push([month.month + " — profit / loss", month.profitOrLoss]);
   }
+  rows.push(["TOTAL OUTSTANDING INVOICES", report.collection.yearEndOutstandingAmount]);
   await deliverOperationalReportEmail({
     req, res, businessId, recipientEmail: input.recipientEmail,
     title: "Annual Operational Report", period: String(input.year), rows,

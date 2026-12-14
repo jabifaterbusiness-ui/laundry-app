@@ -407,6 +407,7 @@ export async function voidInvoiceWithCorrection(params: {
       },
       data: {
         status: "VOID",
+        voidedAt: new Date(),
       },
       include: {
         items: {
@@ -471,6 +472,7 @@ export async function deleteInvoiceWithCorrection(params: {
       },
       data: {
         status: "VOID",
+        voidedAt: new Date(),
       },
       include: {
         items: {
