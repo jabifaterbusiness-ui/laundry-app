@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   paymentFindMany: vi.fn(),
   paymentAggregate: vi.fn(),
   paymentCount: vi.fn(),
+  accountCreditFindMany: vi.fn(),
+  accountCreditAggregate: vi.fn(),
+  accountCreditCount: vi.fn(),
   customerCount: vi.fn(),
   branchResourceShareFindMany: vi.fn(),
   inventoryStockCount: vi.fn(),
@@ -29,6 +32,11 @@ vi.mock("../../../src/lib/prisma.js", () => ({
       findMany: mocks.paymentFindMany,
       aggregate: mocks.paymentAggregate,
       count: mocks.paymentCount,
+    },
+    customerAccountTransaction: {
+      findMany: mocks.accountCreditFindMany,
+      aggregate: mocks.accountCreditAggregate,
+      count: mocks.accountCreditCount,
     },
     customer: { count: mocks.customerCount },
     branchResourceShare: { findMany: mocks.branchResourceShareFindMany },
@@ -71,12 +79,17 @@ describe("reports.service", () => {
     mocks.inventoryMovementCount.mockResolvedValue(20);
     mocks.garmentFindMany.mockResolvedValue([]);
     mocks.paymentCount.mockResolvedValue(0);
+    mocks.accountCreditFindMany.mockResolvedValue([]);
+    mocks.accountCreditAggregate.mockResolvedValue({ _sum: { amount: null } });
+    mocks.accountCreditCount.mockResolvedValue(0);
     mocks.garmentCount.mockResolvedValue(0);
     mocks.expenseFindMany.mockResolvedValue([]);
   });
 
   it("reports payment and pickup events recorded today in the active branch", async () => {
     mocks.paymentCount.mockResolvedValue(3);
+    mocks.accountCreditCount.mockResolvedValue(1);
+    mocks.accountCreditAggregate.mockResolvedValue({ _sum: { amount: 25000 } });
     mocks.paymentAggregate
       .mockResolvedValueOnce({ _sum: { amount: 85000 } })
       .mockResolvedValueOnce({ _sum: { amount: 5000 } });
@@ -96,10 +109,11 @@ describe("reports.service", () => {
       orderValueReceived: 200000,
     });
     expect(result.payments).toEqual({
-      transactionCount: 3,
-      amountReceived: 85000,
+      transactionCount: 4,
+      amountReceived: 110000,
+      accountCredits: 25000,
       refundAmount: 5000,
-      netCollected: 80000,
+      netCollected: 105000,
     });
     expect(result.pickups).toEqual({
       orderCount: 2,
@@ -112,7 +126,8 @@ describe("reports.service", () => {
         branchId: "branch-4",
         status: "POSTED",
         type: "PAYMENT",
-            createdAt: {
+        method: { not: "PAY_FROM_ACCOUNT" },
+        createdAt: {
           gte: result.period.from,
           lt: result.period.to,
         },
@@ -270,6 +285,7 @@ describe("reports.service", () => {
 
     expect(result.payments).toEqual({
       received: 500000,
+      accountCredits: 0,
       refunded: 25000,
       netReceived: 475000,
       byMethod: { CASH: 350000, POS: 50000, TRANSFER: 100000, PAY_FROM_ACCOUNT: 0 },
@@ -286,6 +302,28 @@ describe("reports.service", () => {
       where: { businessId: "business-1", branchId: "branch-1", status: "APPROVED", recognizedAt: { not: null, gte: from, lte: to } },
       select: { id: true, description: true, category: true, incurredAt: true, amount: true, reference: true, note: true },
       orderBy: { recognizedAt: "desc" },
+    });
+  });
+
+  it("counts customer-account funding as received cash and excludes account-funded settlements", async () => {
+    mocks.paymentFindMany.mockResolvedValue([
+      { amount: 40000, type: "PAYMENT", method: "CASH" },
+      { amount: 25000, type: "PAYMENT", method: "PAY_FROM_ACCOUNT" },
+      { amount: 5000, type: "REFUND", method: "CASH" },
+    ]);
+    mocks.accountCreditFindMany.mockResolvedValue([{ amount: 30000 }]);
+
+    const result = await getDashboardReport(
+      { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+      { from, to },
+    );
+
+    expect(result.payments).toEqual({
+      received: 70000,
+      accountCredits: 30000,
+      refunded: 5000,
+      netReceived: 65000,
+      byMethod: { CASH: 40000, POS: 0, TRANSFER: 0, PAY_FROM_ACCOUNT: 0 },
     });
   });
 
