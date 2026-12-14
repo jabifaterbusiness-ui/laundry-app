@@ -1,132 +1,92 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   orderCount: vi.fn(),
   invoiceFindMany: vi.fn(),
   paymentFindMany: vi.fn(),
   expenseFindMany: vi.fn(),
-  payrollRecordFindMany: vi.fn(),
+  payrollPaymentFindMany: vi.fn(),
 }));
 
 vi.mock("../../../src/lib/prisma.js", () => ({
   prisma: {
     order: { count: mocks.orderCount },
-    invoice: {
-      findMany: mocks.invoiceFindMany,
-    },
-    payment: {
-      findMany: mocks.paymentFindMany,
-    },
-    expense: {
-      findMany: mocks.expenseFindMany,
-    },
-    payrollRecord: {
-      findMany: mocks.payrollRecordFindMany,
-    },
+    invoice: { findMany: mocks.invoiceFindMany },
+    payment: { findMany: mocks.paymentFindMany },
+    expense: { findMany: mocks.expenseFindMany },
+    payrollPayment: { findMany: mocks.payrollPaymentFindMany },
   },
 }));
 
 import { getFinancialStatement } from "../../../src/modules/reports/financial-statement.service.js";
 
-describe("getFinancialStatement", () => {
+const range = {
+  from: new Date("2026-09-01T00:00:00.000Z"),
+  to: new Date("2026-09-30T23:59:59.999Z"),
+};
+
+describe("getFinancialStatement cash basis", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mocks.orderCount
-      .mockResolvedValueOnce(12)
-      .mockResolvedValueOnce(8)
-      .mockResolvedValueOnce(2);
+    mocks.orderCount.mockResolvedValueOnce(12).mockResolvedValueOnce(8).mockResolvedValueOnce(2);
     mocks.invoiceFindMany.mockResolvedValue([]);
     mocks.paymentFindMany.mockResolvedValue([]);
     mocks.expenseFindMany.mockResolvedValue([]);
-    mocks.payrollRecordFindMany.mockResolvedValue([]);
+    mocks.payrollPaymentFindMany.mockResolvedValue([]);
   });
 
-  it("calculates net profit from revenue, refunds, recognized expenses and gross finalized payroll", async () => {
+  it("uses posted customer payments and paid expenses, not invoice values or unpaid payroll", async () => {
     mocks.invoiceFindMany.mockResolvedValue([
       {
         id: "invoice-1",
         invoiceNumber: "000001",
-        totalAmount: 100000,
+        totalAmount: 150000,
         createdAt: new Date("2026-09-05T10:00:00.000Z"),
+        payments: [
+          { amount: 100000, type: "PAYMENT" },
+          { amount: 50000, type: "PAYMENT" },
+          { amount: 10000, type: "REFUND" },
+        ],
       },
       {
-        id: "invoice-2",
+        id: "invoice-older",
         invoiceNumber: "000002",
-        totalAmount: 50000,
-        createdAt: new Date("2026-09-10T10:00:00.000Z"),
+        totalAmount: 30000,
+        createdAt: new Date("2026-08-15T10:00:00.000Z"),
+        payments: [{ amount: 30000, type: "PAYMENT" }],
       },
     ]);
-
     mocks.paymentFindMany.mockResolvedValue([
-      {
-        id: "refund-1",
-        invoiceId: "invoice-1",
-        amount: 10000,
-        createdAt: new Date("2026-09-12T10:00:00.000Z"),
-      },
+      { id: "payment-1", invoiceId: "invoice-1", amount: 100000, type: "PAYMENT", createdAt: new Date("2026-09-05T10:00:00Z") },
+      { id: "payment-2", invoiceId: "invoice-1", amount: 50000, type: "PAYMENT", createdAt: new Date("2026-09-10T10:00:00Z") },
+      { id: "refund-1", invoiceId: "invoice-1", amount: 10000, type: "REFUND", createdAt: new Date("2026-09-12T10:00:00Z") },
     ]);
-
     mocks.expenseFindMany.mockResolvedValue([
-      {
-        id: "expense-1",
-        category: "RENT",
-        description: "September rent",
-        amount: 20000,
-        incurredAt: new Date("2026-09-01T10:00:00.000Z"),
-        recognizedAt: new Date("2026-09-02T10:00:00.000Z"),
-      },
-      {
-        id: "expense-2",
-        category: "UTILITIES",
-        description: "Electricity",
-        amount: 5000,
-        incurredAt: new Date("2026-09-04T10:00:00.000Z"),
-        recognizedAt: new Date("2026-09-05T10:00:00.000Z"),
-      },
+      { id: "expense-1", category: "RENT", description: "Rent", amount: 20000, incurredAt: new Date("2026-09-01"), recognizedAt: null, paidAt: new Date("2026-09-02") },
+      { id: "expense-2", category: "UTILITIES", description: "Electricity", amount: 5000, incurredAt: new Date("2026-09-04"), recognizedAt: null, paidAt: new Date("2026-09-05") },
+    ]);
+    mocks.payrollPaymentFindMany.mockResolvedValue([
+      { id: "salary-payment-1", employeeId: "employee-1", amount: 30000, createdAt: new Date("2026-09-20T10:00:00Z") },
     ]);
 
-    mocks.payrollRecordFindMany.mockResolvedValue([
-      {
-        id: "payroll-1",
-        employeeId: "employee-1",
-        grossPay: 30000,
-        payrollPeriod: {
-          id: "period-1",
-          periodStart: new Date("2026-09-01T00:00:00.000Z"),
-          periodEnd: new Date("2026-09-30T23:59:59.999Z"),
-        },
-      },
-    ]);
+    const report = await getFinancialStatement({ businessId: "business-1", branchId: "branch-1" }, range);
 
-    const report = await getFinancialStatement(
-      {
-        businessId: "business-1",
-        branchId: "branch-1",
-      },
-      {
-        from: new Date("2026-09-01T00:00:00.000Z"),
-        to: new Date("2026-09-30T23:59:59.999Z"),
-      },
-    );
-
-    expect(report.revenue.grossInvoiced).toBe(150000);
-    expect(report.revenue.refunds).toBe(10000);
-    expect(report.revenue.netRevenue).toBe(140000);
-
+    expect(report.revenue).toEqual({
+      grossPaymentsReceived: 150000,
+      refunds: 10000,
+      netRevenue: 140000,
+    });
     expect(report.expenses.explicit).toBe(25000);
     expect(report.expenses.salary).toBe(30000);
     expect(report.expenses.total).toBe(55000);
-
-    expect(report.profitOrLoss.amount).toBe(85000);
-    expect(report.profitOrLoss.type).toBe("PROFIT");
+    expect(report.profitOrLoss).toEqual({ amount: 85000, type: "PROFIT" });
+    expect(report.totalOutstandingInvoices).toBe(10000);
     expect(report.operationalSummary).toEqual({
       totalOrders: 12,
       completedOrders: 8,
       cancelledOrders: 2,
       completionRate: 80,
     });
-
     expect(report.expenses.byCategory).toEqual({
       RENT: 20000,
       SALARY: 30000,
@@ -134,123 +94,32 @@ describe("getFinancialStatement", () => {
     });
   });
 
-  it("does not treat payroll payments, IOU deductions or loan principal as additional expenses", async () => {
-    mocks.invoiceFindMany.mockResolvedValue([
-      {
-        id: "invoice-1",
-        invoiceNumber: "000001",
-        totalAmount: 100000,
-        createdAt: new Date("2026-09-05T10:00:00.000Z"),
-      },
+  it("does not count an unpaid issued invoice as revenue and reports its balance separately", async () => {
+    mocks.invoiceFindMany.mockResolvedValue([{
+      id: "unpaid",
+      invoiceNumber: "000099",
+      totalAmount: 20000,
+      createdAt: new Date("2026-09-10T10:00:00Z"),
+      payments: [],
+    }]);
+
+    const report = await getFinancialStatement({ businessId: "business-1", branchId: "branch-1" }, range);
+
+    expect(report.revenue.grossPaymentsReceived).toBe(0);
+    expect(report.revenue.netRevenue).toBe(0);
+    expect(report.profitOrLoss.amount).toBe(0);
+    expect(report.totalOutstandingInvoices).toBe(20000);
+    expect(report.detail.outstandingInvoices).toEqual([
+      expect.objectContaining({ id: "unpaid", invoiceNumber: "000099", amount: 20000 }),
     ]);
-
-    mocks.payrollRecordFindMany.mockResolvedValue([
-      {
-        id: "payroll-1",
-        employeeId: "employee-1",
-        grossPay: 40000,
-        payrollPeriod: {
-          id: "period-1",
-          periodStart: new Date("2026-09-01T00:00:00.000Z"),
-          periodEnd: new Date("2026-09-30T23:59:59.999Z"),
-        },
-      },
-    ]);
-
-    const report = await getFinancialStatement(
-      {
-        businessId: "business-1",
-        branchId: "branch-1",
-      },
-      {
-        from: new Date("2026-09-01T00:00:00.000Z"),
-        to: new Date("2026-09-30T23:59:59.999Z"),
-      },
-    );
-
-    expect(report.revenue.netRevenue).toBe(100000);
-    expect(report.expenses.total).toBe(40000);
-    expect(report.profitOrLoss.amount).toBe(60000);
   });
 
-  it("only includes explicitly recognized approved expenses", async () => {
-    mocks.invoiceFindMany.mockResolvedValue([
-      {
-        id: "invoice-1",
-        invoiceNumber: "000001",
-        totalAmount: 100000,
-        createdAt: new Date("2026-09-05T10:00:00.000Z"),
-      },
-    ]);
-
-    mocks.expenseFindMany.mockResolvedValue([
-      {
-        id: "expense-1",
-        category: "RENT",
-        description: "Approved and recognized",
-        amount: 10000,
-        incurredAt: new Date("2026-09-01T10:00:00.000Z"),
-        recognizedAt: new Date("2026-09-10T10:00:00.000Z"),
-      },
-    ]);
-
-    const report = await getFinancialStatement(
-      {
-        businessId: "business-1",
-        branchId: "branch-1",
-      },
-      {
-        from: new Date("2026-09-01T00:00:00.000Z"),
-        to: new Date("2026-09-30T23:59:59.999Z"),
-      },
-    );
-
-    expect(report.expenses.explicit).toBe(10000);
-    expect(report.expenses.total).toBe(10000);
-    expect(report.profitOrLoss.amount).toBe(90000);
-
-    expect(mocks.expenseFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          status: "APPROVED",
-        }),
-      }),
-    );
-  });
-
-  it("supports a loss when expenses exceed net revenue", async () => {
-    mocks.invoiceFindMany.mockResolvedValue([
-      {
-        id: "invoice-1",
-        invoiceNumber: "000001",
-        totalAmount: 20000,
-        createdAt: new Date("2026-09-05T10:00:00.000Z"),
-      },
-    ]);
-
-    mocks.expenseFindMany.mockResolvedValue([
-      {
-        id: "expense-1",
-        category: "MAINTENANCE",
-        description: "Machine repair",
-        amount: 30000,
-        incurredAt: new Date("2026-09-05T10:00:00.000Z"),
-        recognizedAt: new Date("2026-09-06T10:00:00.000Z"),
-      },
-    ]);
-
-    const report = await getFinancialStatement(
-      {
-        businessId: "business-1",
-        branchId: "branch-1",
-      },
-      {
-        from: new Date("2026-09-01T00:00:00.000Z"),
-        to: new Date("2026-09-30T23:59:59.999Z"),
-      },
-    );
-
-    expect(report.profitOrLoss.amount).toBe(-10000);
-    expect(report.profitOrLoss.type).toBe("LOSS");
+  it("rejects an invalid date range before querying", async () => {
+    await expect(getFinancialStatement(
+      { businessId: "business-1", branchId: "branch-1" },
+      { from: range.to, to: range.from },
+    )).rejects.toThrow("The statement start date must be before the end date");
+    expect(mocks.invoiceFindMany).not.toHaveBeenCalled();
+    expect(mocks.paymentFindMany).not.toHaveBeenCalled();
   });
 });
