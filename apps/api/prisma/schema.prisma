@@ -363,6 +363,7 @@ model User {
   expensesCreated               Expense[]                     @relation("ExpenseCreator")
   expensesApproved              Expense[]                     @relation("ExpenseApprover")
   expensesRecognized            Expense[]                     @relation("ExpenseRecognizer")
+  expensesPaid                  Expense[]                     @relation("ExpensePayer")
   financialStatementRecipients  FinancialStatementRecipient[] @relation("FinancialStatementRecipientUser")
   inventoryMovementsCreated     InventoryMovement[]           @relation("InventoryMovementCreator")
   inventoryTransfersCreated     InventoryTransfer[]            @relation("InventoryTransferCreator")
@@ -1813,6 +1814,11 @@ model Expense {
   recognizedById String?
   recognizedBy   User?   @relation("ExpenseRecognizer", fields: [recognizedById], references: [id], onDelete: SetNull)
 
+  // Cash-basis inclusion date: the date the approved expense was actually paid.
+  paidAt DateTime?
+  paidById String?
+  paidBy User? @relation("ExpensePayer", fields: [paidById], references: [id], onDelete: SetNull)
+
   createdById String
   createdBy   User   @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
@@ -1834,6 +1840,7 @@ model Expense {
   @@index([businessId, branchId, status])
   @@index([businessId, recognizedAt])
   @@index([businessId, category, recognizedAt])
+  @@index([businessId, paidAt])
   @@index([createdById])
   @@index([approvedById])
   @@index([recognizedById])
