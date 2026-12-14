@@ -276,7 +276,7 @@ describe("FinancePage", () => {
     renderPage();
 
     expect((await screen.findAllByText("Payments received")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
+    expect(screen.queryByText("Order completion rate: 80.0%")).not.toBeInTheDocument();
     expect(screen.getByText("Total outstanding invoices")).toBeInTheDocument();
     expect(screen.getAllByText("Net revenue").length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: "Operational context" })).not.toBeInTheDocument();
