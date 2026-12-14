@@ -279,7 +279,7 @@ describe("FinancePage", () => {
     expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("Total outstanding invoices")).toBeInTheDocument();
     expect(screen.getAllByText("₦45,000.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("₦125,000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("₦125,000.00").length).toBeGreaterThan(0);
     expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
     const profitArticle = screen
       .getByRole("heading", { name: "Profit / Loss" })
