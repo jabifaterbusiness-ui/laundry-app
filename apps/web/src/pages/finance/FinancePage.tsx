@@ -94,7 +94,7 @@ function exportFinancialStatement(
     { section: "Period", item: "From", value: statement.period.from },
     { section: "Period", item: "To", value: statement.period.to },
     { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
-    { section: "Revenue", item: "Refunds", value: statement.revenue.refunds },
+    { section: "Revenue", item: "Refunds paid", value: statement.revenue.refunds },
     { section: "Revenue", item: "Gross profit", value: statement.revenue.netRevenue },
     ...Object.entries(statement.expenses.byCategory).map(([category, amount]) => ({
       section: "Expenses",
@@ -716,7 +716,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </article>
 
             <article className="finance-kpi finance-kpi-refunds">
-              <h3>Refunds</h3>
+              <h3>Refunds paid</h3>
               <strong>{formatMoney(statement.revenue.refunds)}</strong>
             </article>
 
