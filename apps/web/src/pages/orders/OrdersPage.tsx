@@ -1562,7 +1562,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     const newOrderContent = showOrderForm ? (
 
         <section aria-labelledby="new-order-heading">
-          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "Drop-off / Received Order Details" : "Order Details"}</h2>
+          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "New Drop-off / Received Order" : "Order Details"}</h2>
           <form onSubmit={submitOrder} onChange={() => markOrderFormDirty(true)}>
             <div>
               <div>
