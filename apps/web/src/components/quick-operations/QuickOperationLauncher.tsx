@@ -870,9 +870,9 @@ export function QuickOperationLauncher({
 
               {activeOperation.code === "MU" ? (
                 <div style={{ marginTop: 14 }}>
-                  <label style={labelStyle}>New Order Status</label>
+                  <label style={labelStyle}>Drop-off / Received Order Status</label>
                   <select
-                    aria-label="New Order Status"
+                    aria-label="Drop-off / Received Order Status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
                     disabled={isSubmitting}
