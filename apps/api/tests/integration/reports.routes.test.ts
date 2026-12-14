@@ -82,6 +82,11 @@ vi.mock("../../src/lib/prisma.js", () => ({
       findMany: vi.fn(),
       aggregate: vi.fn(),
     },
+    customerAccountTransaction: {
+      findMany: vi.fn().mockResolvedValue([]),
+      aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }),
+      count: vi.fn().mockResolvedValue(0),
+    },
     customer: {
       count: vi.fn(),
     },
