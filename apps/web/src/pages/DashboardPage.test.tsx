@@ -223,7 +223,7 @@ describe("DashboardPage", () => {
 
     expect(await screen.findByText("₦200,000")).toBeInTheDocument();
     expect(screen.getByText("Drop-off / Received Order Value")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open all drop-offs / received orders on 2026-11-14/ })).toHaveAttribute("href", expect.stringContaining("reportMetric=orders"));
+    expect(screen.getByRole("link", { name: "Open all drop-offs / received orders on 2026-11-14" })).toHaveAttribute("href", expect.stringContaining("reportMetric=orders"));
     expect(screen.getByText("Refunds")).toBeInTheDocument();
     expect(screen.getByText("Net Payment Received")).toBeInTheDocument();
     expect(screen.getByText("Total Pickups")).toBeInTheDocument();
