@@ -904,7 +904,7 @@ export function QuickOperationLauncher({
                       <label style={{ ...labelStyle, marginTop: 12 }}>Source order</label>
                       <select aria-label="Source order" value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || !sourceCustomerId || sourceOrdersLoading} style={inputStyle}>
                         <option value="">Select an order</option>
-                        {sourceOrders.map((order) => <option key={order.id} value={order.id}>#{order.orderNumber} · {order.status.replaceAll("_", " ")}</option>)}
+                        {sourceOrders.map((order) => <option key={order.id} value={order.id}>#{order.orderNumber} · {order.status === "RECEIVED" ? "Drop-off / Received Order" : order.status.replaceAll("_", " ")}</option>)}
                       </select>
                       {sourceOrdersLoading ? <p role="status">Loading source customer orders…</p> : null}
                       {sourceOrdersError ? <p role="alert">{sourceOrdersError}</p> : null}
