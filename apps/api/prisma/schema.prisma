@@ -904,6 +904,8 @@ model Invoice {
   invoiceNumber String
 
   status InvoiceStatus @default(ISSUED)
+  // Immutable timestamp used to reconstruct outstanding balances at past period ends.
+  voidedAt DateTime?
 
   // Historical customer identity snapshot.
   // Deliberately excludes phone, email and address because
