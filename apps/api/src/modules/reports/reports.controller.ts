@@ -139,11 +139,13 @@ function renderOperationalReportEmail(input: {
   rows: Array<[string, string | number]>;
   hasLogo: boolean;
 }) {
-  const rows = input.rows.map(([label, value]) =>
-    "<tr><td style=\"padding:10px;border-bottom:1px solid #e5e7eb\">" + escapeReportHtml(label) +
-    "</td><td style=\"padding:10px;text-align:right;border-bottom:1px solid #e5e7eb;font-weight:600\">" +
-    escapeReportHtml(typeof value === "number" ? value.toLocaleString("en-NG") : value) + "</td></tr>"
-  ).join("");
+  const rows = input.rows.map(([label, value]) => {
+    const emphasize = label === "TOTAL OUTSTANDING INVOICES" || label === "PROFIT" || label === "LOSS";
+    const weight = emphasize ? "font-weight:800;" : "";
+    return "<tr><td style=\\"padding:10px;border-bottom:1px solid #e5e7eb;" + weight + "\\">" + escapeReportHtml(label) +
+      "</td><td style=\\"padding:10px;text-align:right;border-bottom:1px solid #e5e7eb;font-weight:600;" + weight + "\\">" +
+      escapeReportHtml(typeof value === "number" ? value.toLocaleString("en-NG") : value) + "</td></tr>";
+  }).join("");
   const details = [input.business.address, input.business.phone, input.business.email, input.business.website]
     .filter((value): value is string => Boolean(value))
     .map(escapeReportHtml).join(" · ");
