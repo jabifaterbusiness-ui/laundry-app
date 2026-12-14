@@ -92,7 +92,7 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Business", item: "Name", value: businessName },
     ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
     { section: "Period", item: "Year", value: report.period.year },
-    { section: "Revenue", item: "Gross invoiced", value: report.revenue.grossInvoiced },
+    { section: "Revenue", item: "Payments received", value: report.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds", value: report.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: report.revenue.netRevenue },
     { section: "Expenses", item: "Total expenses", value: report.expenses.total },
@@ -433,8 +433,8 @@ export function ReportsPage() {
 
             <h3>Annual financial summary</h3>
             <p>
-              Gross revenue:{" "}
-              {formatMoney(annualReportQuery.data.revenue.grossInvoiced)}
+              Payments received:{" "}
+              {formatMoney(annualReportQuery.data.revenue.grossPaymentsReceived)}
             </p>
             <p>
               Refunds issued: {formatMoney(annualReportQuery.data.revenue.refunds)}
