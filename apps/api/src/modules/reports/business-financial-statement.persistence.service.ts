@@ -48,7 +48,7 @@ export async function generateBusinessFinancialStatement(
       periodStart: input.from,
       periodEnd: input.to,
       currencyCode: business.currencyCode,
-      grossRevenue: report.revenue.grossInvoiced,
+      grossRevenue: report.revenue.grossPaymentsReceived,
       refundAmount: report.revenue.refunds,
       netRevenue: report.revenue.netRevenue,
       explicitExpenses: report.expenses.explicit,
@@ -58,7 +58,7 @@ export async function generateBusinessFinancialStatement(
     },
     update: {
       currencyCode: business.currencyCode,
-      grossRevenue: report.revenue.grossInvoiced,
+      grossRevenue: report.revenue.grossPaymentsReceived,
       refundAmount: report.revenue.refunds,
       netRevenue: report.revenue.netRevenue,
       explicitExpenses: report.expenses.explicit,
