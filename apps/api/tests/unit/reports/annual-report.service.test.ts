@@ -195,11 +195,11 @@ describe("getAnnualReport", () => {
       month: "June",
       grossPaymentsReceived: 61000,
       refunds: 5000,
-      netRevenue: 55000,
+      netRevenue: 56000,
       explicitExpenses: 20000,
       salaryExpense: 30000,
       totalExpenses: 50000,
-      profitOrLoss: 5000,
+      profitOrLoss: 6000,
     });
   });
 
