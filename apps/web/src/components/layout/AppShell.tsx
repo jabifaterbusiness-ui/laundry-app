@@ -38,7 +38,7 @@ const OPERATIONS: NavItem[] = [
     permission: "customers.view",
   },
   {
-    label: "Orders",
+    label: "Drop-offs / Orders",
     href: "/orders",
     icon: "▣",
     permission: "orders.view",
