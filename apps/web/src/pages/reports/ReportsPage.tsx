@@ -95,7 +95,7 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Period", item: "Year", value: report.period.year },
     { section: "Revenue", item: "Payments received", value: report.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds", value: report.revenue.refunds },
-    { section: "Revenue", item: "Net revenue", value: report.revenue.netRevenue },
+    { section: "Revenue", item: "Gross profit", value: report.revenue.netRevenue },
     ...Object.entries(report.expenses.byCategory).map(([category, amount]) => ({
       section: "Expenses",
       item: category.replaceAll("_", " "),
