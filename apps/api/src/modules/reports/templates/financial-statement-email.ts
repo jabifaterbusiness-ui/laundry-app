@@ -83,14 +83,7 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:10px 0;font-weight:bold">Net revenue</td>
           <td style="padding:10px 0;text-align:right;font-weight:bold">${money(report.revenue.netRevenue, input.currencyCode)}</td>
         </tr>
-        <tr>
-          <td style="padding:10px 0">Explicit recognized expenses</td>
-          <td style="padding:10px 0;text-align:right">${money(report.expenses.explicit, input.currencyCode)}</td>
-        </tr>
-        <tr>
-          <td style="padding:10px 0">Salary expense</td>
-          <td style="padding:10px 0;text-align:right">${money(report.expenses.salary, input.currencyCode)}</td>
-        </tr>
+        ${categoryRows}
         <tr>
           <td style="padding:10px 0;font-weight:bold">Total expenses</td>
           <td style="padding:10px 0;text-align:right;font-weight:bold">${money(report.expenses.total, input.currencyCode)}</td>
@@ -99,23 +92,16 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:14px 0;font-size:18px;font-weight:bold;border-top:2px solid #17202a">${resultLabel}</td>
           <td style="padding:14px 0;text-align:right;font-size:18px;font-weight:bold;border-top:2px solid #17202a">${money(Math.abs(report.profitOrLoss.amount), input.currencyCode)}</td>
         </tr>
+        <tr>
+          <td style="padding:14px 0;font-size:17px;font-weight:bold;border-top:2px solid #17202a">TOTAL OUTSTANDING INVOICES</td>
+          <td style="padding:14px 0;text-align:right;font-size:17px;font-weight:bold;border-top:2px solid #17202a">${money(report.totalOutstandingInvoices, input.currencyCode)}</td>
+        </tr>
       </table>
 
       <h2 style="margin-top:30px">Operational context</h2>
       <table style="width:100%;border-collapse:collapse">
         ${operationalSummaryRows}
       </table>
-
-      ${
-        categoryRows
-          ? `
-      <h2 style="margin-top:30px">Expense breakdown</h2>
-      <table style="width:100%;border-collapse:collapse">
-        ${categoryRows}
-      </table>
-      `
-          : ""
-      }
 
       <p style="margin-top:28px;color:#667085;font-size:12px">
         This statement is generated from recognized accounting records for the business-wide reporting period.
