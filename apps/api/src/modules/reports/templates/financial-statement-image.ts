@@ -41,15 +41,11 @@ export async function renderFinancialStatementImage(input: {
   const rows: Array<[string, string]> = [
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
-    ["Gross profit", money(report.revenue.netRevenue, input.currencyCode)],
+    ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
     ["Expenses", ""],
     ...expenseRows,
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
     [report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS", money(Math.abs(report.profitOrLoss.amount), input.currencyCode)],
-    ["Total orders", report.operationalSummary.totalOrders.toLocaleString("en-NG")],
-    ["Completed orders", report.operationalSummary.completedOrders.toLocaleString("en-NG")],
-    ["Cancelled orders", report.operationalSummary.cancelledOrders.toLocaleString("en-NG")],
-    ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
     ["TOTAL OUTSTANDING INVOICES", money(report.totalOutstandingInvoices, input.currencyCode)],
   ];
   const outstandingIndex = rows.length - 1;
