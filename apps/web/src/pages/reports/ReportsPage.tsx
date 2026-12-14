@@ -59,7 +59,7 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
     { section: "Payments", item: "Received", value: report.payments.received },
     { section: "Payments", item: "Customer account funding", value: report.payments.accountCredits },
     { section: "Payments", item: "Customer account applied to invoices", value: report.payments.accountApplied },
-    { section: "Payments", item: "Refunded", value: report.payments.refunded },
+    { section: "Payments", item: "Refunds paid", value: report.payments.refunded },
     { section: "Payments", item: "Net received", value: report.payments.netReceived },
     ...Object.entries(report.payments.byMethod).filter(([method]) => method !== "PAY_FROM_ACCOUNT").map(([method, amount]) => ({ section: "Payments by method", item: method, value: amount })),
     { section: "Expenses", item: "Recognized approved expenses", value: report.expenses.total },
@@ -640,8 +640,8 @@ export function ReportsPage() {
           <section aria-labelledby="payments-report-heading">
             <h2 id="payments-report-heading">Payments</h2>
             <p>Payments Received: {formatMoney(report.payments.received)}</p>
-            <p><small>Actual payments collected against invoices</small></p>
-            <p>Refunds Issued: {formatMoney(report.payments.refunded)}</p>
+            <p><small>Direct customer payments plus customer-account funding, counted once</small></p>
+            <p>Refunds Paid: {formatMoney(report.payments.refunded)}</p>
             <p>Net Payments Retained: {formatMoney(report.payments.netReceived)}</p>
             <h3>Payments by method</h3>
             <ul>
