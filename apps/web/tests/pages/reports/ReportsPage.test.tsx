@@ -195,7 +195,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
     await screen.findByText("Total drop-offs / received orders: 12");
-    await user.click(screen.getByRole("button", { name: "Send custom-period report to shared recipients" }));
+    await user.click(screen.getByRole("button", { name: "Send selected-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
       { accessToken: "test-token" },
@@ -229,7 +229,7 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Total Invoice Value: ₦125,000")).toBeInTheDocument();
     expect(screen.getAllByText("Unpaid Invoice Balance: ₦40,000")).toHaveLength(2);
     expect(screen.getByText("Payments Received: ₦90,000")).toBeInTheDocument();
-    expect(screen.getByText("Actual payments collected against invoices")).toBeInTheDocument();
+    expect(screen.getByText("Direct customer payments plus customer-account funding, counted once")).toBeInTheDocument();
     expect(screen.getByText("Refunds Paid: ₦5,000")).toBeInTheDocument();
     expect(screen.getByText("Net Payments Retained: ₦85,000")).toBeInTheDocument();
     expect(screen.getByText("Customer account funding: ₦5,000")).toBeInTheDocument();
@@ -274,7 +274,7 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText("Year-end Unpaid Invoice Balance: ₦200,000"),
+      screen.getByText("TOTAL OUTSTANDING INVOICES: ₦200,000"),
     ).toBeInTheDocument();
 
     expect(
