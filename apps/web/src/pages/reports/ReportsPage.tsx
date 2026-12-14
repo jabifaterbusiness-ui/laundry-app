@@ -94,7 +94,7 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
     { section: "Period", item: "Year", value: report.period.year },
     { section: "Revenue", item: "Payments received", value: report.revenue.grossPaymentsReceived },
-    { section: "Revenue", item: "Refunds", value: report.revenue.refunds },
+    { section: "Revenue", item: "Refunds paid", value: report.revenue.refunds },
     { section: "Revenue", item: "Gross profit", value: report.revenue.netRevenue },
     ...Object.entries(report.expenses.byCategory).map(([category, amount]) => ({
       section: "Expenses",
@@ -442,7 +442,7 @@ export function ReportsPage() {
               {formatMoney(annualReportQuery.data.revenue.grossPaymentsReceived)}
             </p>
             <p>
-              Refunds issued: {formatMoney(annualReportQuery.data.revenue.refunds)}
+              Refunds paid: {formatMoney(annualReportQuery.data.revenue.refunds)}
             </p>
             <p>
               Gross profit:{" "}
