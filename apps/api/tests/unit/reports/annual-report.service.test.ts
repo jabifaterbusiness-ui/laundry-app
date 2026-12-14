@@ -38,6 +38,7 @@ describe("getAnnualReport", () => {
     mocks.businessFindUnique.mockResolvedValue({
       id: "business-1",
       currencyCode: "NGN",
+      timezone: "Africa/Lagos",
     });
 
     mocks.invoiceFindMany.mockResolvedValue([
@@ -118,6 +119,12 @@ describe("getAnnualReport", () => {
             amount: 60000,
             createdAt: new Date("2026-06-10T10:00:00.000Z"),
           },
+          {
+            id: "payment-lagos-boundary",
+            invoiceId: "annual-invoice",
+            amount: 1000,
+            createdAt: new Date("2026-05-31T23:30:00.000Z"),
+          },
         ],
         refunds: [
           {
@@ -162,6 +169,8 @@ describe("getAnnualReport", () => {
     });
 
     expect(report.period.year).toBe(2026);
+    expect(report.period.from).toEqual(new Date("2025-12-31T23:00:00.000Z"));
+    expect(report.period.to).toEqual(new Date("2026-12-31T22:59:59.999Z"));
     expect(report.revenue.netRevenue).toBe(95000);
     expect(report.expenses.total).toBe(50000);
     expect(report.profitOrLoss.amount).toBe(45000);
@@ -184,7 +193,7 @@ describe("getAnnualReport", () => {
 
     expect(report.monthlyTrend[5]).toMatchObject({
       month: "June",
-      grossPaymentsReceived: 60000,
+      grossPaymentsReceived: 61000,
       refunds: 5000,
       netRevenue: 55000,
       explicitExpenses: 20000,
