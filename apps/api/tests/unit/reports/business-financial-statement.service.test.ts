@@ -34,7 +34,10 @@ describe("getBusinessFinancialStatement cash basis", () => {
       {
         id: "invoice-1", branchId: "branch-a", invoiceNumber: "000001",
         totalAmount: 100000, createdAt: new Date("2026-09-05T10:00:00Z"),
-        payments: [{ amount: 60000, type: "PAYMENT" }],
+        payments: [
+          { amount: 60000, type: "PAYMENT" },
+          { amount: 10000, type: "REFUND" },
+        ],
       },
       {
         id: "invoice-2", branchId: "branch-b", invoiceNumber: "000002",
@@ -70,7 +73,7 @@ describe("getBusinessFinancialStatement cash basis", () => {
       byCategory: { RENT: 20000, SALARY: 50000, UTILITIES: 5000 },
     });
     expect(report.profitOrLoss).toEqual({ amount: 25000, type: "PROFIT" });
-    expect(report.totalOutstandingInvoices).toBe(40000);
+    expect(report.totalOutstandingInvoices).toBe(50000);
     expect(report.operationalSummary).toEqual({
       totalOrders: 12, completedOrders: 8, cancelledOrders: 2, completionRate: 80,
     });
