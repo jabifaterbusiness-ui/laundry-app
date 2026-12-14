@@ -58,7 +58,7 @@ function formatDate(value: string | null) {
 }
 
 function statusLabel(status: OrderStatus) {
-  return status.replaceAll("_", " ");
+  return status === "RECEIVED" ? "Drop-off / Received Order" : status.replaceAll("_", " ");
 }
 
 interface OrderManagementProps {
