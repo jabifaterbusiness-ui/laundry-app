@@ -421,7 +421,7 @@ export function ReportsPage() {
             </p>
             <button
               type="button"
-              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails, branding?.logoUrl)}
+              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails, branding?.logoUrl ?? undefined)}
             >
               Download annual report
             </button>
@@ -566,7 +566,7 @@ export function ReportsPage() {
           </p>
           <button
             type="button"
-            onClick={() => exportOperationalReport(report, businessName, businessDetails, branding?.logoUrl)}
+            onClick={() => exportOperationalReport(report, businessName, businessDetails, branding?.logoUrl ?? undefined)}
           >
             Download operational report
           </button>
