@@ -133,7 +133,7 @@ describe("GlobalSearch", () => {
     ).toBeInTheDocument();
 
     expect(screen.getByText("Customers")).toBeInTheDocument();
-    expect(screen.getByText("Orders")).toBeInTheDocument();
+    expect(screen.getByText("Drop-offs / Received Orders")).toBeInTheDocument();
     expect(screen.getByText("Invoices")).toBeInTheDocument();
 
     expect(mockedSearchApi.globalSearch).toHaveBeenCalledWith(
@@ -168,7 +168,7 @@ describe("GlobalSearch", () => {
   it("exposes the search combobox accessibly and supports Arrow key selection", async () => {
     const user = userEvent.setup();
     mockedSearchApi.globalSearch.mockResolvedValue([
-      { type: "ORDER", id: "order-1", title: "Order #00001", subtitle: "Jane · RECEIVED", href: "/orders" },
+      { type: "ORDER", id: "order-1", title: "Order #00001", subtitle: "Jane · Drop-off / Received Order", href: "/orders" },
       { type: "REFUND", id: "refund-1", title: "Refund #R-100", subtitle: "Invoice #00001 · POSTED", href: "/payments" },
     ]);
 
@@ -760,7 +760,7 @@ describe("GlobalSearch", () => {
     expect(screen.getByRole("option", { name: /Invoice #00022/i })).toBeInTheDocument();
 
     expect(screen.getByText("Customers")).toBeInTheDocument();
-    expect(screen.getByText("Orders")).toBeInTheDocument();
+    expect(screen.getByText("Drop-offs / Received Orders")).toBeInTheDocument();
     expect(screen.getByText("Invoices")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("option", { name: /Invoice #00022/i }));
