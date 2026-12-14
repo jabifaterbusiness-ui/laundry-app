@@ -93,6 +93,7 @@ describe("getAnnualReport", () => {
         amount: 45000,
         type: "PROFIT",
       },
+      totalOutstandingInvoices: 70000,
       operationalSummary: {
         totalOrders: 12,
         completedOrders: 8,
@@ -107,6 +108,14 @@ describe("getAnnualReport", () => {
             branchId: "branch-1",
             invoiceNumber: "000002",
             amount: 100000,
+            createdAt: new Date("2026-06-10T10:00:00.000Z"),
+          },
+        ],
+        payments: [
+          {
+            id: "payment-1",
+            invoiceId: "annual-invoice",
+            amount: 60000,
             createdAt: new Date("2026-06-10T10:00:00.000Z"),
           },
         ],
@@ -128,6 +137,7 @@ describe("getAnnualReport", () => {
             amount: 20000,
             incurredAt: new Date("2026-06-01T10:00:00.000Z"),
             recognizedAt: new Date("2026-06-02T10:00:00.000Z"),
+            paidAt: new Date("2026-06-02T10:00:00.000Z"),
           },
         ],
         finalizedPayroll: [
@@ -174,13 +184,13 @@ describe("getAnnualReport", () => {
 
     expect(report.monthlyTrend[5]).toMatchObject({
       month: "June",
-      grossRevenue: 100000,
+      grossRevenue: 60000,
       refunds: 5000,
-      netRevenue: 95000,
+      netRevenue: 55000,
       explicitExpenses: 20000,
       salaryExpense: 30000,
       totalExpenses: 50000,
-      profitOrLoss: 45000,
+      profitOrLoss: 5000,
     });
   });
 
