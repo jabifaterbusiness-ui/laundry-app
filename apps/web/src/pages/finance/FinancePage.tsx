@@ -96,20 +96,20 @@ function exportFinancialStatement(
     { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds", value: statement.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
-    { section: "Expenses", item: "Explicit expenses", value: statement.expenses.explicit },
-    { section: "Expenses", item: "Salary", value: statement.expenses.salary },
+    ...Object.entries(statement.expenses.byCategory).map(([category, amount]) => ({
+      section: "Expenses",
+      item: label(category),
+      value: amount,
+    })),
     { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
     { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
-    { section: "Outstanding invoices", item: "Total outstanding invoices", value: statement.totalOutstandingInvoices },
+    { section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: statement.totalOutstandingInvoices },
     { section: "Operational context", item: "Total orders", value: statement.operationalSummary.totalOrders },
     { section: "Operational context", item: "Completed orders", value: statement.operationalSummary.completedOrders },
     { section: "Operational context", item: "Cancelled orders", value: statement.operationalSummary.cancelledOrders },
     { section: "Operational context", item: "Order completion rate (%)", value: statement.operationalSummary.completionRate },
   ];
 
-  for (const [category, amount] of Object.entries(statement.expenses.byCategory)) {
-    rows.push({ section: "Expense category", item: label(category), value: amount });
-  }
   for (const invoice of statement.detail.outstandingInvoices) {
     rows.push({ section: "Outstanding invoice", item: invoice.invoiceNumber, value: invoice.amount });
   }
