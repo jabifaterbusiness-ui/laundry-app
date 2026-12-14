@@ -103,7 +103,6 @@ function exportFinancialStatement(
     })),
     { section: "Expenses", item: "Total expenses", value: statement.expenses.total },
     { section: "Profit / Loss", item: statement.profitOrLoss.type, value: statement.profitOrLoss.amount },
-    { section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: statement.totalOutstandingInvoices },
     { section: "Operational context", item: "Total orders", value: statement.operationalSummary.totalOrders },
     { section: "Operational context", item: "Completed orders", value: statement.operationalSummary.completedOrders },
     { section: "Operational context", item: "Cancelled orders", value: statement.operationalSummary.cancelledOrders },
@@ -125,6 +124,11 @@ function exportFinancialStatement(
   for (const payroll of statement.detail.finalizedPayroll) {
     rows.push({ section: "Salary payment", item: payroll.employeeId, value: payroll.grossPay });
   }
+  rows.push({
+    section: "Outstanding invoices",
+    item: "TOTAL OUTSTANDING INVOICES",
+    value: statement.totalOutstandingInvoices,
+  });
 
   const title = `${business?.name ?? "LaundryAngel"} Financial Statement — ${from} to ${to}`;
   downloadExcelXml(
@@ -1434,7 +1438,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                                 { accessToken },
                                 activeBranchId,
                               ),
-                            )
+                            , "Expense marked as paid and included in the cash-basis statement.")
                           }
                         >
                           Mark paid
