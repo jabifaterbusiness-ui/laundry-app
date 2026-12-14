@@ -72,8 +72,8 @@ export function renderFinancialStatementEmail(input: {
 
       <table style="width:100%;border-collapse:collapse">
         <tr>
-          <td style="padding:10px 0">Gross revenue</td>
-          <td style="padding:10px 0;text-align:right">${money(report.revenue.grossInvoiced, input.currencyCode)}</td>
+          <td style="padding:10px 0">Payments received</td>
+          <td style="padding:10px 0;text-align:right">${money(report.revenue.grossPaymentsReceived, input.currencyCode)}</td>
         </tr>
         <tr>
           <td style="padding:10px 0">Refunds</td>
