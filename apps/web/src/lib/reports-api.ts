@@ -141,7 +141,7 @@ export interface AnnualReport {
   outstandingByYearMonth: DashboardReport["invoices"]["outstandingByYearMonth"];
   monthlyTrend: Array<{
     month: string;
-    grossRevenue: number;
+    grossPaymentsReceived: number;
     refunds: number;
     netRevenue: number;
     explicitExpenses: number;
