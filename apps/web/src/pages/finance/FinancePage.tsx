@@ -691,7 +691,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </table>
           </div>
           <p className="finance-statement-note">
-            Revenue is recognised when payment is received. Drop-off/order value is operational information, not revenue.
+            Revenue is recognised when payment is received. Drop-off / Received Order value is operational information, not revenue.
             Outstanding invoices show unpaid customer balances as at the end of this reporting period and are not deducted from profit or loss.
           </p>
         </section>
