@@ -116,7 +116,7 @@ export interface AnnualReport {
   };
   currencyCode: string;
   revenue: {
-    grossInvoiced: number;
+    grossPaymentsReceived: number;
     refunds: number;
     netRevenue: number;
   };
