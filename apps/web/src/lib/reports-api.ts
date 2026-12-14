@@ -212,7 +212,7 @@ export async function getTodaysReport(
 }
 
 export function emailOperationalReport(
-  input: { recipientEmail: string; from: string; to: string },
+  input: { recipientEmail: string; from?: string; to?: string },
   auth: AuthOptions,
   branchId: string | null,
 ): Promise<{ status: "SUBMITTED"; providerMessageId: string }> {
@@ -246,8 +246,8 @@ export interface OperationalReportConfig {
   createdAt: string; updatedAt: string;
 }
 
-export async function sendCustomOperationalReport(range: { from: string; to: string }, auth: AuthOptions, branchId: string | null): Promise<{ submitted: number; failed: number; skipped: number; message: string }> {
-  return apiFetch<{ submitted: number; failed: number; skipped: number; message: string }>("/reports/operational-delivery/send", { method: "POST", accessToken: auth.accessToken, branchId, body: JSON.stringify(range) });
+export async function sendCustomOperationalReport(range: { from?: string; to?: string }, auth: AuthOptions, branchId: string | null): Promise<{ submitted: number; failed: number; skipped: number; message: string; period?: string }> {
+  return apiFetch<{ submitted: number; failed: number; skipped: number; message: string; period?: string }>("/reports/operational-delivery/send", { method: "POST", accessToken: auth.accessToken, branchId, body: JSON.stringify(range) });
 }
 
 export async function getOperationalReportConfig(auth: AuthOptions): Promise<OperationalReportConfig> {
