@@ -47,11 +47,11 @@ export async function renderFinancialStatementImage(input: {
     ...expenseRows,
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
     [report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS", money(Math.abs(report.profitOrLoss.amount), input.currencyCode)],
-    ["TOTAL OUTSTANDING INVOICES", money(report.totalOutstandingInvoices, input.currencyCode)],
     ["Total orders", report.operationalSummary.totalOrders.toLocaleString("en-NG")],
     ["Completed orders", report.operationalSummary.completedOrders.toLocaleString("en-NG")],
     ["Cancelled orders", report.operationalSummary.cancelledOrders.toLocaleString("en-NG")],
     ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
+    ["TOTAL OUTSTANDING INVOICES", money(report.totalOutstandingInvoices, input.currencyCode)],
   ];
   const rowMarkup = rows.map(([label, value], index) => {
     const y = 420 + index * 65;
