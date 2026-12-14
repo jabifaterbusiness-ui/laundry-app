@@ -319,7 +319,12 @@ export async function createCloudBackupRun(
         // Serialize all scheduled slots for this business destination, then
         // check the slot before inserting. This also protects legacy rows and
         // avoids a migration that could fail on historical duplicate records.
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${businessId}), hashtext(${connectionId}))`;
+        await tx.$queryRaw<Array<{ locked: number }>>`
+          SELECT 1::integer AS locked
+          FROM (
+            SELECT pg_advisory_xact_lock(hashtext(${businessId}), hashtext(${connectionId}))
+          ) AS advisory_lock
+        `;
         const existing = await tx.backupRun.findFirst({
           where: {
             businessId,
