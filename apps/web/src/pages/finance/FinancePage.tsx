@@ -1438,7 +1438,8 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                                 { accessToken },
                                 activeBranchId,
                               ),
-                            , "Expense marked as paid and included in the cash-basis statement.")
+                              "Expense marked as paid and included in the cash-basis statement.",
+                            )
                           }
                         >
                           Mark paid
