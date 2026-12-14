@@ -497,7 +497,7 @@ export function ReportsPage() {
             </p>
 
             <h3>Operational completion</h3>
-            <p>Total orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
+            <p>Total drop-offs / received orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
             <p>Completed orders: {annualReportQuery.data.operationalSummary.completedOrders.toLocaleString()}</p>
             <p>Cancelled orders: {annualReportQuery.data.operationalSummary.cancelledOrders.toLocaleString()}</p>
             <p>Order completion rate: {annualReportQuery.data.operationalSummary.completionRate.toFixed(1)}%</p>
