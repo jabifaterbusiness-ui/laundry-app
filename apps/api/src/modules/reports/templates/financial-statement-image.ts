@@ -38,7 +38,6 @@ export async function renderFinancialStatementImage(input: {
     .map(([category, amount]) => [category, money(amount, input.currencyCode)]);
   const totalExpenseIndex = 4 + expenseRows.length;
   const profitIndex = totalExpenseIndex + 1;
-  const outstandingIndex = rows.length - 1;
   const rows: Array<[string, string]> = [
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
@@ -53,6 +52,7 @@ export async function renderFinancialStatementImage(input: {
     ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
     ["TOTAL OUTSTANDING INVOICES", money(report.totalOutstandingInvoices, input.currencyCode)],
   ];
+  const outstandingIndex = rows.length - 1;
   const rowMarkup = rows.map(([label, value], index) => {
     const y = 420 + index * 65;
     const strong = index === 2 || index === 3 || index === totalExpenseIndex || index === profitIndex || index === outstandingIndex;
