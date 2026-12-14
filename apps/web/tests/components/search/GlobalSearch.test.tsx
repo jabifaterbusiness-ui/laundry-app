@@ -109,7 +109,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00001",
-        subtitle: "Jane Doe · RECEIVED",
+        subtitle: "Jane Doe · Drop-off / Received Order",
         href: "/orders",
       },
       {
@@ -505,7 +505,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00001",
-        subtitle: "Jane Doe · RECEIVED",
+        subtitle: "Jane Doe · Drop-off / Received Order",
         href: "/orders",
       },
     ]);
@@ -542,7 +542,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00001",
-        subtitle: "Jane Doe · RECEIVED",
+        subtitle: "Jane Doe · Drop-off / Received Order",
         href: "/orders",
       },
     ]);
