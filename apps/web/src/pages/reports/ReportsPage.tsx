@@ -100,7 +100,7 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Collection", item: "Invoice count", value: report.collection.annualInvoiceCount },
     { section: "Collection", item: "Invoice amount", value: report.collection.annualInvoiceAmount },
     { section: "Collection", item: "Collected amount", value: report.collection.annualCollectedAmount },
-    { section: "Collection", item: "Outstanding balance", value: report.collection.yearEndOutstandingAmount },
+    { section: "Collection", item: "TOTAL OUTSTANDING INVOICES", value: report.collection.yearEndOutstandingAmount },
     { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
   ];
   rows.push({ section: "Operational completion", item: "Total orders", value: report.operationalSummary.totalOrders });
@@ -451,6 +451,10 @@ export function ReportsPage() {
               Profit/Loss:{" "}
               {formatMoney(annualReportQuery.data.profitOrLoss.amount)}
             </p>
+            <p><strong>
+              TOTAL OUTSTANDING INVOICES:{" "}
+              {formatMoney(annualReportQuery.data.collection.yearEndOutstandingAmount)}
+            </strong></p>
 
             <h3>Annual collection</h3>
             <p>
@@ -475,13 +479,6 @@ export function ReportsPage() {
               Collection rate:{" "}
               {annualReportQuery.data.collection.collectionRate.toFixed(1)}%
             </p>
-            <p>
-              Year-end Unpaid Invoice Balance:{" "}
-              {formatMoney(
-                annualReportQuery.data.collection.yearEndOutstandingAmount,
-              )}
-            </p>
-            <p><small>Amount customers still owe</small></p>
 
             <h3>Operational completion</h3>
             <p>Total orders: {annualReportQuery.data.operationalSummary.totalOrders.toLocaleString()}</p>
