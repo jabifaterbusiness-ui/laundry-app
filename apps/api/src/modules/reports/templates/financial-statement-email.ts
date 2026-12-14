@@ -80,8 +80,11 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:10px 0;text-align:right">${money(report.revenue.refunds, input.currencyCode)}</td>
         </tr>
         <tr>
-          <td style="padding:10px 0;font-weight:bold">Net revenue</td>
+          <td style="padding:10px 0;font-weight:bold">Gross profit</td>
           <td style="padding:10px 0;text-align:right;font-weight:bold">${money(report.revenue.netRevenue, input.currencyCode)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="padding:10px 0;font-weight:bold;border-top:1px solid #eee">Expenses</td>
         </tr>
         ${categoryRows}
         <tr>
