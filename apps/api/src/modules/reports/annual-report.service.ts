@@ -31,7 +31,7 @@ function monthKey(date: Date) {
 function emptyMonth(month: string) {
   return {
     month,
-    grossRevenue: 0,
+    grossPaymentsReceived: 0,
     refunds: 0,
     netRevenue: 0,
     explicitExpenses: 0,
@@ -179,7 +179,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
   const monthly = MONTHS.map((month) => emptyMonth(month));
 
   for (const payment of report.detail.payments) {
-    monthly[monthKey(new Date(payment.createdAt))]!.grossRevenue +=
+    monthly[monthKey(new Date(payment.createdAt))]!.grossPaymentsReceived +=
       payment.amount;
   }
 
@@ -198,7 +198,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
   }
 
   for (const bucket of monthly) {
-    bucket.netRevenue = bucket.grossRevenue - bucket.refunds;
+    bucket.netRevenue = bucket.grossPaymentsReceived - bucket.refunds;
     bucket.totalExpenses =
       bucket.explicitExpenses + bucket.salaryExpense;
     bucket.profitOrLoss = bucket.netRevenue - bucket.totalExpenses;
