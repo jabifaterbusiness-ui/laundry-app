@@ -52,9 +52,11 @@ const report = {
   },
   payments: {
     received: 90000,
+    accountCredits: 5000,
+    accountApplied: 5000,
     refunded: 5000,
     netReceived: 85000,
-    byMethod: { CASH: 50000, POS: 25000, TRANSFER: 10000, PAY_FROM_ACCOUNT: 5000 },
+    byMethod: { CASH: 50000, POS: 25000, TRANSFER: 10000, PAY_FROM_ACCOUNT: 0 },
   },
   expenses: {
     total: 40000,
