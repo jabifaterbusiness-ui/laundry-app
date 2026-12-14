@@ -958,6 +958,7 @@ model Invoice {
 
   @@unique([businessId, invoiceNumber])
   @@index([businessId, createdAt])
+  @@index([businessId, voidedAt])
   @@index([businessId, branchId, createdAt])
   @@index([businessId, orderId])
   @@map("invoices")
