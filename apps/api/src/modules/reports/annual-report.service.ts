@@ -69,7 +69,10 @@ export async function getAnnualReport(input: AnnualReportInput) {
     where: {
       businessId,
       branchId,
-      status: "ISSUED",
+      OR: [
+        { status: "ISSUED" },
+        { status: "VOID", voidedAt: { gt: to } },
+      ],
       createdAt: {
         lte: to,
       },
