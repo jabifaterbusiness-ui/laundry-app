@@ -207,7 +207,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
     { from, to },
   );
   const rows: Array<[string, string | number]> = [
-    ["Total orders", report.orders.total],
+    ["Drop-offs / received orders", report.orders.total],
     ["Completed orders", report.orders.completed],
     ["Cancelled orders", report.orders.cancelled],
     ["Order completion rate", report.orders.completionRate.toFixed(1) + "%"],
@@ -217,7 +217,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
     ["Collected against invoices", report.invoices.collectedAmount],
     ["Collection rate (%)", report.invoices.collectionRate],
     ["Payments received", report.payments.received],
-    ["Refunds issued", report.payments.refunded],
+    ["Refunds paid", report.payments.refunded],
     ["Net payments retained", report.payments.netReceived],
     ["Garments picked up", report.pickup.pickedUpCount],
     ["Garments not picked up", report.pickup.unpickedCount],
@@ -237,26 +237,30 @@ export async function emailAnnualOperationalReport(req: Request, res: Response) 
   const input = annualReportEmailSchema.parse(req.body);
   const report = await getAnnualReport({ businessId, branchId, year: input.year });
   const rows: Array<[string, string | number]> = [
-    ["Gross invoiced revenue", report.revenue.grossInvoiced],
-    ["Refunds", report.revenue.refunds],
-    ["Net revenue", report.revenue.netRevenue],
+    ["Payments received", report.revenue.grossPaymentsReceived],
+    ["Refunds paid", report.revenue.refunds],
+    ["Gross profit", report.revenue.netRevenue],
+    ...Object.entries(report.expenses.byCategory).map(([category, amount]) => [
+      "Expense — " + category.replaceAll("_", " "),
+      amount,
+    ] as [string, string | number]),
     ["Total expenses", report.expenses.total],
     [report.profitOrLoss.type, report.profitOrLoss.amount],
     ["Annual invoice count", report.collection.annualInvoiceCount],
     ["Annual invoice value", report.collection.annualInvoiceAmount],
-    ["Collected amount", report.collection.annualCollectedAmount],
-    ["Outstanding balance at year end", report.collection.yearEndOutstandingAmount],
+    ["Collected against invoices", report.collection.annualCollectedAmount],
     ["Collection rate (%)", report.collection.collectionRate],
-    ["Total orders", report.operationalSummary.totalOrders],
+    ["Drop-offs / received orders", report.operationalSummary.totalOrders],
     ["Completed orders", report.operationalSummary.completedOrders],
     ["Cancelled orders", report.operationalSummary.cancelledOrders],
     ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
   ];
   for (const month of report.monthlyTrend) {
-    rows.push([month.month + " — revenue", month.netRevenue]);
+    rows.push([month.month + " — gross profit", month.netRevenue]);
     rows.push([month.month + " — expenses", month.totalExpenses]);
     rows.push([month.month + " — profit / loss", month.profitOrLoss]);
   }
+  rows.push(["TOTAL OUTSTANDING INVOICES", report.collection.yearEndOutstandingAmount]);
   await deliverOperationalReportEmail({
     req, res, businessId, recipientEmail: input.recipientEmail,
     title: "Annual Operational Report", period: String(input.year), rows,
