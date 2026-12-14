@@ -147,7 +147,7 @@ describe("financial statement scheduler", () => {
       to: new Date("2026-09-01T00:00:00.000Z"),
     },
     revenue: {
-      grossInvoiced: 100000,
+      grossPaymentsReceived: 100000,
       refunds: 5000,
       netRevenue: 95000,
     },
