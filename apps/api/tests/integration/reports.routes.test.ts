@@ -11,7 +11,7 @@ vi.mock("../../src/modules/reports/annual-report.service.js", () => ({
     },
     currencyCode: "NGN",
     revenue: {
-      grossInvoiced: 1000000,
+      grossPaymentsReceived: 1000000,
       refunds: 50000,
       netRevenue: 950000,
     },
