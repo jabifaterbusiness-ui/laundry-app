@@ -38,7 +38,7 @@ export async function renderFinancialStatementImage(input: {
     .map(([category, amount]) => [category, money(amount, input.currencyCode)]);
   const totalExpenseIndex = 4 + expenseRows.length;
   const profitIndex = totalExpenseIndex + 1;
-  const outstandingIndex = profitIndex + 1;
+  const outstandingIndex = rows.length - 1;
   const rows: Array<[string, string]> = [
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
