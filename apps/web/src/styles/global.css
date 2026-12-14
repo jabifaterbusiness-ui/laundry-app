@@ -3369,7 +3369,7 @@ a {
 
 .finance-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 22px;
   align-items: stretch;
 }
@@ -3462,6 +3462,18 @@ a {
 
 .finance-table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.finance-total-outstanding th,
+.finance-total-outstanding td {
+  background: var(--la-primary-soft);
+  border-top: 3px solid var(--la-primary-dark);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.finance-total-outstanding th {
+  color: var(--la-primary-dark);
 }
 
 .finance-table tbody tr:hover {
