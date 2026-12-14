@@ -1429,7 +1429,7 @@ describe("OrdersPage customer-specific discounts", () => {
 describe("Orders and Order Management section separation", () => {
   it("shows only the order search and order folders in the Orders section", async () => {
     renderPage(["/orders"]);
-    expect(screen.getByRole("heading", { name: "Orders" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Drop-offs / Received Orders" })).toBeInTheDocument();
     expect(await screen.findByText("No orders found.")).toBeInTheDocument();
     expect(screen.getByLabelText("Search orders")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Picked Up \(0\)/ })).toBeInTheDocument();
