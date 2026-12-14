@@ -328,6 +328,7 @@ export function UsersPage() {
             >
               <p>
                 Default and override times use {staffAccessQuery.data.business.timezone}.
+                Time inputs follow the device/browser 12-hour or 24-hour clock setting: 12-hour displays include AM/PM, while 24-hour displays do not. Values are stored consistently as 24-hour HH:mm times.
                 Staff are signed out when their permitted window closes. For example, set the business window to 08:00–20:00, then extend an individual staff member to 08:00–21:00 or 08:00–22:00. An earlier end time than the start time is also supported for overnight windows.
               </p>
               <fieldset>
