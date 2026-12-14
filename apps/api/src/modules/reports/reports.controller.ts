@@ -10,6 +10,7 @@ import { getBusinessBranding } from "../businesses/businesses.service.js";
 import { readBusinessLogo } from "../businesses/business-branding.storage.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import { prisma } from "../../lib/prisma.js";
+import { dateOnlyInTimeZone, normalizeReportDateRange } from "./report-date-range.js";
 
 function requireBusinessId(req: Request): string {
   if (!req.user?.businessId) {
@@ -212,7 +213,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
   const toValue = input.to ?? dateOnlyInTimeZone(new Date(), timeZone);
   const parsedRange = reportDateRangeSchema.parse({ from: fromValue, to: toValue });
   const range = normalizeReportDateRange(
-    parsedRange,
+    { from: parsedRange.from!, to: parsedRange.to! },
     { from: fromValue, to: toValue },
     timeZone,
   );
