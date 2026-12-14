@@ -30,7 +30,7 @@ export async function renderOperationalReportImage(input: {
     : "";
   const contact = [input.address, input.phone, input.email, input.website].filter(Boolean).join(" · ");
   const rows: Array<[string, string]> = [
-    ["Total orders", report.orders.total.toLocaleString("en-NG")],
+    ["Drop-offs / received orders", report.orders.total.toLocaleString("en-NG")],
     ["Completed orders", report.orders.completed.toLocaleString("en-NG")],
     ["Cancelled orders", report.orders.cancelled.toLocaleString("en-NG")],
     ["Order completion rate", report.orders.completionRate.toFixed(1) + "%"],
@@ -39,7 +39,7 @@ export async function renderOperationalReportImage(input: {
     ["Collected against invoices", money(report.invoices.collectedAmount, input.currencyCode)],
     ["Outstanding invoice balance", money(report.invoices.outstandingAmount, input.currencyCode)],
     ["Payments received", money(report.payments.received, input.currencyCode)],
-    ["Refunds issued", money(report.payments.refunded, input.currencyCode)],
+    ["Refunds paid", money(report.payments.refunded, input.currencyCode)],
     ["Net payments retained", money(report.payments.netReceived, input.currencyCode)],
     ["Approved recognized expenses", money(report.expenses.total, input.currencyCode)],
     ["Garments picked up", report.pickup.pickedUpCount.toLocaleString("en-NG")],
