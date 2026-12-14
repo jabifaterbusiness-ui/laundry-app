@@ -40,16 +40,17 @@ function getFirstDayOfYear() {
 
 type ReportExportRow = { section: string; item: string; value: string | number };
 
-function exportOperationalReport(report: DashboardReport, businessName: string, businessDetails: string[]) {
+function exportOperationalReport(report: DashboardReport, businessName: string, businessDetails: string[], logoUrl?: string) {
   const rows: ReportExportRow[] = [
     { section: "Business", item: "Name", value: businessName },
     ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
+    { section: "Business", item: "Logo URL", value: logoUrl ?? "" },
     { section: "Period", item: "From", value: report.period.from ?? "All available data" },
     { section: "Period", item: "To", value: report.period.to ?? "All available data" },
-    { section: "Orders", item: "Total orders", value: report.orders.total },
-    { section: "Orders", item: "Completed orders", value: report.orders.completed },
-    { section: "Orders", item: "Cancelled orders", value: report.orders.cancelled },
-    { section: "Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
+    { section: "Drop-offs / Received Orders", item: "Total drop-offs / received orders", value: report.orders.total },
+    { section: "Drop-offs / Received Orders", item: "Completed orders", value: report.orders.completed },
+    { section: "Drop-offs / Received Orders", item: "Cancelled orders", value: report.orders.cancelled },
+    { section: "Drop-offs / Received Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
     { section: "Invoices", item: "Invoice count", value: report.invoices.total },
     { section: "Invoices", item: "Total invoice value", value: report.invoices.totalAmount },
     { section: "Invoices", item: "Outstanding balance", value: report.invoices.outstandingAmount },
@@ -88,10 +89,11 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
   );
 }
 
-function exportAnnualOperationalReport(report: AnnualReport, businessName: string, businessDetails: string[]) {
+function exportAnnualOperationalReport(report: AnnualReport, businessName: string, businessDetails: string[], logoUrl?: string) {
   const rows: ReportExportRow[] = [
     { section: "Business", item: "Name", value: businessName },
     ...businessDetails.map((detail, index) => ({ section: "Business", item: `Contact ${index + 1}`, value: detail })),
+    { section: "Business", item: "Logo URL", value: logoUrl ?? "" },
     { section: "Period", item: "Year", value: report.period.year },
     { section: "Revenue", item: "Payments received", value: report.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds paid", value: report.revenue.refunds },
@@ -108,7 +110,7 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Collection", item: "Collected amount", value: report.collection.annualCollectedAmount },
     { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
   ];
-  rows.push({ section: "Operational completion", item: "Total orders", value: report.operationalSummary.totalOrders });
+  rows.push({ section: "Drop-offs / Received Orders", item: "Total drop-offs / received orders", value: report.operationalSummary.totalOrders });
   rows.push({ section: "Operational completion", item: "Completed orders", value: report.operationalSummary.completedOrders });
   rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
   rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
@@ -419,7 +421,7 @@ export function ReportsPage() {
             </p>
             <button
               type="button"
-              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails)}
+              onClick={() => exportAnnualOperationalReport(annualReportQuery.data!, businessName, businessDetails, branding?.logoUrl)}
             >
               Download annual report
             </button>
@@ -563,7 +565,7 @@ export function ReportsPage() {
           </p>
           <button
             type="button"
-            onClick={() => exportOperationalReport(report, businessName, businessDetails)}
+            onClick={() => exportOperationalReport(report, businessName, businessDetails, branding?.logoUrl)}
           >
             Download operational report
           </button>
