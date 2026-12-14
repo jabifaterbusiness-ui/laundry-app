@@ -560,8 +560,9 @@ export function ReportsPage() {
       {report && (
         <>
           <p>
-            Showing {formatDate(report.period.from)} to{" "}
-            {formatDate(report.period.to)}
+            {appliedRange.from && appliedRange.to
+              ? `Showing ${formatDate(report.period.from)} to ${formatDate(report.period.to)}`
+              : "Showing all available data"}
           </p>
           <button
             type="button"
