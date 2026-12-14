@@ -174,9 +174,9 @@ export async function getAnnualReport(input: AnnualReportInput) {
 
   const monthly = MONTHS.map((month) => emptyMonth(month));
 
-  for (const invoice of report.detail.invoices) {
-    monthly[monthKey(new Date(invoice.createdAt))]!.grossRevenue +=
-      invoice.amount;
+  for (const payment of report.detail.payments) {
+    monthly[monthKey(new Date(payment.createdAt))]!.grossRevenue +=
+      payment.amount;
   }
 
   for (const refund of report.detail.refunds) {
@@ -184,7 +184,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
   }
 
   for (const expense of report.detail.recognizedExpenses) {
-    monthly[monthKey(new Date(expense.recognizedAt ?? expense.incurredAt))]!
+    monthly[monthKey(new Date(expense.paidAt ?? expense.incurredAt))]!
       .explicitExpenses += expense.amount;
   }
 
