@@ -193,7 +193,7 @@ useEffect(() => {
 
   // Keep page-level UI state synchronized with the selected
   // customer workspace. Workspace mode, rather than activeOrder
-  // being null, determines whether this workspace is in New Order
+  // being null, determines whether this workspace is in New Drop-off / Received Order
   // or Order Management mode.
   useEffect(() => {
     if (!activeWorkspace) {
@@ -2109,7 +2109,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                   ? "Creating..."
                   : activeWorkspace?.mode === "edit"
                     ? "Save Invoice Changes"
-                    : "Create order"}
+                    : "Record drop-off / received order"}
             </button>
 
             <button type="button" onClick={closeForm}>
@@ -2191,7 +2191,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           ) : (
             <>
               <p>No customer or order is currently open in Order Management.</p>
-              {canCreateOrder ? <button type="button" onClick={openCreate}>New Order</button> : null}
+              {canCreateOrder ? <button type="button" onClick={openCreate}>New Drop-off / Received Order</button> : null}
             </>
           )}
         </section>
@@ -2213,7 +2213,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       {canCreateOrder ? (
         <div>
           <button type="button" onClick={openCreate}>
-            New Order
+            New Drop-off / Received Order
           </button>
         </div>
       ) : null}
