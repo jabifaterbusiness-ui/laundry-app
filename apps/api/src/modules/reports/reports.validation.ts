@@ -20,9 +20,12 @@ export const annualReportYearSchema = z.object({
 
 export const operationalReportEmailSchema = z.object({
   recipientEmail: z.string().trim().email(),
-  from: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
-  to: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
-}).refine((value) => value.from <= value.to, {
+  from: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  to: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+}).refine((value) => Boolean(value.from) === Boolean(value.to), {
+  message: "Choose both report dates or leave both blank for all available data.",
+  path: ["from"],
+}).refine((value) => !value.from || !value.to || value.from <= value.to, {
   message: "The report start date must be before or equal to the end date.",
   path: ["from"],
 });
