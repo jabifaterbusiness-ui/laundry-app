@@ -95,7 +95,7 @@ function exportFinancialStatement(
     { section: "Period", item: "To", value: statement.period.to },
     { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds", value: statement.revenue.refunds },
-    { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
+    { section: "Revenue", item: "Gross profit", value: statement.revenue.netRevenue },
     ...Object.entries(statement.expenses.byCategory).map(([category, amount]) => ({
       section: "Expenses",
       item: label(category),
@@ -671,7 +671,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   <td>({formatMoney(statement.revenue.refunds)})</td>
                 </tr>
                 <tr>
-                  <th>Net revenue</th>
+                  <th>Gross profit</th>
                   <td><strong>{formatMoney(statement.revenue.netRevenue)}</strong></td>
                 </tr>
                 <tr>
@@ -721,7 +721,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </article>
 
             <article className="finance-kpi finance-kpi-net">
-              <h3>Net revenue</h3>
+              <h3>Gross profit</h3>
               <strong>{formatMoney(statement.revenue.netRevenue)}</strong>
             </article>
 
