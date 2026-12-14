@@ -572,8 +572,8 @@ export function ReportsPage() {
           {emailMessage && <p role="status">{emailMessage}</p>}
 
           <section aria-labelledby="orders-report-heading">
-            <h2 id="orders-report-heading">Orders</h2>
-            <p>Total orders: {report.orders.total.toLocaleString()}</p>
+            <h2 id="orders-report-heading">Drop-offs / Received Orders</h2>
+            <p>Total drop-offs / received orders: {report.orders.total.toLocaleString()}</p>
             <p>Completed orders: {report.orders.completed.toLocaleString()}</p>
             <p>Cancelled orders: {report.orders.cancelled.toLocaleString()}</p>
             <p>Order completion rate: {report.orders.completionRate.toFixed(1)}%</p>
