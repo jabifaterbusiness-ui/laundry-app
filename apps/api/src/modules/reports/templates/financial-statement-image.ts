@@ -42,7 +42,7 @@ export async function renderFinancialStatementImage(input: {
   const rows: Array<[string, string]> = [
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds", money(report.revenue.refunds, input.currencyCode)],
-    ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
+    ["Gross profit", money(report.revenue.netRevenue, input.currencyCode)],
     ...expenseRows,
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
     [report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS", money(Math.abs(report.profitOrLoss.amount), input.currencyCode)],
