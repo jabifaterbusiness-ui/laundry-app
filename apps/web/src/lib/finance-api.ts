@@ -94,8 +94,10 @@ export interface FinancialStatement {
     }>;
   };
   counts: {
-    orders: number;
+    orders?: number;
     invoices: number;
+    payments: number;
+    outstandingInvoices: number;
     refunds: number;
     recognizedExpenses: number;
     finalizedPayrollRecords: number;
@@ -118,6 +120,8 @@ export interface Expense {
   approvedById: string | null;
   recognizedAt: string | null;
   recognizedById: string | null;
+  paidAt: string | null;
+  paidById: string | null;
   createdBy?: {
     id: string;
     fullName: string;
