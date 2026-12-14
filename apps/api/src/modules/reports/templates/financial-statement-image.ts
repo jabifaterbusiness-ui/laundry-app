@@ -36,13 +36,14 @@ export async function renderFinancialStatementImage(input: {
   const contact = [input.address, input.phone, input.email, input.website].filter(Boolean).join(" · ");
   const expenseRows: Array<[string, string]> = Object.entries(report.expenses.byCategory)
     .map(([category, amount]) => [category, money(amount, input.currencyCode)]);
-  const totalExpenseIndex = 3 + expenseRows.length;
+  const totalExpenseIndex = 4 + expenseRows.length;
   const profitIndex = totalExpenseIndex + 1;
   const outstandingIndex = profitIndex + 1;
   const rows: Array<[string, string]> = [
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
     ["Gross profit", money(report.revenue.netRevenue, input.currencyCode)],
+    ["Expenses", ""],
     ...expenseRows,
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
     [report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS", money(Math.abs(report.profitOrLoss.amount), input.currencyCode)],
@@ -54,7 +55,7 @@ export async function renderFinancialStatementImage(input: {
   ];
   const rowMarkup = rows.map(([label, value], index) => {
     const y = 420 + index * 65;
-    const strong = index === 2 || index === totalExpenseIndex || index === profitIndex || index === outstandingIndex;
+    const strong = index === 2 || index === 3 || index === totalExpenseIndex || index === profitIndex || index === outstandingIndex;
     return '<text x="70" y="' + y + '" font-family="Arial" font-size="' + (strong ? 32 : 28) + '" font-weight="' + (strong ? "bold" : "normal") + '" fill="#52606d">' + escapeXml(label) + '</text>' +
       '<text x="1125" y="' + y + '" text-anchor="end" font-family="Arial" font-size="' + (strong ? 34 : 29) + '" font-weight="bold" fill="#17202a">' + escapeXml(value) + '</text>' +
       '<line x1="70" y1="' + (y + 35) + '" x2="1130" y2="' + (y + 35) + '" stroke="' + accentColor + '" stroke-width="2"/>';
