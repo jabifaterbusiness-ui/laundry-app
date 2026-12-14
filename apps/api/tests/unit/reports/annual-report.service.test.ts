@@ -184,7 +184,7 @@ describe("getAnnualReport", () => {
 
     expect(report.monthlyTrend[5]).toMatchObject({
       month: "June",
-      grossRevenue: 60000,
+      grossPaymentsReceived: 60000,
       refunds: 5000,
       netRevenue: 55000,
       explicitExpenses: 20000,
