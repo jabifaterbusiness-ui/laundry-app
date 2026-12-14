@@ -187,10 +187,10 @@ export function ReportsPage() {
   });
 
   const emailReportMutation = useMutation({
-    mutationFn: () => {
-      if (!appliedRange.from || !appliedRange.to) throw new Error("Choose a report date range before emailing.");
-      return emailOperationalReport({ recipientEmail, from: appliedRange.from, to: appliedRange.to }, { accessToken }, activeBranchId);
-    },
+    mutationFn: () => emailOperationalReport({
+      recipientEmail,
+      ...(appliedRange.from && appliedRange.to ? { from: appliedRange.from, to: appliedRange.to } : {}),
+    }, { accessToken }, activeBranchId),
     onSuccess: () => setEmailMessage("Operational report submitted to the email provider."),
     onError: (error) => setEmailMessage(error instanceof Error ? error.message : "Operational report email could not be submitted."),
   });
@@ -216,8 +216,8 @@ export function ReportsPage() {
   });
 
   const customOperationalDeliveryMutation = useMutation({
-    mutationFn: (range: { from: string; to: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
-    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + (result.submitted === 1 ? " delivery submitted, " : " deliveries submitted, ") + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + result.message),
+    mutationFn: (range: { from?: string; to?: string }) => sendCustomOperationalReport(range, { accessToken }, activeBranchId),
+    onSuccess: (result) => setCustomDeliveryMessage(String(result.submitted) + (result.submitted === 1 ? " delivery submitted, " : " deliveries submitted, ") + String(result.failed) + " failed, " + String(result.skipped) + " already delivered or skipped. " + (result.period ? "Period: " + result.period + ". " : "") + result.message),
     onError: (error: Error) => setCustomDeliveryMessage(error.message || "The operational report could not be sent to shared recipients."),
   });
 
@@ -569,7 +569,7 @@ export function ReportsPage() {
           >
             Download operational report
           </button>
-          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate({ from: appliedRange.from!, to: appliedRange.to! }); }}>Send custom-period report to shared recipients</button>}
+          {canManageReports && <button type="button" disabled={customOperationalDeliveryMutation.isPending || !activeBranchId} onClick={() => { setCustomDeliveryMessage(""); customOperationalDeliveryMutation.mutate(appliedRange); }}>Send selected-period report to shared recipients</button>}
           {customDeliveryMessage && <p role="status">{customDeliveryMessage}</p>}
           {canManageReports && (
             <form onSubmit={(event) => { event.preventDefault(); setEmailMessage(""); emailReportMutation.mutate(); }}>
@@ -577,7 +577,7 @@ export function ReportsPage() {
                 Email operational report to
                 <input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} required />
               </label>
-              <button type="submit" disabled={emailReportMutation.isPending || !activeBranchId || !appliedRange.from || !appliedRange.to}>
+              <button type="submit" disabled={emailReportMutation.isPending || !activeBranchId}>
                 {emailReportMutation.isPending ? "Sending…" : "Email operational report"}
               </button>
             </form>
