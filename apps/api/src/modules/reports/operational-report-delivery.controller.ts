@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { AppError } from "../../middleware/error-handler.js";
 import { prisma } from "../../lib/prisma.js";
 import { reportDateRangeSchema } from "./reports.validation.js";
-import { normalizeReportDateRange } from "./report-date-range.js";
+import { dateOnlyInTimeZone, normalizeReportDateRange } from "./report-date-range.js";
 import { sendCustomOperationalReport } from "./operational-report-scheduler.service.js";
 import { operationalReportConfigSchema } from "./operational-report-delivery.validation.js";
 import {
@@ -38,17 +38,25 @@ export async function sendCustomOperationalReportController(req: Request, res: R
   const businessId = requireBusinessId(req);
   if (!req.branchId) throw new AppError("A valid branch context is required", 400);
   const parsed = reportDateRangeSchema.parse(req.body);
-  if (!parsed.from || !parsed.to || typeof req.body.from !== "string" || typeof req.body.to !== "string") {
-    throw new AppError("Both from and to dates are required for a custom operational report", 422);
+  const hasFrom = typeof req.body.from === "string" && req.body.from.length > 0;
+  const hasTo = typeof req.body.to === "string" && req.body.to.length > 0;
+  if (hasFrom !== hasTo) {
+    throw new AppError("Choose both report dates or leave both blank for all available data", 422);
   }
   const business = await prisma.business.findUnique({
     where: { id: businessId },
-    select: { timezone: true },
+    select: { timezone: true, createdAt: true },
   });
+  if (!business) throw new AppError("Business not found", 404);
+  const timeZone = business.timezone || "Africa/Lagos";
+  const allTime = !hasFrom && !hasTo;
+  const fromValue = hasFrom ? req.body.from as string : dateOnlyInTimeZone(business.createdAt, timeZone);
+  const toValue = hasTo ? req.body.to as string : dateOnlyInTimeZone(new Date(), timeZone);
+  const parsedRange = reportDateRangeSchema.parse({ from: fromValue, to: toValue });
   const range = normalizeReportDateRange(
-    { from: parsed.from, to: parsed.to },
-    { from: req.body.from, to: req.body.to },
-    business?.timezone ?? "Africa/Lagos",
+    parsedRange,
+    { from: fromValue, to: toValue },
+    timeZone,
   );
   if (!range.from || !range.to || range.from > range.to) {
     throw new AppError("The custom report date range is invalid", 422);
@@ -61,5 +69,5 @@ export async function sendCustomOperationalReportController(req: Request, res: R
     from: range.from,
     to: new Date(range.to.getTime() + 1),
   });
-  res.status(200).json(result);
+  res.status(200).json({ ...result, period: allTime ? "All available data" : fromValue + " to " + toValue });
 }
