@@ -151,7 +151,7 @@ export function DashboardPage() {
 
         {canCreateOrder ? (
           <Link className="dashboard-primary-action" to="/orders">
-            + New order
+            + New drop-off / received order
           </Link>
         ) : null}
         <div className="dashboard-report-entry">
@@ -324,7 +324,7 @@ export function DashboardPage() {
           <section className="dashboard-kpi-grid" aria-label="Business performance">
             <Link className="dashboard-kpi-card" to="/orders" aria-label="View orders">
               <div className="dashboard-kpi-icon">↗</div>
-              <p>Orders</p>
+              <p>Drop-offs / Received Orders</p>
               <strong>{formatNumber(report.orders.total)}</strong>
               <span>Orders in period</span>
             </Link>
@@ -464,7 +464,7 @@ export function DashboardPage() {
                 <Link className="dashboard-workspace-card" to="/orders">
                   <span className="dashboard-workspace-icon">▣</span>
                   <div>
-                    <strong>Orders</strong>
+                    <strong>Drop-offs / Received Orders</strong>
                     <span>Create, update and track laundry orders.</span>
                   </div>
                   <b>Open workspace →</b>
