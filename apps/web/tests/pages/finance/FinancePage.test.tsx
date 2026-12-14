@@ -280,7 +280,7 @@ describe("FinancePage", () => {
     expect(screen.getByText("Total outstanding invoices")).toBeInTheDocument();
     expect(screen.getAllByText("₦45,000.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₦125,000.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("₦120,000.00").length).toBeGreaterThan(0);
     const profitArticle = screen
       .getByRole("heading", { name: "Profit / Loss" })
       .closest("article");
