@@ -68,7 +68,7 @@ export function OrderWorkspaceSwitcher({
                 {workspace.customer.name}
                 {workspace.activeOrder
                   ? ` — #${workspace.activeOrder.orderNumber}`
-                  : " — New order"}
+                  : " — New drop-off / received order"}
               </button>
 
               <button
