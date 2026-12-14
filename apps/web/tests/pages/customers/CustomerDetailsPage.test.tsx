@@ -81,7 +81,7 @@ function renderPage() {
 }
 
 describe("CustomerDetailsPage", () => {
-  it("loads customer details and provides Add New Order", async () => {
+  it("loads customer details and provides Add Drop-off / Received Order", async () => {
     vi.mocked(getCustomer).mockResolvedValue({
       id: "customer-1",
       name: "Jane Doe",
@@ -102,7 +102,7 @@ describe("CustomerDetailsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Jane Doe" })).toBeInTheDocument();
     expect(screen.getByText("08012345678")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /add new order/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add drop-off \/ received order/i })).toBeInTheDocument();
   });
 
   it("opens the order workspace for the displayed customer", async () => {
@@ -125,7 +125,7 @@ describe("CustomerDetailsPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "Jane Doe" });
-    screen.getByRole("button", { name: /add new order/i }).click();
+    screen.getByRole("button", { name: /add drop-off \/ received order/i }).click();
 
     await waitFor(() => {
       expect(screen.getByText("Orders page")).toBeInTheDocument();
