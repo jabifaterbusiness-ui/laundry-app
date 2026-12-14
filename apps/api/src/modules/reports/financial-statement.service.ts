@@ -252,6 +252,7 @@ export async function getFinancialStatement(
       })),
     },
     counts: {
+      orders: ordersTotal,
       invoices: periodInvoices.length,
       payments: customerPayments.length,
       refunds: refunds.length,
