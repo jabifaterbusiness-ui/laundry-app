@@ -95,6 +95,7 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Customers" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Drop-offs / Received Orders" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Drop-offs / Orders" })).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Invoices & Receipts" }),
     ).toBeInTheDocument();
