@@ -40,10 +40,11 @@ export interface FinancialStatement {
     to: string;
   };
   revenue: {
-    grossInvoiced: number;
+    grossPaymentsReceived: number;
     refunds: number;
     netRevenue: number;
   };
+  totalOutstandingInvoices: number;
   expenses: {
     explicit: number;
     salary: number;
@@ -61,6 +62,8 @@ export interface FinancialStatement {
     completionRate: number;
   };
   detail: {
+    payments: Array<{ id: string; invoiceId: string; amount: number; createdAt: string }>;
+    outstandingInvoices: Array<{ id: string; invoiceNumber: string; amount: number; createdAt: string }>;
     invoices: Array<{
       id: string;
       invoiceNumber: string;
@@ -80,6 +83,7 @@ export interface FinancialStatement {
       amount: number;
       incurredAt: string;
       recognizedAt: string | null;
+      paidAt: string | null;
     }>;
     finalizedPayroll: Array<{
       id: string;
