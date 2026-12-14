@@ -200,11 +200,27 @@ export async function emailOperationalReport(req: Request, res: Response) {
   const businessId = requireBusinessId(req);
   const branchId = requireBranchId(req);
   const input = operationalReportEmailSchema.parse(req.body);
-  const from = new Date(input.from + "T00:00:00.000Z");
-  const to = new Date(input.to + "T23:59:59.999Z");
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { timezone: true, createdAt: true },
+  });
+  if (!business) throw new AppError("Business not found", 404);
+  const timeZone = business.timezone || "Africa/Lagos";
+  const allTime = !input.from && !input.to;
+  const fromValue = input.from ?? dateOnlyInTimeZone(business.createdAt, timeZone);
+  const toValue = input.to ?? dateOnlyInTimeZone(new Date(), timeZone);
+  const parsedRange = reportDateRangeSchema.parse({ from: fromValue, to: toValue });
+  const range = normalizeReportDateRange(
+    parsedRange,
+    { from: fromValue, to: toValue },
+    timeZone,
+  );
+  if (!range.from || !range.to || range.from > range.to) {
+    throw new AppError("The operational report date range is invalid", 422);
+  }
   const report = await getDashboardReport(
     { businessId, branchId, userId: req.user!.id },
-    { from, to },
+    { from: range.from, to: range.to },
   );
   const rows: Array<[string, string | number]> = [
     ["Drop-offs / received orders", report.orders.total],
@@ -227,7 +243,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
   ];
   await deliverOperationalReportEmail({
     req, res, businessId, recipientEmail: input.recipientEmail,
-    title: "Operational Report", period: input.from + " to " + input.to, rows,
+    title: "Operational Report", period: allTime ? "All available data" : input.from + " to " + input.to, rows,
   });
 }
 
