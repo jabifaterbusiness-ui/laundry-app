@@ -606,11 +606,11 @@ describe("Expenses routes - recognition", () => {
 });
 
 describe("Expenses routes - voiding", () => {
-  it("can void an approved expense", async () => {
+  it("can void an approved unpaid expense", async () => {
     expenseFindFirst.mockResolvedValue({
       ...expenseFixture,
       status: "APPROVED",
-      paidAt: new Date("2026-09-15T10:00:00.000Z"),
+      paidAt: null,
     } as never);
 
     expenseUpdate.mockResolvedValue({
@@ -643,6 +643,23 @@ describe("Expenses routes - voiding", () => {
         entityId: EXPENSE_A,
       }),
     );
+  });
+
+  it("does not void a paid expense", async () => {
+    expenseFindFirst.mockResolvedValue({
+      ...expenseFixture,
+      status: "APPROVED",
+      paidAt: new Date("2026-09-15T10:00:00.000Z"),
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/expenses/${EXPENSE_A}/void`)
+      .set("Authorization", `Bearer ${OWNER_A}`)
+      .set("X-Branch-Id", BRANCH_A)
+      .send({ reason: "Routine expense void test" });
+
+    expect(res.status).toBe(422);
+    expect(expenseUpdate).not.toHaveBeenCalled();
   });
 
   it("does not void an already voided expense", async () => {
