@@ -76,7 +76,7 @@ describe("getAnnualReport", () => {
         to: new Date("2026-12-31T23:59:59.999Z"),
       },
       revenue: {
-        grossInvoiced: 100000,
+        grossPaymentsReceived: 100000,
         refunds: 5000,
         netRevenue: 95000,
       },
