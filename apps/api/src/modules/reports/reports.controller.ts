@@ -9,6 +9,7 @@ import { sendEmail } from "../email/email.service.js";
 import { getBusinessBranding } from "../businesses/businesses.service.js";
 import { readBusinessLogo } from "../businesses/business-branding.storage.js";
 import { recordAuditEvent } from "../../lib/audit.js";
+import { prisma } from "../../lib/prisma.js";
 
 function requireBusinessId(req: Request): string {
   if (!req.user?.businessId) {
