@@ -45,18 +45,6 @@ export function renderFinancialStatementEmail(input: {
 
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "Profit" : "Loss";
-  const operationalSummary: Array<[string, string]> = [
-    ["Total orders", report.operationalSummary.totalOrders.toLocaleString("en-NG")],
-    ["Completed orders", report.operationalSummary.completedOrders.toLocaleString("en-NG")],
-    ["Cancelled orders", report.operationalSummary.cancelledOrders.toLocaleString("en-NG")],
-    ["Order completion rate", report.operationalSummary.completionRate.toFixed(1) + "%"],
-  ];
-  const operationalSummaryRows = operationalSummary.map(([label, value]) => `
-    <tr>
-      <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(label)}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;font-weight:bold">${escapeHtml(value)}</td>
-    </tr>
-  `).join("");
 
   return `
 <!doctype html>
@@ -80,7 +68,7 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:10px 0;text-align:right">${money(report.revenue.refunds, input.currencyCode)}</td>
         </tr>
         <tr>
-          <td style="padding:10px 0;font-weight:bold">Gross profit</td>
+          <td style="padding:10px 0;font-weight:bold">Net revenue</td>
           <td style="padding:10px 0;text-align:right;font-weight:bold">${money(report.revenue.netRevenue, input.currencyCode)}</td>
         </tr>
         <tr>
@@ -101,10 +89,6 @@ export function renderFinancialStatementEmail(input: {
         </tr>
       </table>
 
-      <h2 style="margin-top:30px">Operational context</h2>
-      <table style="width:100%;border-collapse:collapse">
-        ${operationalSummaryRows}
-      </table>
 
       <p style="margin-top:28px;color:#667085;font-size:12px">
         This cash-basis statement uses posted customer payments and refunds, paid approved expenses, and posted payroll disbursements for the business-wide reporting period.
