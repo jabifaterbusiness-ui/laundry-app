@@ -76,7 +76,7 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
   for (const insight of report.managementInsights) {
     rows.push({ section: "Management insight", item: insight, value: "" });
   }
-  rows.push({ section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: report.collection.yearEndOutstandingAmount });
+  rows.push({ section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: report.invoices.outstandingAmount });
   const from = report.period.from?.slice(0, 10) ?? "all";
   const to = report.period.to?.slice(0, 10) ?? "data";
   downloadExcelXml(
