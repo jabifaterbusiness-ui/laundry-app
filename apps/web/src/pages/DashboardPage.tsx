@@ -190,7 +190,7 @@ export function DashboardPage() {
             <div>
               <p className="dashboard-panel-eyebrow">Daily operations · {todayReportQuery.data?.timeZone ?? "business timezone"}</p>
               <h2 id="todays-report-heading">Today's Report</h2>
-              <p>Drop-offs / orders received, payments, refunds and pickups for the active branch today.</p>
+              <p>Drop-offs / Received Orders, payments, refunds and pickups for the active branch today.</p>
             </div>
             <button type="button" onClick={() => todayReportQuery.refetch()} disabled={todayReportQuery.isFetching}>
               {todayReportQuery.isFetching ? "Refreshing..." : "Refresh"}
