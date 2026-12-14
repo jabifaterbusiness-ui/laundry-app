@@ -46,6 +46,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
 
   const from = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
   const to = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+  const toExclusive = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0, 0));
 
   const business = await prisma.business.findUnique({
     where: { id: businessId },
@@ -61,7 +62,7 @@ export async function getAnnualReport(input: AnnualReportInput) {
 
   const report = await getBusinessFinancialStatement(businessId, {
     from,
-    to,
+    to: toExclusive,
   }, branchId);
 
   const outstandingInvoices = await prisma.invoice.findMany({
