@@ -122,10 +122,11 @@ const statement = {
     to: "2026-09-22",
   },
   revenue: {
-    grossInvoiced: 125000,
+    grossPaymentsReceived: 125000,
     refunds: 5000,
     netRevenue: 120000,
   },
+  totalOutstandingInvoices: 45000,
   expenses: {
     explicit: 20000,
     salary: 10000,
@@ -147,6 +148,8 @@ const statement = {
   },
   detail: {
     invoices: [],
+    payments: [],
+    outstandingInvoices: [],
     refunds: [],
     recognizedExpenses: [],
     finalizedPayroll: [],
@@ -154,6 +157,8 @@ const statement = {
   counts: {
     orders: 12,
     invoices: 10,
+    payments: 2,
+    outstandingInvoices: 1,
     refunds: 1,
     recognizedExpenses: 2,
     finalizedPayrollRecords: 1,
@@ -176,6 +181,8 @@ const expense = {
   approvedById: null,
   recognizedAt: null,
   recognizedById: null,
+  paidAt: null,
+  paidById: null,
   createdBy: {
     id: "user-1",
     fullName: "Business Owner",
@@ -268,7 +275,7 @@ describe("FinancePage", () => {
   it("renders the financial statement for an authorized user", async () => {
     renderPage();
 
-    expect(await screen.findByText("Gross invoiced")).toBeInTheDocument();
+    expect(await screen.findByText("Payments received")).toBeInTheDocument();
     expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("₦125,000.00")).toBeInTheDocument();
     expect(screen.getByText("₦120,000.00")).toBeInTheDocument();
