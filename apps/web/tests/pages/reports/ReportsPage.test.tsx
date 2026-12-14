@@ -192,7 +192,7 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
     await user.click(screen.getByRole("button", { name: "Send custom-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
@@ -220,7 +220,7 @@ describe("ReportsPage", () => {
   it("loads and displays the dashboard report", async () => {
     renderPage();
 
-    expect(await screen.findByText("Total orders: 12")).toBeInTheDocument();
+    expect(await screen.findByText("Total drop-offs / received orders: 12")).toBeInTheDocument();
     expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("Completed orders: 8")).toBeInTheDocument();
     expect(screen.getByText("Total invoices: 10")).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
 
     const dateInputs = screen.getAllByDisplayValue(/2026-/);
 
@@ -314,7 +314,7 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
 
     await user.click(screen.getByRole("button", { name: "All time" }));
 
@@ -331,7 +331,7 @@ describe("ReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("Total orders: 12");
+    await screen.findByText("Total drop-offs / received orders: 12");
 
     const dateInputs = screen.getAllByDisplayValue(/2026-/);
 
@@ -364,7 +364,7 @@ describe("ReportsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByText("Total orders: 12")).toBeInTheDocument();
+    expect(await screen.findByText("Total drop-offs / received orders: 12")).toBeInTheDocument();
     expect(reportsApi.getDashboardReport).toHaveBeenCalledTimes(2);
   });
 });
