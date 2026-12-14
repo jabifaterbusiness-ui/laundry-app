@@ -26,6 +26,7 @@ export async function getBusinessFinancialStatement(
   const [
     invoicesAsOfPeriodEnd,
     periodPayments,
+    accountCredits,
     paidExpenses,
     salaryPayments,
     ordersTotal,
@@ -63,6 +64,21 @@ export async function getBusinessFinancialStatement(
         invoiceId: true,
         amount: true,
         type: true,
+        method: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.customerAccountTransaction.findMany({
+      where: {
+        ...scope,
+        type: "CREDIT",
+        createdAt: { gte: range.from, lt: range.to },
+      },
+      select: {
+        id: true,
+        branchId: true,
+        amount: true,
         createdAt: true,
       },
       orderBy: { createdAt: "asc" },
@@ -115,7 +131,25 @@ export async function getBusinessFinancialStatement(
     }),
   ]);
 
-  const customerPayments = periodPayments.filter((payment) => payment.type === "PAYMENT");
+  const invoicePayments = periodPayments
+    .filter((payment) => payment.type === "PAYMENT" && payment.method !== "PAY_FROM_ACCOUNT")
+    .map((payment) => ({
+      id: payment.id,
+      invoiceId: payment.invoiceId,
+      branchId: payment.branchId,
+      amount: payment.amount,
+      createdAt: payment.createdAt,
+      source: "INVOICE_PAYMENT" as const,
+    }));
+  const customerAccountCredits = accountCredits.map((credit) => ({
+    id: credit.id,
+    invoiceId: null,
+    branchId: credit.branchId,
+    amount: credit.amount,
+    createdAt: credit.createdAt,
+    source: "CUSTOMER_ACCOUNT_CREDIT" as const,
+  }));
+  const customerPayments = [...invoicePayments, ...customerAccountCredits];
   const refunds = periodPayments.filter((payment) => payment.type === "REFUND");
   const grossPaymentsReceived = customerPayments.reduce((sum, payment) => sum + payment.amount, 0);
   const refundAmount = refunds.reduce((sum, refund) => sum + refund.amount, 0);
@@ -236,6 +270,7 @@ export async function getBusinessFinancialStatement(
         invoiceId: payment.invoiceId,
         amount: payment.amount,
         createdAt: payment.createdAt,
+        source: payment.source,
       })),
       refunds: refunds.map((refund) => ({
         id: refund.id,
