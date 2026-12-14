@@ -619,7 +619,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           ? error.message
           : error instanceof OfflineSyncStorageError
             ? error.message
-          : "Unable to create order. Please try again.",
+          : "Unable to record the drop-off / received order. Please try again.",
       );
     },
   });
@@ -1562,7 +1562,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     const newOrderContent = showOrderForm ? (
 
         <section aria-labelledby="new-order-heading">
-          <h2 id="new-order-heading">Order Details</h2>
+          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "Drop-off / Received Order Details" : "Order Details"}</h2>
           <form onSubmit={submitOrder} onChange={() => markOrderFormDirty(true)}>
             <div>
               <div>
@@ -2121,7 +2121,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
   return (
     <main>
-      <h1>{isOrderManagementRoute ? "ORDER MANAGEMENT" : "Orders"}</h1>
+      <h1>{isOrderManagementRoute ? "ORDER MANAGEMENT" : "Drop-offs / Received Orders"}</h1>
       {orderNotice ? <p role="status">{orderNotice}</p> : null}
       {isOrderManagementRoute ? (activeWorkspace ? (
         <>
