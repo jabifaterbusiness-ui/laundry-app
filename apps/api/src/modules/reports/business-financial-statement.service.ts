@@ -36,7 +36,10 @@ export async function getBusinessFinancialStatement(
     prisma.invoice.findMany({
       where: {
         ...scope,
-        status: "ISSUED",
+        OR: [
+          { status: "ISSUED" },
+          { status: "VOID", voidedAt: { gt: range.to } },
+        ],
         createdAt: { lt: range.to },
       },
       select: {
