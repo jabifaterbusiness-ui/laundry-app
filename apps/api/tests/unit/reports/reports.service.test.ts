@@ -286,6 +286,7 @@ describe("reports.service", () => {
     expect(result.payments).toEqual({
       received: 500000,
       accountCredits: 0,
+      accountApplied: 0,
       refunded: 25000,
       netReceived: 475000,
       byMethod: { CASH: 350000, POS: 50000, TRANSFER: 100000, PAY_FROM_ACCOUNT: 0 },
@@ -321,6 +322,7 @@ describe("reports.service", () => {
     expect(result.payments).toEqual({
       received: 70000,
       accountCredits: 30000,
+      accountApplied: 25000,
       refunded: 5000,
       netReceived: 65000,
       byMethod: { CASH: 40000, POS: 0, TRANSFER: 0, PAY_FROM_ACCOUNT: 0 },
