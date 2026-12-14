@@ -283,7 +283,7 @@ describe("DashboardPage", () => {
 
     await screen.findByText("120");
 
-    expect(screen.getByRole("link", { name: "View orders" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View drop-offs / received orders" })).toHaveAttribute(
       "href",
       "/orders",
     );
