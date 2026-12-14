@@ -85,7 +85,7 @@ const annualReport = {
   },
   currencyCode: "NGN",
   revenue: {
-    grossInvoiced: 1000000,
+    grossPaymentsReceived: 1000000,
     refunds: 50000,
     netRevenue: 950000,
   },
@@ -247,7 +247,7 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByText("Gross revenue: ₦1,000,000"),
+      await screen.findByText("Payments received: ₦1,000,000"),
     ).toBeInTheDocument();
     expect(
       await screen.findByText("Order completion rate: 81.8%"),
