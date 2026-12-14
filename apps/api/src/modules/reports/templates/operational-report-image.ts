@@ -40,6 +40,7 @@ export async function renderOperationalReportImage(input: {
     ["Outstanding invoice balance", money(report.invoices.outstandingAmount, input.currencyCode)],
     ["Payments received", money(report.payments.received, input.currencyCode)],
     ["Customer account funding included", money(report.payments.accountCredits, input.currencyCode)],
+    ["Customer account applied to invoices", money(report.payments.accountApplied, input.currencyCode)],
     ["Refunds paid", money(report.payments.refunded, input.currencyCode)],
     ["Net payments retained", money(report.payments.netReceived, input.currencyCode)],
     ["Approved recognized expenses", money(report.expenses.total, input.currencyCode)],
