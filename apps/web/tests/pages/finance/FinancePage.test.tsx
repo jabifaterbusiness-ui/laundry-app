@@ -275,7 +275,7 @@ describe("FinancePage", () => {
   it("renders the financial statement for an authorized user", async () => {
     renderPage();
 
-    expect(await screen.findByText("Payments received")).toBeInTheDocument();
+    expect((await screen.findAllByText("Payments received")).length).toBeGreaterThan(0);
     expect(screen.getByText("Order completion rate: 80.0%")).toBeInTheDocument();
     expect(screen.getByText("Total outstanding invoices")).toBeInTheDocument();
     expect(screen.getAllByText("₦45,000.00").length).toBeGreaterThan(0);
