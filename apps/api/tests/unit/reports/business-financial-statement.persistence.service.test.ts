@@ -60,6 +60,7 @@ describe("generateBusinessFinancialStatement", () => {
         amount: 65000,
         type: "PROFIT",
       },
+      totalOutstandingInvoices: 35000,
       operationalSummary: {
         totalOrders: 12,
         completedOrders: 8,
@@ -69,6 +70,8 @@ describe("generateBusinessFinancialStatement", () => {
       branchSummary: {},
       detail: {
         invoices: [],
+        payments: [],
+        outstandingInvoices: [],
         refunds: [],
         recognizedExpenses: [],
         finalizedPayroll: [],
@@ -88,6 +91,7 @@ describe("generateBusinessFinancialStatement", () => {
       salaryExpense: 50000,
       totalExpenses: 75000,
       profitOrLoss: 65000,
+      outstandingInvoiceAmount: 35000,
     });
   });
 
@@ -123,6 +127,7 @@ describe("generateBusinessFinancialStatement", () => {
         salaryExpense: 50000,
         totalExpenses: 75000,
         profitOrLoss: 65000,
+        outstandingInvoiceAmount: 35000,
       },
       update: {
         currencyCode: "NGN",
@@ -133,6 +138,7 @@ describe("generateBusinessFinancialStatement", () => {
         salaryExpense: 50000,
         totalExpenses: 75000,
         profitOrLoss: 65000,
+        outstandingInvoiceAmount: 35000,
         generatedAt: expect.any(Date),
       },
     });
