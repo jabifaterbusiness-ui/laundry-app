@@ -95,18 +95,23 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
     { section: "Revenue", item: "Payments received", value: report.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds", value: report.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: report.revenue.netRevenue },
+    ...Object.entries(report.expenses.byCategory).map(([category, amount]) => ({
+      section: "Expenses",
+      item: category.replaceAll("_", " "),
+      value: amount,
+    })),
     { section: "Expenses", item: "Total expenses", value: report.expenses.total },
     { section: "Profit / Loss", item: report.profitOrLoss.type, value: report.profitOrLoss.amount },
     { section: "Collection", item: "Invoice count", value: report.collection.annualInvoiceCount },
     { section: "Collection", item: "Invoice amount", value: report.collection.annualInvoiceAmount },
     { section: "Collection", item: "Collected amount", value: report.collection.annualCollectedAmount },
-    { section: "Collection", item: "TOTAL OUTSTANDING INVOICES", value: report.collection.yearEndOutstandingAmount },
     { section: "Collection", item: "Collection rate (%)", value: report.collection.collectionRate },
   ];
   rows.push({ section: "Operational completion", item: "Total orders", value: report.operationalSummary.totalOrders });
   rows.push({ section: "Operational completion", item: "Completed orders", value: report.operationalSummary.completedOrders });
   rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
   rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
+  rows.push({ section: "Outstanding invoices", item: "TOTAL OUTSTANDING INVOICES", value: report.collection.yearEndOutstandingAmount });
   for (const month of report.monthlyTrend) {
     rows.push({ section: "Monthly trend", item: `${month.month} revenue`, value: month.netRevenue });
     rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
@@ -443,10 +448,19 @@ export function ReportsPage() {
               Net revenue:{" "}
               {formatMoney(annualReportQuery.data.revenue.netRevenue)}
             </p>
-            <p>
-              Total expenses:{" "}
-              {formatMoney(annualReportQuery.data.expenses.total)}
-            </p>
+            <div aria-label="Expenses">
+              <h4>Expenses</h4>
+              {Object.entries(annualReportQuery.data.expenses.byCategory).length === 0 ? (
+                <p>No paid expenses in this period.</p>
+              ) : (
+                <ul>
+                  {Object.entries(annualReportQuery.data.expenses.byCategory).map(([category, amount]) => (
+                    <li key={category}>{category.replaceAll("_", " ")}: {formatMoney(amount)}</li>
+                  ))}
+                </ul>
+              )}
+              <p><strong>Total expenses: {formatMoney(annualReportQuery.data.expenses.total)}</strong></p>
+            </div>
             <p>
               Profit/Loss:{" "}
               {formatMoney(annualReportQuery.data.profitOrLoss.amount)}
