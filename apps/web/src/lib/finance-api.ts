@@ -62,7 +62,7 @@ export interface FinancialStatement {
     completionRate: number;
   };
   detail: {
-    payments: Array<{ id: string; invoiceId: string; amount: number; createdAt: string }>;
+    payments: Array<{ id: string; invoiceId: string | null; amount: number; createdAt: string; source: "INVOICE_PAYMENT" | "CUSTOMER_ACCOUNT_CREDIT" }>;
     outstandingInvoices: Array<{ id: string; invoiceNumber: string; amount: number; createdAt: string }>;
     invoices: Array<{
       id: string;
