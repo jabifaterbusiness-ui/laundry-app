@@ -59,15 +59,16 @@ export async function renderFinancialStatementImage(input: {
       '<text x="1125" y="' + y + '" text-anchor="end" font-family="Arial" font-size="' + (strong ? 34 : 29) + '" font-weight="bold" fill="#17202a">' + escapeXml(value) + '</text>' +
       '<line x1="70" y1="' + (y + 35) + '" x2="1130" y2="' + (y + 35) + '" stroke="' + accentColor + '" stroke-width="2"/>';
   }).join("");
-  const svg = '<svg width="1200" height="1600" xmlns="http://www.w3.org/2000/svg">' +
-    '<rect width="1200" height="1600" fill="#ffffff"/>' +
+  const imageHeight = Math.max(1600, 420 + rows.length * 65 + 100);
+  const svg = '<svg width="1200" height="' + imageHeight + '" xmlns="http://www.w3.org/2000/svg">' +
+    '<rect width="1200" height="' + imageHeight + '" fill="#ffffff"/>' +
     '<rect width="1200" height="190" fill="' + primaryColor + '"/>' + logoMarkup +
     '<text x="60" y="78" font-family="Arial" font-size="42" font-weight="bold" fill="#ffffff">' + escapeXml(input.businessName) + '</text>' +
     '<text x="60" y="138" font-family="Arial" font-size="28" fill="#d9e2ec">' + escapeXml(periodTitle) + ' Financial Statement</text>' +
     '<text x="60" y="245" font-family="Arial" font-size="23" fill="#52606d">' + escapeXml(contact) + '</text>' +
     '<text x="60" y="315" font-family="Arial" font-size="30" font-weight="bold" fill="' + primaryColor + '">' + escapeXml(input.periodLabel) + '</text>' +
     rowMarkup +
-    '<text x="60" y="1560" font-family="Arial" font-size="20" fill="#7b8794">Generated from posted cash receipts, refunds and paid expenses.</text>' +
+    '<text x="60" y="' + (imageHeight - 40) + '" font-family="Arial" font-size="20" fill="#7b8794">Generated from posted cash receipts, refunds and paid expenses.</text>' +
     '</svg>';
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
