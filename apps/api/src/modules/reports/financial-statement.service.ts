@@ -44,7 +44,10 @@ export async function getFinancialStatement(
       where: {
         businessId: scope.businessId,
         branchId: scope.branchId,
-        status: "ISSUED",
+        OR: [
+          { status: "ISSUED" },
+          { status: "VOID", voidedAt: { gt: range.to } },
+        ],
         createdAt: { lte: range.to },
       },
       select: {
