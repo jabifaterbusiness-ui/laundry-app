@@ -188,7 +188,7 @@ export async function getDashboardReport(
 
   const invoiceIds = invoices.map((invoice) => invoice.id);
 
-  const [invoicePayments, periodPayments, expenses] = await Promise.all([
+  const [invoicePayments, periodPayments, accountCredits, expenses] = await Promise.all([
     invoiceIds.length
       ? prisma.payment.findMany({
           where: {
@@ -204,6 +204,10 @@ export async function getDashboardReport(
     prisma.payment.findMany({
       where: { businessId: scope.businessId, branchId: scope.branchId, status: "POSTED", ...dateWhere },
       select: { amount: true, type: true, method: true },
+    }),
+    prisma.customerAccountTransaction.findMany({
+      where: { businessId: scope.businessId, branchId: scope.branchId, type: "CREDIT", ...dateWhere },
+      select: { amount: true },
     }),
     prisma.expense.findMany({
       where: {
@@ -253,9 +257,11 @@ export async function getDashboardReport(
     0,
   );
 
+  const customerAccountCredits = accountCredits.reduce((sum, credit) => sum + credit.amount, 0);
   const grossReceived = periodPayments.reduce(
-    (sum, payment) => sum + (payment.type === "PAYMENT" ? payment.amount : 0),
-    0,
+    (sum, payment) =>
+      sum + (payment.type === "PAYMENT" && payment.method !== "PAY_FROM_ACCOUNT" ? payment.amount : 0),
+    customerAccountCredits,
   );
   const refundAmount = periodPayments.reduce(
     (sum, payment) => sum + (payment.type === "REFUND" ? payment.amount : 0),
@@ -263,7 +269,9 @@ export async function getDashboardReport(
   );
   const byMethod = { CASH: 0, POS: 0, TRANSFER: 0, PAY_FROM_ACCOUNT: 0 };
   for (const payment of periodPayments) {
-    if (payment.type === "PAYMENT") byMethod[payment.method] += payment.amount;
+    if (payment.type === "PAYMENT" && payment.method !== "PAY_FROM_ACCOUNT") {
+      byMethod[payment.method] += payment.amount;
+    }
   }
   const recognizedExpenseTotal = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
@@ -415,6 +423,7 @@ export async function getDashboardReport(
 
     payments: {
       received: grossReceived,
+      accountCredits: customerAccountCredits,
       refunded: refundAmount,
       netReceived: grossReceived - refundAmount,
       byMethod,
@@ -533,19 +542,28 @@ export async function getTodaysReport(scope: ReportsScope) {
     paymentCount,
     paymentsReceived,
     refunds,
+    accountCreditCount,
+    accountCredits,
     pickupOrderCount,
     receivedOrders,
     pickupOrders,
   ] = await Promise.all([
       prisma.payment.count({
-        where: { ...invoicePaymentWhere, type: "PAYMENT" },
+        where: { ...invoicePaymentWhere, type: "PAYMENT", method: { not: "PAY_FROM_ACCOUNT" } },
       }),
       prisma.payment.aggregate({
-        where: { ...invoicePaymentWhere, type: "PAYMENT" },
+        where: { ...invoicePaymentWhere, type: "PAYMENT", method: { not: "PAY_FROM_ACCOUNT" } },
         _sum: { amount: true },
       }),
       prisma.payment.aggregate({
         where: { ...invoicePaymentWhere, type: "REFUND" },
+        _sum: { amount: true },
+      }),
+      prisma.customerAccountTransaction.count({
+        where: { businessId: scope.businessId, branchId: scope.branchId, type: "CREDIT", createdAt: { gte: from, lt: to } },
+      }),
+      prisma.customerAccountTransaction.aggregate({
+        where: { businessId: scope.businessId, branchId: scope.branchId, type: "CREDIT", createdAt: { gte: from, lt: to } },
         _sum: { amount: true },
       }),
       prisma.order.count({ where: pickupOrderWhere }),
@@ -559,7 +577,8 @@ export async function getTodaysReport(scope: ReportsScope) {
       }),
     ]);
 
-  const received = paymentsReceived._sum.amount ?? 0;
+  const accountCreditAmount = accountCredits._sum.amount ?? 0;
+  const received = (paymentsReceived._sum.amount ?? 0) + accountCreditAmount;
   const refunded = refunds._sum.amount ?? 0;
 
   return {
@@ -570,8 +589,9 @@ export async function getTodaysReport(scope: ReportsScope) {
       orderValueReceived: receivedOrders._sum.orderTotal ?? 0,
     },
     payments: {
-      transactionCount: paymentCount,
+      transactionCount: paymentCount + accountCreditCount,
       amountReceived: received,
+      accountCredits: accountCreditAmount,
       refundAmount: refunded,
       netCollected: received - refunded,
     },
