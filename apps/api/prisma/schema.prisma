@@ -2817,7 +2817,7 @@ model FinancialStatement {
 
   currencyCode String
 
-  grossRevenue     Int
+  grossPaymentsReceived Int @map("grossRevenue")
   refundAmount     Int
   netRevenue       Int
   explicitExpenses Int
