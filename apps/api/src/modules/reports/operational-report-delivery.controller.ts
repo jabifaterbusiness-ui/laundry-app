@@ -53,7 +53,7 @@ export async function sendCustomOperationalReportController(req: Request, res: R
   const toValue = hasTo ? req.body.to as string : dateOnlyInTimeZone(new Date(), timeZone);
   const parsedRange = reportDateRangeSchema.parse({ from: fromValue, to: toValue });
   const range = normalizeReportDateRange(
-    parsedRange,
+    { from: parsedRange.from!, to: parsedRange.to! },
     { from: fromValue, to: toValue },
     timeZone,
   );
