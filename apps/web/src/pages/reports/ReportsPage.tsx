@@ -117,7 +117,7 @@ function exportAnnualOperationalReport(report: AnnualReport, businessName: strin
   rows.push({ section: "Operational completion", item: "Cancelled orders", value: report.operationalSummary.cancelledOrders });
   rows.push({ section: "Operational completion", item: "Order completion rate (%)", value: report.operationalSummary.completionRate });
   for (const month of report.monthlyTrend) {
-    rows.push({ section: "Monthly trend", item: `${month.month} gross profit`, value: month.netRevenue });
+    rows.push({ section: "Monthly trend", item: `${month.month} net revenue`, value: month.netRevenue });
     rows.push({ section: "Monthly trend", item: `${month.month} expenses`, value: month.totalExpenses });
     rows.push({ section: "Monthly trend", item: `${month.month} profit / loss`, value: month.profitOrLoss });
   }
@@ -449,7 +449,7 @@ export function ReportsPage() {
               Refunds paid: {formatMoney(annualReportQuery.data.revenue.refunds)}
             </p>
             <p>
-              Gross profit:{" "}
+              Net revenue:{" "}
               {formatMoney(annualReportQuery.data.revenue.netRevenue)}
             </p>
             <div aria-label="Expenses">
@@ -509,7 +509,7 @@ export function ReportsPage() {
               <thead>
                 <tr>
                   <th>Month</th>
-                  <th>Gross profit</th>
+                  <th>Net revenue</th>
                   <th>Expenses</th>
                   <th>Profit/Loss</th>
                 </tr>
