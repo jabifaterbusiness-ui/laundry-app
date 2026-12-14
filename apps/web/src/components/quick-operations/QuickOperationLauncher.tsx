@@ -878,7 +878,7 @@ export function QuickOperationLauncher({
                     disabled={isSubmitting}
                     style={inputStyle}
                   >
-                    <option value="RECEIVED">Received</option>
+                    <option value="RECEIVED">Drop-off / Received Order</option>
                     <option value="IN_PROGRESS">In Progress</option>
                     <option value="READY_FOR_PICKUP">Ready for Pickup</option>
                     <option value="PICKED_UP">Picked Up</option>
