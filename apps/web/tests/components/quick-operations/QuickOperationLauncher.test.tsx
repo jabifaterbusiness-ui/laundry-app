@@ -548,7 +548,7 @@ describe("QuickOperationLauncher", () => {
     fireEvent.change(screen.getByLabelText("Order ID"), {
       target: { value: "order-1" },
     });
-    fireEvent.change(screen.getByLabelText("New Order Status"), {
+    fireEvent.change(screen.getByLabelText("Drop-off / Received Order Status"), {
       target: { value: "IN_PROGRESS" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
