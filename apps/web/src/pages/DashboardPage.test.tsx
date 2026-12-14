@@ -86,6 +86,8 @@ const report = {
   },
   payments: {
     received: 700000,
+    accountCredits: 0,
+    accountApplied: 0,
     refunded: 50000,
     netReceived: 650000,
     byMethod: { CASH: 400000, POS: 100000, TRANSFER: 200000, PAY_FROM_ACCOUNT: 0 },
@@ -209,6 +211,7 @@ describe("DashboardPage", () => {
       payments: {
         transactionCount: 4,
         amountReceived: 50000,
+        accountCredits: 0,
         refundAmount: 5000,
         netCollected: 45000,
       },
