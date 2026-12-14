@@ -35,7 +35,7 @@ export async function renderFinancialStatementImage(input: {
     : "";
   const contact = [input.address, input.phone, input.email, input.website].filter(Boolean).join(" · ");
   const rows: Array<[string, string]> = [
-    ["Gross revenue", money(report.revenue.grossInvoiced, input.currencyCode)],
+    ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds", money(report.revenue.refunds, input.currencyCode)],
     ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
     ["Recognized expenses", money(report.expenses.explicit, input.currencyCode)],
