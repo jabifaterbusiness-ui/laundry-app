@@ -701,7 +701,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-42",
         title: "Order #00042",
-        subtitle: "Ada Laundry · RECEIVED",
+        subtitle: "Ada Laundry · Drop-off / Received Order",
         href: "/orders?orderId=order-42",
       },
     ]);
@@ -735,7 +735,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-1",
         title: "Order #00022",
-        subtitle: "Adam · RECEIVED",
+        subtitle: "Adam · Drop-off / Received Order",
         href: "/orders?orderId=order-1",
       },
       {
@@ -799,7 +799,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-5",
         title: "Order #00005",
-        subtitle: "Aaron Daniel · RECEIVED",
+        subtitle: "Aaron Daniel · Drop-off / Received Order",
         href: "/orders?orderId=order-5",
       },
     ]);
@@ -817,14 +817,14 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-100005",
         title: "Order #100005",
-        subtitle: "Other Customer · RECEIVED",
+        subtitle: "Other Customer · Drop-off / Received Order",
         href: "/orders?orderId=order-100005",
       },
       {
         type: "ORDER",
         id: "order-5",
         title: "Order #00005",
-        subtitle: "Aaron Daniel · RECEIVED",
+        subtitle: "Aaron Daniel · Drop-off / Received Order",
         href: "/orders?orderId=order-5",
       },
     ]);
@@ -849,7 +849,7 @@ describe("GlobalSearch", () => {
         type: "ORDER",
         id: "order-100005",
         title: "Order #100005",
-        subtitle: "Other Customer · RECEIVED",
+        subtitle: "Other Customer · Drop-off / Received Order",
         href: "/orders?orderId=order-100005",
       },
     ]);
