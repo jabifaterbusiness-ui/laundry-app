@@ -231,6 +231,7 @@ describe("reports.service", () => {
       .mockResolvedValueOnce(12)
       .mockResolvedValueOnce(8)
       .mockResolvedValueOnce(2);
+    mocks.orderAggregate.mockResolvedValueOnce({ _sum: { orderTotal: 538156 } });
 
     const result = await getDashboardReport(
       {
@@ -243,6 +244,7 @@ describe("reports.service", () => {
 
     expect(result.orders).toEqual({
       total: 12,
+      orderValue: 538156,
       completed: 8,
       cancelled: 2,
       completionRate: 80,
