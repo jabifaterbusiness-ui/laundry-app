@@ -57,6 +57,12 @@ export async function renderFinancialStatementImage(input: {
     (sum, expense) => sum + expense.amount,
     0,
   );
+  const payrollRows: Array<[string, string]> = report.detail.finalizedPayroll
+    .map((payroll) => [
+      `Payroll · Salary — ${payroll.employeeId}`,
+      money(payroll.grossPay, input.currencyCode),
+    ] as [string, string]);
+
   const profitLabel = report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS";
   const rows: Array<[string, string]> = [
     ["Gross invoiced", money(grossInvoiced, input.currencyCode)],
@@ -69,6 +75,8 @@ export async function renderFinancialStatementImage(input: {
     ...expenseRows,
     ["Paid expense details", ""],
     ...(paidExpenseRows.length ? paidExpenseRows : [["No paid expenses in this period", ""] as [string, string]]),
+    ["Payroll disbursements", ""],
+    ...(payrollRows.length ? payrollRows : [["No payroll disbursements in this period", ""] as [string, string]]),
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
     ...(unpaidExpenseRows.length
       ? [
