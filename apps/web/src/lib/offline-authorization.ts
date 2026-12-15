@@ -7,7 +7,8 @@ const MAX_GRANT_SECONDS = 48 * 60 * 60;
 // Use monotonic time while a page is alive. Across restarts, resume the
 // signed lease using its persisted clock high-water mark and fail closed on
 // material device-clock rollback.
-const monotonicExpiryByEmail = new Map<string, number>();
+const OFFLINE_RECORD_AAD = "laundryangel-offline-authorization-v2";
+const monotonicExpiryByUserId = new Map<string, number>();
 const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
 
 interface OfflineGrantClaims {
@@ -25,6 +26,17 @@ interface OfflineGrantClaims {
 }
 
 interface OfflineAuthorizationRecord {
+  userId: string;
+  salt: Uint8Array;
+  iv: Uint8Array;
+  ciphertext: ArrayBuffer;
+  devicePrivateKey: CryptoKey;
+  devicePublicKey: JsonWebKey;
+  lastObservedAt?: number;
+  grantExpiresAt?: number;
+}
+
+interface LegacyOfflineAuthorizationRecord {
   email: string;
   salt: Uint8Array;
   iv: Uint8Array;
@@ -35,10 +47,14 @@ interface OfflineAuthorizationRecord {
   grantExpiresAt?: number;
 }
 
+type StoredOfflineAuthorizationRecord =
+  | OfflineAuthorizationRecord
+  | LegacyOfflineAuthorizationRecord;
+
 interface OfflineAuthDB extends DBSchema {
   credentials: {
     key: string;
-    value: OfflineAuthorizationRecord;
+    value: StoredOfflineAuthorizationRecord;
   };
 }
 
@@ -157,16 +173,16 @@ async function verifyGrant(grant: string): Promise<OfflineGrantClaims> {
 }
 
 function resolveOfflineLeaseDeadline(
-  email: string,
-  record: OfflineAuthorizationRecord,
+  userId: string,
+  record: StoredOfflineAuthorizationRecord,
   claims: OfflineGrantClaims,
 ) {
-  const existingDeadline = monotonicExpiryByEmail.get(email);
+  const existingDeadline = monotonicExpiryByUserId.get(userId);
   const monotonicNow = performance.now();
 
   if (existingDeadline !== undefined) {
     if (monotonicNow >= existingDeadline) {
-      monotonicExpiryByEmail.delete(email);
+      monotonicExpiryByUserId.delete(userId);
       throw new Error("Offline authorization has expired. Connect and sign in again.");
     }
     return {
@@ -203,7 +219,12 @@ export async function createOfflineAuthorization(
 ) {
   const db = await database();
   const normalizedEmail = normalizeEmail(user.email);
-  const existingRecord = await db.get("credentials", normalizedEmail);
+  // Older releases keyed these records by email. Reuse their salt once so
+  // existing encrypted workspace snapshots remain decryptable, then remove
+  // the plaintext email key as soon as the next online sign-in succeeds.
+  const existingRecord =
+    await db.get("credentials", user.id) ??
+    await db.get("credentials", normalizedEmail);
   const keyPair = await crypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },
     false,
@@ -244,11 +265,9 @@ export async function createOfflineAuthorization(
   }
 
   const monotonicExpiry = performance.now() + (claims.exp - claims.iat) * 1000;
-  monotonicExpiryByEmail.set(normalizedEmail, monotonicExpiry);
+  monotonicExpiryByUserId.set(user.id, monotonicExpiry);
 
-  // Keep the password-derived workspace key stable when a lease is renewed
-  // with the same password. Otherwise existing encrypted workspace snapshots
-  // would become unreadable after every successful online sign-in.
+  // Keep the password-derived workspace key stable when a lease is renewed.
   const salt = existingRecord?.salt ?? crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encryptionKey = await deriveEncryptionKey(password, salt);
@@ -260,12 +279,16 @@ export async function createOfflineAuthorization(
     ["encrypt", "decrypt"],
   );
   const ciphertext = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv: asArrayBuffer(iv), additionalData: new TextEncoder().encode(normalizeEmail(user.email)) },
+    {
+      name: "AES-GCM",
+      iv: asArrayBuffer(iv),
+      additionalData: new TextEncoder().encode(OFFLINE_RECORD_AAD),
+    },
     encryptionKey,
     new TextEncoder().encode(signed.grant),
   );
   const record: OfflineAuthorizationRecord = {
-    email: normalizedEmail,
+    userId: user.id,
     salt,
     iv,
     ciphertext,
@@ -274,92 +297,134 @@ export async function createOfflineAuthorization(
     lastObservedAt: claims.iat * 1000,
     grantExpiresAt: claims.exp * 1000,
   };
-  await db.put("credentials", record, record.email);
+  await db.put("credentials", record, user.id);
+  if (normalizedEmail !== user.id) {
+    await db.delete("credentials", normalizedEmail);
+  }
   return { encryptionKey: workspaceEncryptionKey, expiresAt: monotonicExpiry };
 }
 
-export async function unlockOfflineAuthorization(email: string, password: string) {
-  const normalizedEmail = normalizeEmail(email);
+export async function unlockOfflineAuthorization(password: string) {
   const db = await database();
-  const record = await db.get("credentials", normalizedEmail);
-  if (!record) throw new Error("No offline workspace is available for this account.");
-
-  const encryptionKey = await deriveEncryptionKey(password, record.salt);
-  let grant: string;
-  try {
-    const clear = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: asArrayBuffer(record.iv), additionalData: new TextEncoder().encode(normalizedEmail) },
-      encryptionKey,
-      record.ciphertext,
-    );
-    grant = new TextDecoder().decode(clear);
-  } catch {
-    throw new Error("The account password could not unlock this offline workspace.");
+  const keys = await db.getAllKeys("credentials");
+  const records = await db.getAll("credentials");
+  if (!records.length) {
+    throw new Error("No offline workspace is available on this browser.");
   }
 
-  const claims = await verifyGrant(grant);
-  if (claims.email.toLowerCase() !== normalizedEmail || claims.user.email.toLowerCase() !== normalizedEmail) {
-    throw new Error("This offline authorization belongs to another account.");
+  for (let index = 0; index < records.length; index += 1) {
+    const key = keys[index];
+    const record = records[index];
+    if (key === undefined || !record) continue;
+
+    try {
+      const isLegacy = "email" in record;
+      const encryptionKey = await deriveEncryptionKey(password, record.salt);
+      const additionalData = new TextEncoder().encode(
+        isLegacy ? normalizeEmail(record.email) : OFFLINE_RECORD_AAD,
+      );
+      const clear = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: asArrayBuffer(record.iv), additionalData },
+        encryptionKey,
+        record.ciphertext,
+      );
+      const grant = new TextDecoder().decode(clear);
+      const claims = await verifyGrant(grant);
+      if (
+        !claims.user ||
+        claims.user.id !== claims.sub ||
+        claims.user.email.toLowerCase() !== claims.email.toLowerCase() ||
+        (isLegacy && claims.email.toLowerCase() !== normalizeEmail(record.email))
+      ) {
+        continue;
+      }
+
+      const lease = resolveOfflineLeaseDeadline(claims.sub, record, claims);
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const signature = await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        record.devicePrivateKey,
+        challenge,
+      );
+      const publicKey = await crypto.subtle.importKey(
+        "jwk",
+        record.devicePublicKey,
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"],
+      );
+      const proofValid = await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        publicKey,
+        signature,
+        challenge,
+      );
+      if (!proofValid || claims.deviceThumbprint !== await deviceThumbprint(record.devicePublicKey)) {
+        continue;
+      }
+
+      const workspaceEncryptionKey = await crypto.subtle.importKey(
+        "raw",
+        asArrayBuffer(decodeBase64Url(claims.workspaceKey)),
+        { name: "AES-GCM" },
+        false,
+        ["encrypt", "decrypt"],
+      );
+      const nextIv = isLegacy ? crypto.getRandomValues(new Uint8Array(12)) : record.iv;
+      const nextCiphertext = isLegacy
+        ? await crypto.subtle.encrypt(
+            {
+              name: "AES-GCM",
+              iv: asArrayBuffer(nextIv),
+              additionalData: new TextEncoder().encode(OFFLINE_RECORD_AAD),
+            },
+            encryptionKey,
+            new TextEncoder().encode(grant),
+          )
+        : record.ciphertext;
+      const migratedRecord: OfflineAuthorizationRecord = {
+        userId: claims.sub,
+        salt: record.salt,
+        iv: nextIv,
+        ciphertext: nextCiphertext,
+        devicePrivateKey: record.devicePrivateKey,
+        devicePublicKey: record.devicePublicKey,
+        lastObservedAt: Math.max(record.lastObservedAt ?? claims.iat * 1000, lease.trustedNow),
+        grantExpiresAt: claims.exp * 1000,
+      };
+      await db.put("credentials", migratedRecord, claims.sub);
+      if (key !== claims.sub) {
+        await db.delete("credentials", key);
+      }
+      monotonicExpiryByUserId.set(claims.sub, lease.deadline);
+
+      return {
+        user: claims.user,
+        branchId: claims.branchId,
+        encryptionKey: workspaceEncryptionKey,
+        expiresAt: lease.deadline,
+      };
+    } catch {
+      // Try the next account record without revealing stored identifiers.
+    }
   }
-  const lease = resolveOfflineLeaseDeadline(normalizedEmail, record, claims);
 
-  const challenge = crypto.getRandomValues(new Uint8Array(32));
-  const signature = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    record.devicePrivateKey,
-    challenge,
-  );
-  const publicKey = await crypto.subtle.importKey(
-    "jwk",
-    record.devicePublicKey,
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["verify"],
-  );
-  const proofValid = await crypto.subtle.verify(
-    { name: "ECDSA", hash: "SHA-256" },
-    publicKey,
-    signature,
-    challenge,
-  );
-  if (!proofValid || claims.deviceThumbprint !== await deviceThumbprint(record.devicePublicKey)) {
-    throw new Error("This browser is not registered for the offline workspace.");
-  }
-
-  const workspaceEncryptionKey = await crypto.subtle.importKey(
-    "raw",
-    asArrayBuffer(decodeBase64Url(claims.workspaceKey)),
-    { name: "AES-GCM" },
-    false,
-    ["encrypt", "decrypt"],
-  );
-  monotonicExpiryByEmail.set(normalizedEmail, lease.deadline);
-  await db.put("credentials", {
-    ...record,
-    lastObservedAt: Math.max(record.lastObservedAt ?? claims.iat * 1000, lease.trustedNow),
-    grantExpiresAt: claims.exp * 1000,
-  }, normalizedEmail);
-
-  return {
-    user: claims.user,
-    branchId: claims.branchId,
-    encryptionKey: workspaceEncryptionKey,
-    expiresAt: lease.deadline,
-  };
+  throw new Error("The password could not unlock an offline workspace on this browser.");
 }
 
-export async function verifyOfflineClock(email: string) {
-  const normalizedEmail = normalizeEmail(email);
+export async function verifyOfflineClock(userId: string) {
   const db = await database();
-  const record = await db.get("credentials", normalizedEmail);
-  if (!record) throw new Error("Offline authorization is missing.");
-  const monotonicExpiry = monotonicExpiryByEmail.get(normalizedEmail);
+  const record = await db.get("credentials", userId);
+  if (!record || "email" in record) {
+    throw new Error("Offline authorization is missing.");
+  }
+  const monotonicExpiry = monotonicExpiryByUserId.get(userId);
   if (monotonicExpiry === undefined) {
     throw new Error("Offline authorization must be unlocked again before its expiry can be checked.");
   }
   const monotonicNow = performance.now();
   if (monotonicNow >= monotonicExpiry) {
-    monotonicExpiryByEmail.delete(normalizedEmail);
+    monotonicExpiryByUserId.delete(userId);
     throw new Error("Offline authorization has expired. Connect and sign in again.");
   }
   if (typeof record.grantExpiresAt === "number") {
@@ -367,6 +432,6 @@ export async function verifyOfflineClock(email: string) {
     await db.put("credentials", {
       ...record,
       lastObservedAt: Math.max(record.lastObservedAt ?? 0, trustedNow),
-    }, normalizedEmail);
+    }, userId);
   }
 }
