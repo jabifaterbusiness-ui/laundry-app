@@ -44,12 +44,12 @@ export async function renderFinancialStatementImage(input: {
     .map((expense) => [
       `Paid · ${expense.category} · ${expense.description || "Expense"}`,
       money(expense.amount, input.currencyCode),
-    ]);
+    ] as [string, string]);
   const unpaidExpenseRows: Array<[string, string]> = report.detail.unpaidRecognizedExpenses
     .map((expense) => [
       `Not paid · ${expense.category} · ${expense.description || "Expense"}`,
       money(expense.amount, input.currencyCode),
-    ]);
+    ] as [string, string]);
   const unpaidRecognizedTotal = report.detail.unpaidRecognizedExpenses.reduce(
     (sum, expense) => sum + expense.amount,
     0,
