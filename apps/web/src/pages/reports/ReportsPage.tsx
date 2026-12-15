@@ -48,6 +48,7 @@ function exportOperationalReport(report: DashboardReport, businessName: string, 
     { section: "Period", item: "From", value: report.period.from ?? "All available data" },
     { section: "Period", item: "To", value: report.period.to ?? "All available data" },
     { section: "Drop-offs / Received Orders", item: "Total drop-offs / received orders", value: report.orders.total },
+    { section: "Drop-offs / Received Orders", item: "Total received-order value", value: report.orders.orderValue },
     { section: "Drop-offs / Received Orders", item: "Completed orders", value: report.orders.completed },
     { section: "Drop-offs / Received Orders", item: "Cancelled orders", value: report.orders.cancelled },
     { section: "Drop-offs / Received Orders", item: "Order completion rate (%)", value: report.orders.completionRate },
@@ -590,6 +591,7 @@ export function ReportsPage() {
           <section aria-labelledby="orders-report-heading">
             <h2 id="orders-report-heading">Drop-offs / Received Orders</h2>
             <p>Total drop-offs / received orders: {report.orders.total.toLocaleString()}</p>
+          <p>Total received-order value: {formatMoney(report.orders.orderValue)}</p>
             <p>Completed orders: {report.orders.completed.toLocaleString()}</p>
             <p>Cancelled orders: {report.orders.cancelled.toLocaleString()}</p>
             <p>Order completion rate: {report.orders.completionRate.toFixed(1)}%</p>
