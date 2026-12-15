@@ -491,6 +491,58 @@ export async function createAnnouncement(input: {
   return { campaignId: campaign.id, recipientCount: customers.length, results };
 }
 
+export async function searchAnnouncementRecipients(input: {
+  businessId: string;
+  branchId: string;
+  userId: string;
+  query: string;
+}) {
+  const query = input.query.trim();
+  if (query.length < 2) return [];
+
+  const digits = query.replace(/\\D/gu, "");
+  const scope = await getBranchResourceScope({
+    businessId: input.businessId,
+    branchId: input.branchId,
+    userId: input.userId,
+    resourceType: "CUSTOMERS",
+  });
+  const searchClauses = [
+    { name: { contains: query, mode: "insensitive" as const } },
+    { email: { contains: query, mode: "insensitive" as const } },
+    { phone: { contains: query } },
+    ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+    {
+      orders: {
+        some: {
+          businessId: input.businessId,
+          branchId: input.branchId,
+          orderNumber: { contains: query, mode: "insensitive" as const },
+        },
+      },
+    },
+  ];
+
+  return prisma.customer.findMany({
+    where: {
+      businessId: input.businessId,
+      lifecycleStatus: "ACTIVE",
+      AND: [
+        {
+          OR: [
+            { ownerBranchId: { in: scope.ownerBranchIds } },
+            { id: { in: scope.resourceIds } },
+          ],
+        },
+        { OR: searchClauses },
+      ],
+    },
+    select: { id: true, name: true, email: true, phone: true },
+    orderBy: { name: "asc" },
+    take: 50,
+  });
+}
+
 export async function getUnpickedOrderReminderConfig(businessId: string) {
   return prisma.unpickedOrderReminderConfig.upsert({
     where: { businessId },
