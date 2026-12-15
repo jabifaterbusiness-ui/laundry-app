@@ -39,7 +39,7 @@ export async function renderFinancialStatementImage(input: {
     0,
   );
   const expenseRows: Array<[string, string]> = Object.entries(report.expenses.byCategory)
-    .map(([category, amount]) => [category, money(amount, input.currencyCode)]);
+    .map(([category, amount]) => [category, money(amount, input.currencyCode)] as [string, string]);
   const paidExpenseRows: Array<[string, string]> = report.detail.recognizedExpenses
     .map((expense) => [
       `Paid · ${expense.category} · ${expense.description || "Expense"}`,
