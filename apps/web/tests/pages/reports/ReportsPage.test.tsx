@@ -14,7 +14,7 @@ const report = {
     from: "2026-09-01T00:00:00.000Z",
     to: "2026-09-07T00:00:00.000Z",
   },
-  orders: { total: 12, completed: 8, cancelled: 2, completionRate: 80 },
+  orders: { total: 12, orderValue: 538156, completed: 8, cancelled: 2, completionRate: 80 },
   invoices: {
     total: 10,
     totalAmount: 125000,
@@ -195,6 +195,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
     await screen.findByText("Total drop-offs / received orders: 12");
+    expect(await screen.findByText("Total received-order value: ₦538,156.00")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send selected-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
