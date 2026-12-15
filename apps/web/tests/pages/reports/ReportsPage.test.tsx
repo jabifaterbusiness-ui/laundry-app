@@ -195,7 +195,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByRole("heading", { name: "Operational report delivery schedule" })).toBeInTheDocument();
     expect(reportsApi.getOperationalReportConfig).toHaveBeenCalledWith({ accessToken: "test-token" });
     await screen.findByText("Total drop-offs / received orders: 12");
-    expect(await screen.findByText("Total received-order value: ₦538,156.00")).toBeInTheDocument();
+    expect(await screen.findByText("Total received-order value: ₦538,156")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send selected-period report to shared recipients" }));
     await waitFor(() => expect(reportsApi.sendCustomOperationalReport).toHaveBeenCalledWith(
       { from: expect.any(String), to: expect.any(String) },
