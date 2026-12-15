@@ -49,7 +49,7 @@ describe("renderFinancialStatementEmail", () => {
     });
 
     expect(html).toContain("Gross invoiced");
-    expect(html).toContain("Net payments applied to invoices");
+    expect(html).toContain("Direct invoice payments (excluding customer account credits)");
     expect(html).toContain("₦125,833");
     expect(html).toContain("₦538,156");
     expect(html).toContain("Paid expense details");
