@@ -20,6 +20,7 @@ import {
   removeFinancialStatementRecipient,
   type FinancialStatementConfig,
   type FinancialStatement,
+  type Expense,
 } from "../../lib/finance-api.js";
 import { hasPermission } from "../../lib/permissions.js";
 import { getCurrentUser } from "../../lib/auth-api.js";
@@ -39,6 +40,7 @@ function startOfCurrentMonth(): string {
 }
 
 function formatMoney(amount: number): string {
+  if (!Number.isFinite(amount)) return "—";
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
     currency: "NGN",
@@ -83,6 +85,7 @@ function exportFinancialStatement(
   business: BusinessBranding | undefined,
   from: string,
   to: string,
+  unpaidRecognizedExpenses: Expense[],
 ) {
   const rows: StatementExportRow[] = [
     { section: "Business", item: "Name", value: business?.name ?? "LaundryAngel" },
@@ -93,6 +96,7 @@ function exportFinancialStatement(
     { section: "Business", item: "Logo URL", value: business?.logoUrl ?? "" },
     { section: "Period", item: "From", value: statement.period.from },
     { section: "Period", item: "To", value: statement.period.to },
+    { section: "Invoices", item: "Gross invoiced", value: statement.detail.invoices.reduce((sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0), 0) },
     { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
     { section: "Revenue", item: "Refunds paid", value: statement.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
@@ -101,6 +105,13 @@ function exportFinancialStatement(
   for (const expense of statement.detail.recognizedExpenses) {
     rows.push({
       section: "Expenses",
+      item: expense.description || label(expense.category),
+      value: expense.amount,
+    });
+  }
+  for (const expense of unpaidRecognizedExpenses) {
+    rows.push({
+      section: "Recognized but unpaid — excluded from cash-basis total",
       item: expense.description || label(expense.category),
       value: expense.amount,
     });
@@ -257,6 +268,12 @@ enabled: Boolean(accessToken && businessId && userId && activeBranchId && canVie
       ),
   });
 
+  const statementExpensesQuery = useQuery({
+    queryKey: ["finance", "statement-expenses", businessId, userId, activeBranchId],
+    queryFn: () => listExpenses({ status: "APPROVED" }, { accessToken }, activeBranchId),
+    enabled: Boolean(accessToken && businessId && userId && activeBranchId && canViewReports && canViewExpenses && !permissionsRefreshing),
+  });
+
   const deliveryConfigQuery = useQuery({
     queryKey: ["finance", "delivery-config", businessId, userId],
 enabled: Boolean(accessToken && businessId && userId && canViewReports && !permissionsRefreshing),
@@ -284,6 +301,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["finance", "statement"] }),
       queryClient.invalidateQueries({ queryKey: ["finance", "expenses"] }),
+      queryClient.invalidateQueries({ queryKey: ["finance", "statement-expenses"] }),
     ]);
   };
 
@@ -528,6 +546,15 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
   const statement = statementQuery.data;
   const businessBranding = businessBrandingQuery.data;
   const expenses = expensesQuery.data ?? [];
+  const unpaidRecognizedExpenses = (statementExpensesQuery.data ?? []).filter((expense) => {
+    if (expense.status !== "APPROVED" || !expense.recognizedAt || expense.paidAt) return false;
+    const recognizedDate = expense.recognizedAt.slice(0, 10);
+    return recognizedDate >= from && recognizedDate <= to;
+  });
+  const grossInvoiced = statement?.detail.invoices.reduce(
+    (sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0),
+    0,
+  ) ?? 0;
   const deliveryConfig = deliveryConfigQuery.data;
   const deliveryRecipients = deliveryRecipientsQuery.data ?? [];
   const recipientUsers = recipientUsersQuery.data ?? [];
@@ -691,9 +718,32 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </table>
           </div>
           <p className="finance-statement-note">
-            Revenue is recognised when payment is received. Drop-off / Received Order value is operational information, not revenue.
+            Gross invoiced is the value of invoices issued in this period. Revenue is recognised when payment is received. Drop-off / Received Order value is operational information, not revenue.
             Outstanding invoices show unpaid customer balances as at the end of this reporting period and are not deducted from profit or loss.
           </p>
+          {canViewExpenses && unpaidRecognizedExpenses.length > 0 && (
+            <section aria-labelledby="recognized-unpaid-expenses-heading">
+              <h3 id="recognized-unpaid-expenses-heading">Approved and recognized expenses not yet marked paid</h3>
+              <p>These expenses are shown for completeness but are excluded from the cash-basis expense total until they are confirmed as paid.</p>
+              <table className="finance-table">
+                <thead><tr><th>Description</th><th>Category</th><th>Recognized</th><th>Amount</th></tr></thead>
+                <tbody>
+                  {unpaidRecognizedExpenses.map((expense) => (
+                    <tr key={expense.id}>
+                      <td>{expense.description}</td>
+                      <td>{label(expense.category)}</td>
+                      <td>{formatDateTime(expense.recognizedAt)}</td>
+                      <td>{formatMoney(expense.amount)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th colSpan={3}>Recognized but unpaid total</th>
+                    <td><strong>{formatMoney(unpaidRecognizedExpenses.reduce((sum, expense) => sum + expense.amount, 0))}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          )}
         </section>
       )}
 
@@ -702,6 +752,11 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           <h2 id="finance-overview-heading">Financial overview</h2>
 
           <div className="finance-kpi-grid">
+            <article className="finance-kpi finance-kpi-revenue">
+              <h3>Gross invoiced</h3>
+              <strong>{formatMoney(grossInvoiced)}</strong>
+            </article>
+
             <article className="finance-kpi finance-kpi-revenue">
               <h3>Payments received</h3>
               <strong>{formatMoney(statement.revenue.grossPaymentsReceived)}</strong>
@@ -742,7 +797,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           </p>
           <button
             type="button"
-            onClick={() => exportFinancialStatement(statement, businessBranding, from, to)}
+            onClick={() => exportFinancialStatement(statement, businessBranding, from, to, unpaidRecognizedExpenses)}
           >
             Download financial statement
           </button>
