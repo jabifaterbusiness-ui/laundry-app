@@ -47,6 +47,9 @@ export function renderFinancialStatementEmail(input: {
     (sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0),
     0,
   );
+  const customerAccountCredits = report.detail.payments
+    .filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT")
+    .reduce((sum, payment) => sum + payment.amount, 0);
   const paidExpenseRows = report.detail.recognizedExpenses.map((expense) => `
     <tr>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(expense.description || expense.category)}</td>
@@ -93,6 +96,10 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:10px 0;text-align:right">${money(report.revenue.grossPaymentsReceived, input.currencyCode)}</td>
         </tr>
         <tr>
+          <td style="padding:10px 0">Customer account credits (included in payments received)</td>
+          <td style="padding:10px 0;text-align:right">${money(customerAccountCredits, input.currencyCode)}</td>
+        </tr>
+        <tr>
           <td style="padding:10px 0">Refunds paid</td>
           <td style="padding:10px 0;text-align:right">${money(report.revenue.refunds, input.currencyCode)}</td>
         </tr>
@@ -135,7 +142,7 @@ export function renderFinancialStatementEmail(input: {
       ` : ""}
 
       <p style="margin-top:28px;color:#667085;font-size:12px">
-        This cash-basis statement uses posted customer payments and refunds, paid approved expenses, and posted payroll disbursements for the business-wide reporting period. Gross invoiced is shown separately from cash revenue. Recognized but unpaid expenses are disclosed separately and are not included in cash-basis totals.
+        This cash-basis statement uses posted customer payments and refunds, paid approved expenses, and posted payroll disbursements for the business-wide reporting period. Customer account credits are included in payments received but do not reduce invoice balances until applied. Gross invoiced is shown separately from cash revenue. Recognized but unpaid expenses are disclosed separately and are not included in cash-basis totals.
       </p>
     </div>
   </body>
