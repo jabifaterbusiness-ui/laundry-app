@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   orderStatusRuleFindMany: vi.fn(),
   orderStatusRuleFindFirst: vi.fn(),
   orderFindFirst: vi.fn(),
+  orderFindMany: vi.fn(),
+  unpickedOrderReminderConfigUpsert: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma.js", () => ({
@@ -45,7 +47,8 @@ vi.mock("../../src/lib/prisma.js", () => ({
       findMany: mocks.orderStatusRuleFindMany,
       findFirst: mocks.orderStatusRuleFindFirst,
     },
-    order: { findFirst: mocks.orderFindFirst },
+    order: { findFirst: mocks.orderFindFirst, findMany: mocks.orderFindMany },
+    unpickedOrderReminderConfig: { upsert: mocks.unpickedOrderReminderConfigUpsert },
   },
 }));
 
@@ -74,7 +77,7 @@ vi.mock("../../src/modules/whatsapp/whatsapp-templates.service.js", () => ({
   sendAutomatedWhatsAppTemplate: mocks.sendAutomatedWhatsAppTemplate,
 }));
 
-import { createAnnouncement, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules, notifyOrderStatus, retryWhatsAppDelivery, searchAnnouncementRecipients } from "../../src/modules/communications/communications.service.js";
+import { createAnnouncement, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules, listUnpickedOrders, notifyOrderStatus, retryWhatsAppDelivery, searchAnnouncementRecipients, sendUnpickedReminders } from "../../src/modules/communications/communications.service.js";
 
 const DELIVERY_ID = "11111111-1111-4111-8111-111111111111";
 const CUSTOMER_ID = "22222222-2222-4222-8222-222222222222";
@@ -120,6 +123,50 @@ beforeEach(() => {
   mocks.sendAutomatedWhatsAppTemplate.mockResolvedValue({ providerMessageId: "wamid.template-1" });
   mocks.assertWhatsAppMessagingEnabled.mockResolvedValue(undefined);
   mocks.replayPendingWhatsAppStatusEvents.mockResolvedValue(undefined);
+});
+
+describe("unpicked order age and status filtering", () => {
+  it("uses a calendar-month cutoff and returns only orders still ready for pickup", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T12:00:00.000Z"));
+    mocks.unpickedOrderReminderConfigUpsert.mockResolvedValue({ enabled: true, thresholdMonths: 1 });
+    mocks.orderFindMany.mockResolvedValue([{ id: "ready-order" }]);
+
+    try {
+      const result = await listUnpickedOrders("business-1", "branch-1");
+      expect(result).toEqual([{ id: "ready-order" }]);
+      expect(mocks.orderFindMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {
+          businessId: "business-1",
+          branchId: "branch-1",
+          status: "READY_FOR_PICKUP",
+          OR: [
+            { readyAt: { lte: new Date("2026-11-30T12:00:00.000Z") } },
+            { readyAt: null, createdAt: { lte: new Date("2026-11-30T12:00:00.000Z") } },
+          ],
+        },
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("revalidates ready-for-pickup status and age before sending reminders", async () => {
+    await expect(sendUnpickedReminders({
+      businessId: "business-1",
+      branchId: "branch-1",
+      orderIds: ["33333333-3333-4333-8333-333333333333"],
+      channels: ["EMAIL"],
+      message: "Please collect your order.",
+    })).rejects.toMatchObject({
+      message: "One or more selected unpicked orders are unavailable",
+      statusCode: 422,
+    });
+
+    expect(mocks.orderFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: "READY_FOR_PICKUP" }),
+    }));
+  });
 });
 
 describe("announcement recipient search", () => {
