@@ -61,7 +61,7 @@ export async function renderFinancialStatementImage(input: {
   const rows: Array<[string, string]> = [
     ["Gross invoiced", money(grossInvoiced, input.currencyCode)],
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
-    ["Net payments applied to invoices", money(Math.max(report.revenue.grossPaymentsReceived - report.revenue.refunds - customerAccountCredits, 0), input.currencyCode)],
+    ["Direct invoice payments (excluding customer account credits)", money(Math.max(report.revenue.grossPaymentsReceived - customerAccountCredits, 0), input.currencyCode)],
     ["Customer account credits (included above)", money(customerAccountCredits, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
     ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
