@@ -98,6 +98,7 @@ function exportFinancialStatement(
     { section: "Period", item: "To", value: statement.period.to },
     { section: "Invoices", item: "Gross invoiced", value: statement.detail.invoices.reduce((sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0), 0) },
     { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
+    { section: "Revenue", item: "Customer account credits (included in payments received)", value: statement.detail.payments.filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT").reduce((sum, payment) => sum + payment.amount, 0) },
     { section: "Revenue", item: "Refunds paid", value: statement.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
   ];
@@ -555,6 +556,9 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
     (sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0),
     0,
   ) ?? 0;
+  const customerAccountCredits = statement?.detail.payments
+    .filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT")
+    .reduce((sum, payment) => sum + payment.amount, 0) ?? 0;
   const deliveryConfig = deliveryConfigQuery.data;
   const deliveryRecipients = deliveryRecipientsQuery.data ?? [];
   const recipientUsers = recipientUsersQuery.data ?? [];
@@ -719,7 +723,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
           </div>
           <p className="finance-statement-note">
             Gross invoiced is the value of invoices issued in this period. Revenue is recognised when payment is received. Drop-off / Received Order value is operational information, not revenue.
-            Outstanding invoices show unpaid customer balances as at the end of this reporting period and are not deducted from profit or loss.
+            Payments received include customer account credits. Those credits are shown separately and do not reduce invoice balances until applied to an invoice. Outstanding invoices show unpaid customer balances as at the end of this reporting period and are not deducted from profit or loss.
           </p>
           {canViewExpenses && unpaidRecognizedExpenses.length > 0 && (
             <section aria-labelledby="recognized-unpaid-expenses-heading">
@@ -760,6 +764,12 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             <article className="finance-kpi finance-kpi-revenue">
               <h3>Payments received</h3>
               <strong>{formatMoney(statement.revenue.grossPaymentsReceived)}</strong>
+            </article>
+
+            <article className="finance-kpi finance-kpi-revenue">
+              <h3>Customer account credits</h3>
+              <strong>{formatMoney(customerAccountCredits)}</strong>
+              <small>Included in payments received; not applied to invoice balances</small>
             </article>
 
             <article className="finance-kpi finance-kpi-refunds">
