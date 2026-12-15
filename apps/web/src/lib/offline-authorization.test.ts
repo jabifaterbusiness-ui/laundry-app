@@ -133,7 +133,8 @@ describe("offline authorization", () => {
       legacyKey,
       current!.ciphertext,
     );
-    const legacyClaims = JSON.parse(new TextDecoder().decode(clear)) as Record<string, unknown>;
+    const [encodedLegacyPayload] = new TextDecoder().decode(clear).split(".");
+    const legacyClaims = JSON.parse(Buffer.from(encodedLegacyPayload!, "base64url").toString("utf8")) as Record<string, unknown>;
     legacyClaims.email = user.email;
     legacyClaims.user = user;
     const legacyPayload = Buffer.from(JSON.stringify(legacyClaims)).toString("base64url");
