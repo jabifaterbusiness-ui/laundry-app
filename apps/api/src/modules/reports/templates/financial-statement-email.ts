@@ -51,7 +51,7 @@ export function renderFinancialStatementEmail(input: {
     <tr>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(expense.description || expense.category)}</td>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(expense.category)}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee">${expense.recognizedAt ? escapeHtml(new Date(expense.recognizedAt).toLocaleDateString("en-NG")) : "—"}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee">${expense.recognizedAt ? escapeHtml(expense.recognizedAt.toLocaleDateString("en-NG")) : "—"}</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${money(expense.amount, input.currencyCode)}</td>
     </tr>
   `).join("");
@@ -59,7 +59,7 @@ export function renderFinancialStatementEmail(input: {
     <tr>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(expense.description || expense.category)}</td>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(expense.category)}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee">${expense.recognizedAt ? escapeHtml(new Date(expense.recognizedAt).toLocaleDateString("en-NG")) : "—"}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee">${expense.recognizedAt ? escapeHtml(expense.recognizedAt.toLocaleDateString("en-NG")) : "—"}</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${money(expense.amount, input.currencyCode)}</td>
     </tr>
   `).join("");
