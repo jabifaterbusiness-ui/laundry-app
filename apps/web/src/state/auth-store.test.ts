@@ -9,6 +9,31 @@ describe("auth store branch selection", () => {
     });
   });
 
+  it("does not persist login email or username in browser storage", () => {
+    localStorage.removeItem("laundryangel-auth-session");
+    useAuthStore.getState().setSession({
+      user: {
+        id: "user-security-test",
+        email: "private-login@example.test",
+        username: "private-login-name",
+        fullName: "Security Test",
+        role: "STAFF",
+        securityRole: "STAFF",
+        businessId: "business-security-test",
+        branches: [],
+        permissions: [],
+      },
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+    });
+
+    const persisted = localStorage.getItem("laundryangel-auth-session");
+    expect(persisted).not.toContain("private-login@example.test");
+    expect(persisted).not.toContain("private-login-name");
+    expect(persisted).toContain('"email":""');
+    expect(persisted).toContain('"username":null');
+  });
+
   it("keeps the authorized branch when a branch change is attempted offline", () => {
     useAuthStore.getState().setActiveBranch("branch-other");
 
