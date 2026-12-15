@@ -98,7 +98,7 @@ function exportFinancialStatement(
     { section: "Period", item: "To", value: statement.period.to },
     { section: "Invoices", item: "Gross invoiced", value: statement.detail.invoices.reduce((sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0), 0) },
     { section: "Revenue", item: "Payments received", value: statement.revenue.grossPaymentsReceived },
-    { section: "Revenue", item: "Payments applied to invoices", value: Math.max(statement.revenue.grossPaymentsReceived - statement.detail.payments.filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT").reduce((sum, payment) => sum + payment.amount, 0), 0) },
+    { section: "Revenue", item: "Net payments applied to invoices", value: Math.max(statement.revenue.grossPaymentsReceived - statement.revenue.refunds - statement.detail.payments.filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT").reduce((sum, payment) => sum + payment.amount, 0), 0) },
     { section: "Revenue", item: "Customer account credits (included in payments received)", value: statement.detail.payments.filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT").reduce((sum, payment) => sum + payment.amount, 0) },
     { section: "Revenue", item: "Refunds paid", value: statement.revenue.refunds },
     { section: "Revenue", item: "Net revenue", value: statement.revenue.netRevenue },
@@ -560,7 +560,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
   const customerAccountCredits = statement?.detail.payments
     .filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT")
     .reduce((sum, payment) => sum + payment.amount, 0) ?? 0;
-  const invoicePaymentsApplied = Math.max((statement?.revenue.grossPaymentsReceived ?? 0) - customerAccountCredits, 0);
+  const invoicePaymentsApplied = Math.max((statement?.revenue.grossPaymentsReceived ?? 0) - (statement?.revenue.refunds ?? 0) - customerAccountCredits, 0);
   const deliveryConfig = deliveryConfigQuery.data;
   const deliveryRecipients = deliveryRecipientsQuery.data ?? [];
   const recipientUsers = recipientUsersQuery.data ?? [];
