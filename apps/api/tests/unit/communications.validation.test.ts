@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { createAnnouncementSchema, customerGroupSchema, reminderConfigSchema, statusRuleSchema } from "../../src/modules/communications/communications.validation.js";
+import { announcementRecipientSearchSchema, createAnnouncementSchema, customerGroupSchema, reminderConfigSchema, statusRuleSchema } from "../../src/modules/communications/communications.validation.js";
 
 const customerId = "d2719f8b-0c4d-4a9d-8f1e-3a8f3f8e7d10";
 const groupId = "c9719f8b-0c4d-4a9d-8f1e-3a8f3f8e7d10";
+
+describe("announcement recipient search validation", () => {
+  it("accepts a trimmed recipient search term", () => {
+    expect(announcementRecipientSearchSchema.parse({ q: "  INV-00005  " })).toEqual({ q: "INV-00005" });
+  });
+
+  it("rejects empty and oversized search terms", () => {
+    expect(announcementRecipientSearchSchema.safeParse({ q: " " }).success).toBe(false);
+    expect(announcementRecipientSearchSchema.safeParse({ q: "x".repeat(101) }).success).toBe(false);
+  });
+});
 
 describe("customer communication audience validation", () => {
   it("accepts announcements for all active customers", () => {
