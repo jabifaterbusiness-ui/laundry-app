@@ -20,6 +20,10 @@ describe("renderFinancialStatementEmail", () => {
       totalOutstandingInvoices: 412323,
       detail: {
         invoices: [{ amount: 538156 }],
+        payments: [
+          { amount: 125833, source: "INVOICE_PAYMENT" },
+          { amount: 10000, source: "CUSTOMER_ACCOUNT_CREDIT" },
+        ],
         recognizedExpenses: [{
           id: "paid-expense",
           category: "RENT",
@@ -45,6 +49,8 @@ describe("renderFinancialStatementEmail", () => {
     });
 
     expect(html).toContain("Gross invoiced");
+    expect(html).toContain("Payments applied to invoices");
+    expect(html).toContain("₦125,833");
     expect(html).toContain("₦538,156");
     expect(html).toContain("Paid expense details");
     expect(html).toContain("Paid rent");
