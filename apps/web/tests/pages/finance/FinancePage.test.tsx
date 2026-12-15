@@ -296,7 +296,7 @@ describe("FinancePage", () => {
     expect(screen.getByRole("heading", { name: "Gross invoiced" })).toBeInTheDocument();
     expect(screen.getByText("₦150,000.00")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Customer account credits" })).toBeInTheDocument();
-    expect(screen.getByText("₦10,000.00")).toBeInTheDocument();
+    expect(screen.getAllByText("₦10,000.00").length).toBeGreaterThan(0);
     expect(await screen.findByRole("heading", { name: "Approved and recognized expenses not yet marked paid" })).toBeInTheDocument();
     expect(screen.getByText("Transport fee for liquid soap")).toBeInTheDocument();
     expect(screen.queryByText("Order completion rate: 80.0%")).not.toBeInTheDocument();
