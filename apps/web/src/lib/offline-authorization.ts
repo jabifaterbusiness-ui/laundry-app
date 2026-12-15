@@ -17,7 +17,7 @@ interface OfflineGrantClaims {
   iat: number;
   exp: number;
   sub: string;
-  email: string;
+  email?: string;
   businessId: string;
   branchId: string;
   deviceThumbprint: string;
@@ -160,7 +160,7 @@ async function verifyGrant(grant: string): Promise<OfflineGrantClaims> {
     claims.aud !== "laundryangel-web" ||
     !claims.user ||
     claims.user.id !== claims.sub ||
-    claims.user.email.toLowerCase() !== claims.email.toLowerCase() ||
+    (claims.email !== undefined && claims.user.email.toLowerCase() !== claims.email.toLowerCase()) ||
     !claims.branchId ||
     !claims.businessId ||
     decodeBase64Url(claims.workspaceKey).byteLength !== 32 ||
@@ -340,8 +340,7 @@ export async function unlockOfflineAuthorization(password: string) {
       !claims.user ||
       claims.user.id !== claims.sub ||
       (!isLegacy && record.userId !== claims.sub) ||
-      claims.user.email.toLowerCase() !== claims.email.toLowerCase() ||
-      (isLegacy && claims.email.toLowerCase() !== normalizeEmail(record.email))
+      (isLegacy && (!claims.email || claims.email.toLowerCase() !== normalizeEmail(record.email)))
     ) {
       continue;
     }
