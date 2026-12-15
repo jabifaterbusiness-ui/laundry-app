@@ -38,6 +38,9 @@ export async function renderFinancialStatementImage(input: {
     (sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0),
     0,
   );
+  const customerAccountCredits = report.detail.payments
+    .filter((payment) => payment.source === "CUSTOMER_ACCOUNT_CREDIT")
+    .reduce((sum, payment) => sum + payment.amount, 0);
   const expenseRows: Array<[string, string]> = Object.entries(report.expenses.byCategory)
     .map(([category, amount]) => [category, money(amount, input.currencyCode)] as [string, string]);
   const paidExpenseRows: Array<[string, string]> = report.detail.recognizedExpenses
@@ -58,6 +61,7 @@ export async function renderFinancialStatementImage(input: {
   const rows: Array<[string, string]> = [
     ["Gross invoiced", money(grossInvoiced, input.currencyCode)],
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
+    ["Customer account credits (included above)", money(customerAccountCredits, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
     ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
     ["Expenses by category", ""],
