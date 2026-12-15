@@ -113,6 +113,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.communicationDeliveryFindFirst.mockResolvedValue(failedDelivery());
   mocks.communicationDeliveryFindMany.mockResolvedValue([]);
+  mocks.orderFindMany.mockResolvedValue([]);
+  mocks.unpickedOrderReminderConfigUpsert.mockResolvedValue({
+    enabled: true,
+    thresholdMonths: 1,
+    whatsappTemplateName: null,
+    whatsappTemplateLanguage: null,
+  });
   mocks.communicationDeliveryCreate.mockResolvedValue({ id: "retry-delivery-1" });
   mocks.communicationDeliveryUpdateMany.mockResolvedValue({ count: 1 });
   mocks.customerFindFirst.mockResolvedValue({ whatsappOptIn: true, whatsappOptInAt: new Date("2026-10-01T00:00:00.000Z"), whatsappOptInSource: "CUSTOMER_WRITTEN", phone: "+2348000000000" });
