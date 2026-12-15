@@ -312,6 +312,7 @@ export async function unlockOfflineAuthorization(password: string) {
     throw new Error("No offline workspace is available on this browser.");
   }
 
+  let matchedAuthorizationError: Error | null = null;
   for (let index = 0; index < records.length; index += 1) {
     const key = keys[index];
     const record = records[index];
@@ -338,14 +339,27 @@ export async function unlockOfflineAuthorization(password: string) {
     if (
       !claims.user ||
       claims.user.id !== claims.sub ||
+      (!isLegacy && record.userId !== claims.sub) ||
       claims.user.email.toLowerCase() !== claims.email.toLowerCase() ||
       (isLegacy && claims.email.toLowerCase() !== normalizeEmail(record.email))
     ) {
       continue;
     }
 
-    const lease = resolveOfflineLeaseDeadline(claims.sub, record, claims);
-      const challenge = crypto.getRandomValues(new Uint8Array(32));
+    let lease: ReturnType<typeof resolveOfflineLeaseDeadline>;
+    try {
+      lease = resolveOfflineLeaseDeadline(claims.sub, record, claims);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        /authorization has expired|device clock moved backwards/iu.test(error.message)
+      ) {
+        matchedAuthorizationError = error;
+        continue;
+      }
+      throw error;
+    }
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
       const signature = await crypto.subtle.sign(
         { name: "ECDSA", hash: "SHA-256" },
         record.devicePrivateKey,
@@ -411,6 +425,7 @@ export async function unlockOfflineAuthorization(password: string) {
       };
   }
 
+  if (matchedAuthorizationError) throw matchedAuthorizationError;
   throw new Error("The password could not unlock an offline workspace on this browser.");
 }
 
