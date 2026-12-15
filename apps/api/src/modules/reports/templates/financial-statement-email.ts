@@ -74,7 +74,7 @@ export function renderFinancialStatementEmail(input: {
     <tr>
       <td style="padding:8px;border-bottom:1px solid #eee">Salary — ${escapeHtml(payroll.employeeId)}</td>
       <td style="padding:8px;border-bottom:1px solid #eee">Payroll</td>
-      <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(new Date(payroll.periodStart).toLocaleDateString("en-NG"))}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(payroll.periodStart.toLocaleDateString("en-NG"))}</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${money(payroll.grossPay, input.currencyCode)}</td>
     </tr>
   `).join("");
