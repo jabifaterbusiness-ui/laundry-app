@@ -133,11 +133,20 @@ describe("offline authorization", () => {
       legacyKey,
       current!.ciphertext,
     );
+    const legacyClaims = JSON.parse(new TextDecoder().decode(clear)) as Record<string, unknown>;
+    legacyClaims.email = user.email;
+    legacyClaims.user = user;
+    const legacyPayload = Buffer.from(JSON.stringify(legacyClaims)).toString("base64url");
+    const legacySignature = sign("sha256", Buffer.from(legacyPayload), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    }).toString("base64url");
+    const legacyGrant = new TextEncoder().encode(`${legacyPayload}.${legacySignature}`);
     const legacyIv = crypto.getRandomValues(new Uint8Array(12));
     const legacyCiphertext = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv: legacyIv, additionalData: new TextEncoder().encode(user.email) },
       legacyKey,
-      clear,
+      legacyGrant,
     );
     await db.put("credentials", {
       email: user.email,
