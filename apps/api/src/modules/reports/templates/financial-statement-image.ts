@@ -34,25 +34,64 @@ export async function renderFinancialStatementImage(input: {
     ? '<image x="970" y="28" width="170" height="100" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,' + logo.toString("base64") + '"/>'
     : "";
   const contact = [input.address, input.phone, input.email, input.website].filter(Boolean).join(" · ");
+  const grossInvoiced = report.detail.invoices.reduce(
+    (sum, invoice) => sum + (Number.isFinite(invoice.amount) ? invoice.amount : 0),
+    0,
+  );
   const expenseRows: Array<[string, string]> = Object.entries(report.expenses.byCategory)
     .map(([category, amount]) => [category, money(amount, input.currencyCode)]);
-  const totalExpenseIndex = 4 + expenseRows.length;
-  const profitIndex = totalExpenseIndex + 1;
+  const paidExpenseRows: Array<[string, string]> = report.detail.recognizedExpenses
+    .map((expense) => [
+      `Paid · ${expense.category} · ${expense.description || "Expense"}`,
+      money(expense.amount, input.currencyCode),
+    ]);
+  const unpaidExpenseRows: Array<[string, string]> = report.detail.unpaidRecognizedExpenses
+    .map((expense) => [
+      `Not paid · ${expense.category} · ${expense.description || "Expense"}`,
+      money(expense.amount, input.currencyCode),
+    ]);
+  const unpaidRecognizedTotal = report.detail.unpaidRecognizedExpenses.reduce(
+    (sum, expense) => sum + expense.amount,
+    0,
+  );
+  const profitLabel = report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS";
   const rows: Array<[string, string]> = [
+    ["Gross invoiced", money(grossInvoiced, input.currencyCode)],
     ["Payments received", money(report.revenue.grossPaymentsReceived, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
     ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
-    ["Expenses", ""],
+    ["Expenses by category", ""],
     ...expenseRows,
+    ["Paid expense details", ""],
+    ...(paidExpenseRows.length ? paidExpenseRows : [["No paid expenses in this period", ""]]),
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
-    [report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS", money(Math.abs(report.profitOrLoss.amount), input.currencyCode)],
+    ...(unpaidExpenseRows.length
+      ? [
+          ["Recognized but unpaid — excluded from cash-basis total", ""] as [string, string],
+          ...unpaidExpenseRows,
+          ["Recognized but unpaid total", money(unpaidRecognizedTotal, input.currencyCode)] as [string, string],
+        ]
+      : []),
+    [profitLabel, money(Math.abs(report.profitOrLoss.amount), input.currencyCode)],
     ["TOTAL OUTSTANDING INVOICES", money(report.totalOutstandingInvoices, input.currencyCode)],
   ];
+  const strongLabels = new Set([
+    "Net revenue",
+    "Expenses by category",
+    "Paid expense details",
+    "Total expenses",
+    "Recognized but unpaid — excluded from cash-basis total",
+    "Recognized but unpaid total",
+    "PROFIT",
+    "LOSS",
+    "TOTAL OUTSTANDING INVOICES",
+  ]);
   const outstandingIndex = rows.length - 1;
   const rowMarkup = rows.map(([label, value], index) => {
     const y = 420 + index * 65;
-    const strong = index === 2 || index === 3 || index === totalExpenseIndex || index === profitIndex || index === outstandingIndex;
-    return '<text x="70" y="' + y + '" font-family="Arial" font-size="' + (strong ? 32 : 28) + '" font-weight="' + (strong ? "bold" : "normal") + '" fill="#52606d">' + escapeXml(label) + '</text>' +
+    const strong = strongLabels.has(label) || index === outstandingIndex;
+    const displayLabel = label.length > 68 ? `${label.slice(0, 65)}…` : label;
+    return '<text x="70" y="' + y + '" font-family="Arial" font-size="' + (strong ? 32 : 28) + '" font-weight="' + (strong ? "bold" : "normal") + '" fill="#52606d">' + escapeXml(displayLabel) + '</text>' +
       '<text x="1125" y="' + y + '" text-anchor="end" font-family="Arial" font-size="' + (strong ? 34 : 29) + '" font-weight="bold" fill="#17202a">' + escapeXml(value) + '</text>' +
       '<line x1="70" y1="' + (y + 35) + '" x2="1130" y2="' + (y + 35) + '" stroke="' + accentColor + '" stroke-width="2"/>';
   }).join("");
