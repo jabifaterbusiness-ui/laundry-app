@@ -222,7 +222,7 @@ export function LoginPage() {
         <Link
           to="/register-business"
           className="auth-signup"
-          onClick={clearPassword}
+          onClick={clearCredentials}
         >
           Create your Laundry Angel account
         </Link>
