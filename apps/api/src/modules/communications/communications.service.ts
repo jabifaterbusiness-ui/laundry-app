@@ -500,7 +500,7 @@ export async function searchAnnouncementRecipients(input: {
   const query = input.query.trim();
   if (query.length < 2) return [];
 
-  const digits = query.replace(/\\D/gu, "");
+  const digits = query.replace(/\D/gu, "");
   const scope = await getBranchResourceScope({
     businessId: input.businessId,
     branchId: input.branchId,
