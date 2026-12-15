@@ -150,7 +150,10 @@ const statement = {
     invoices: [
       { id: "invoice-gross", invoiceNumber: "INV-000010", amount: 150000, createdAt: "2026-09-12T10:00:00.000Z" },
     ],
-    payments: [],
+    payments: [
+      { id: "invoice-payment", amount: 125833, source: "INVOICE_PAYMENT", createdAt: "2026-09-12T10:00:00.000Z" },
+      { id: "account-credit", amount: 10000, source: "CUSTOMER_ACCOUNT_CREDIT", createdAt: "2026-09-13T10:00:00.000Z" },
+    ],
     outstandingInvoices: [],
     refunds: [],
     recognizedExpenses: [],
@@ -292,6 +295,8 @@ describe("FinancePage", () => {
     expect((await screen.findAllByText("Payments received")).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Gross invoiced" })).toBeInTheDocument();
     expect(screen.getByText("₦150,000.00")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Customer account credits" })).toBeInTheDocument();
+    expect(screen.getByText("₦10,000.00")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Approved and recognized expenses not yet marked paid" })).toBeInTheDocument();
     expect(screen.getByText("Transport fee for liquid soap")).toBeInTheDocument();
     expect(screen.queryByText("Order completion rate: 80.0%")).not.toBeInTheDocument();
