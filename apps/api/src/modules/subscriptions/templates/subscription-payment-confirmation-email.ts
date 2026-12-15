@@ -8,6 +8,7 @@ export interface SubscriptionPaymentConfirmationEmailInput {
   plan: string;
   startsAt: Date;
   endsAt: Date;
+  timezone: string;
   periodStatus?: "ACTIVE" | "QUEUED" | "EXPIRED" | "CANCELLED";
   businessCode?: string | null;
   paymentCode?: string | null;
@@ -38,10 +39,11 @@ function formatAmount(amount: number, currencyCode: string): string {
   }
 }
 
-function formatDate(value: Date): string {
+function formatDate(value: Date, timezone: string): string {
   return value.toLocaleString("en-NG", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: timezone,
   });
 }
 
@@ -216,11 +218,11 @@ export function renderSubscriptionPaymentConfirmationEmail(
           </tr>
           <tr>
             <td>Start</td>
-            <td>${escapeHtml(formatDate(input.startsAt))}</td>
+            <td>${escapeHtml(formatDate(input.startsAt, input.timezone))}</td>
           </tr>
           <tr>
             <td>Expiry</td>
-            <td>${escapeHtml(formatDate(input.endsAt))}</td>
+            <td>${escapeHtml(formatDate(input.endsAt, input.timezone))}</td>
           </tr>
           ${businessIdentity}
         </table>

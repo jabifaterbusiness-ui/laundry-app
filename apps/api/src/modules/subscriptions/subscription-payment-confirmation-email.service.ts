@@ -27,6 +27,7 @@ export async function sendSubscriptionPaymentConfirmationEmail(
           id: true,
           name: true,
           email: true,
+          timezone: true,
           paymentIdentity: {
             select: {
               businessCode: true,
@@ -161,6 +162,7 @@ export async function sendSubscriptionPaymentConfirmationEmail(
       plan: payment.subscriptionPeriod?.plan ?? payment.subscription.plan,
       startsAt: payment.subscriptionPeriod?.startsAt ?? payment.subscription.startsAt,
       endsAt: payment.subscriptionPeriod?.endsAt ?? payment.subscription.endsAt,
+      timezone: payment.business.timezone,
       ...(payment.subscriptionPeriod
         ? { periodStatus: payment.subscriptionPeriod.status }
         : {}),

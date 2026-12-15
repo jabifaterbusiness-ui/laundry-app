@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "./error-handler.js";
+import { asyncHandler } from "./async-handler.js";
 import { evaluateStaffAccessDecision, getStaffAccessDecision } from "../modules/staff-access/staff-access.service.js";
 import { revokeSensitiveAuthorizations } from "../modules/auth/sensitive-authorization.service.js";
 
@@ -24,7 +25,7 @@ const BRANCH_HEADER = "x-branch-id";
  *   - the branch is inactive
  *   - the branch belongs to a different business than req.user.businessId
  */
-export async function requireBranchContext(req: Request, _res: Response, next: NextFunction) {
+export const requireBranchContext = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
   if (!req.user) {
     throw new AppError("Authentication required", 401);
   }
@@ -106,4 +107,4 @@ export async function requireBranchContext(req: Request, _res: Response, next: N
 
   req.branchId = branchId;
   next();
-}
+});
