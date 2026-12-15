@@ -70,6 +70,15 @@ export function renderFinancialStatementEmail(input: {
     (sum, expense) => sum + expense.amount,
     0,
   );
+  const payrollRows = report.detail.finalizedPayroll.map((payroll) => `
+    <tr>
+      <td style="padding:8px;border-bottom:1px solid #eee">Salary — ${escapeHtml(payroll.employeeId)}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee">Payroll</td>
+      <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(new Date(payroll.periodStart).toLocaleDateString("en-NG"))}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${money(payroll.grossPay, input.currencyCode)}</td>
+    </tr>
+  `).join("");
+
 
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "Profit" : "Loss";
@@ -133,6 +142,11 @@ export function renderFinancialStatementEmail(input: {
       <table style="width:100%;border-collapse:collapse">
         <thead><tr><th align="left" style="padding:8px">Description</th><th align="left" style="padding:8px">Category</th><th align="left" style="padding:8px">Recognized</th><th align="right" style="padding:8px">Amount</th></tr></thead>
         <tbody>${paidExpenseRows || '<tr><td colspan="4" style="padding:8px">No paid expenses in this period.</td></tr>'}</tbody>
+      </table>
+      <h2 style="margin:28px 0 10px">Payroll disbursement details</h2>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr><th align="left" style="padding:8px">Employee / Description</th><th align="left" style="padding:8px">Type</th><th align="left" style="padding:8px">Period date</th><th align="right" style="padding:8px">Amount</th></tr></thead>
+        <tbody>${payrollRows || '<tr><td colspan="4" style="padding:8px">No payroll disbursements in this period.</td></tr>'}</tbody>
       </table>
       ${unpaidExpenseRows ? `
         <h2 style="margin:28px 0 10px">Approved and recognized but not marked paid</h2>
