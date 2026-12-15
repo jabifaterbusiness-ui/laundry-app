@@ -50,10 +50,14 @@ describe("getBusinessFinancialStatement cash basis", () => {
       { id: "payment-b", branchId: "branch-b", invoiceId: "invoice-2", amount: 50000, type: "PAYMENT", createdAt: new Date("2026-09-10T10:00:00Z") },
       { id: "refund-a", branchId: "branch-a", invoiceId: "invoice-1", amount: 10000, type: "REFUND", createdAt: new Date("2026-09-12T10:00:00Z") },
     ]);
-    prismaMock.expense.findMany.mockResolvedValue([
-      { id: "expense-a", branchId: "branch-a", category: "RENT", description: "Rent", amount: 20000, incurredAt: new Date("2026-09-01"), recognizedAt: null, paidAt: new Date("2026-09-02") },
-      { id: "expense-b", branchId: "branch-b", category: "UTILITIES", description: "Electricity", amount: 5000, incurredAt: new Date("2026-09-03"), recognizedAt: null, paidAt: new Date("2026-09-04") },
-    ]);
+    prismaMock.expense.findMany.mockImplementation(async (args) => {
+      const where = args.where as { paidAt?: unknown };
+      if (where.paidAt === null) return [];
+      return [
+        { id: "expense-a", branchId: "branch-a", category: "RENT", description: "Rent", amount: 20000, incurredAt: new Date("2026-09-01"), recognizedAt: null, paidAt: new Date("2026-09-02") },
+        { id: "expense-b", branchId: "branch-b", category: "UTILITIES", description: "Electricity", amount: 5000, incurredAt: new Date("2026-09-03"), recognizedAt: null, paidAt: new Date("2026-09-04") },
+      ] as never;
+    });
     prismaMock.payrollPayment.findMany.mockResolvedValue([
       { id: "salary-a", branchId: "branch-a", employeeId: "employee-1", amount: 30000, createdAt: new Date("2026-09-20T10:00:00Z") },
       { id: "salary-b", branchId: "branch-b", employeeId: "employee-2", amount: 20000, createdAt: new Date("2026-09-20T10:00:00Z") },
@@ -86,6 +90,31 @@ describe("getBusinessFinancialStatement cash basis", () => {
       outstandingInvoices: 1, recognizedExpenses: 2,
       finalizedPayrollRecords: 2, branches: 2,
     });
+  });
+
+  it("lists approved recognized-but-unpaid expenses without adding them to cash-basis totals", async () => {
+    prismaMock.expense.findMany.mockImplementation(async (args) => {
+      const where = args.where as { paidAt?: unknown };
+      if (where.paidAt === null) {
+        return [{
+          id: "expense-unpaid",
+          branchId: "branch-a",
+          category: "UTILITIES",
+          description: "AEDC electricity",
+          amount: 304000,
+          incurredAt: new Date("2026-12-04T00:00:00.000Z"),
+          recognizedAt: new Date("2026-12-04T11:33:00.000Z"),
+          paidAt: null,
+        }] as never;
+      }
+      return [] as never;
+    });
+
+    const report = await getBusinessFinancialStatement("business-1", range);
+    expect(report.detail.unpaidRecognizedExpenses).toEqual([
+      expect.objectContaining({ id: "expense-unpaid", description: "AEDC electricity", amount: 304000 }),
+    ]);
+    expect(report.expenses.total).toBe(0);
   });
 
   it("restricts every source query to the requested branch", async () => {
