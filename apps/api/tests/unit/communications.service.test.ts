@@ -158,6 +158,31 @@ describe("unpicked order age and status filtering", () => {
     }
   });
 
+  it("uses the selected five-month threshold from readyAt rather than order creation", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-15T12:00:00.000Z"));
+    mocks.unpickedOrderReminderConfigUpsert.mockResolvedValue({ enabled: true, thresholdMonths: 5 });
+    mocks.orderFindMany.mockResolvedValue([{ id: "ready-for-five-months" }]);
+
+    try {
+      const result = await listUnpickedOrders("business-1", "branch-1");
+      expect(result).toEqual([{ id: "ready-for-five-months" }]);
+      expect(mocks.orderFindMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {
+          businessId: "business-1",
+          branchId: "branch-1",
+          status: "READY_FOR_PICKUP",
+          OR: [
+            { readyAt: { lte: new Date("2026-07-15T12:00:00.000Z") } },
+            { readyAt: null, createdAt: { lte: new Date("2026-07-15T12:00:00.000Z") } },
+          ],
+        },
+      }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("revalidates ready-for-pickup status and age before sending reminders", async () => {
     await expect(sendUnpickedReminders({
       businessId: "business-1",
