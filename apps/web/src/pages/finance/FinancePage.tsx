@@ -727,6 +727,39 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             Gross invoiced is the value of invoices issued in this period. Revenue is recognised when payment is received. Drop-off / Received Order value is operational information, not revenue.
             Payments received include customer account credits. Those credits are shown separately and do not reduce invoice balances until applied to an invoice. Outstanding invoices show unpaid customer balances as at the end of this reporting period and are not deducted from profit or loss.
           </p>
+          <section aria-labelledby="paid-expense-details-heading">
+            <h3 id="paid-expense-details-heading">Paid expense and payroll details</h3>
+            <table className="finance-table">
+              <thead><tr><th>Type</th><th>Description</th><th>Category</th><th>Paid / period date</th><th>Amount</th></tr></thead>
+              <tbody>
+                {statement.detail.recognizedExpenses.map((expense) => (
+                  <tr key={expense.id}>
+                    <td>Paid expense</td>
+                    <td>{expense.description || label(expense.category)}</td>
+                    <td>{label(expense.category)}</td>
+                    <td>{formatDateTime(expense.paidAt)}</td>
+                    <td>{formatMoney(expense.amount)}</td>
+                  </tr>
+                ))}
+                {statement.detail.finalizedPayroll.map((payroll) => (
+                  <tr key={payroll.id}>
+                    <td>Payroll</td>
+                    <td>Salary — {payroll.employeeId}</td>
+                    <td>Salary</td>
+                    <td>{formatDateTime(payroll.periodStart)}</td>
+                    <td>{formatMoney(payroll.grossPay)}</td>
+                  </tr>
+                ))}
+                {statement.detail.recognizedExpenses.length === 0 && statement.detail.finalizedPayroll.length === 0 && (
+                  <tr><td colSpan={5}>No paid expenses or payroll disbursements in this period.</td></tr>
+                )}
+                <tr>
+                  <th colSpan={4}>Total expenses included in cash-basis statement</th>
+                  <td><strong>{formatMoney(statement.expenses.total)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
           {canViewExpenses && unpaidRecognizedExpenses.length > 0 && (
             <section aria-labelledby="recognized-unpaid-expenses-heading">
               <h3 id="recognized-unpaid-expenses-heading">Approved and recognized expenses not yet marked paid</h3>
