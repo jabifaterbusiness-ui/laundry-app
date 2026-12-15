@@ -84,6 +84,7 @@ export async function getDashboardReport(
     ordersTotal,
     ordersCompleted,
     ordersCancelled,
+    ordersValue,
     invoices,
     customersActive,
     inventoryItems,
@@ -112,6 +113,14 @@ export async function getDashboardReport(
         status: "CANCELLED",
         ...dateWhere,
       },
+    }),
+    prisma.order.aggregate({
+      where: {
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        ...dateWhere,
+      },
+      _sum: { orderTotal: true },
     }),
 
     prisma.invoice.findMany({
@@ -410,6 +419,7 @@ export async function getDashboardReport(
 
     orders: {
       total: ordersTotal,
+      orderValue: ordersValue._sum.orderTotal ?? 0,
       completed: ordersCompleted,
       cancelled: ordersCancelled,
       completionRate: orderCompletionRate,
