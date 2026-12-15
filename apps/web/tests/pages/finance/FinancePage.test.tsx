@@ -147,7 +147,9 @@ const statement = {
     completionRate: 80,
   },
   detail: {
-    invoices: [],
+    invoices: [
+      { id: "invoice-gross", invoiceNumber: "INV-000010", amount: 150000, createdAt: "2026-09-12T10:00:00.000Z" },
+    ],
     payments: [],
     outstandingInvoices: [],
     refunds: [],
@@ -163,6 +165,16 @@ const statement = {
     recognizedExpenses: 2,
     finalizedPayrollRecords: 1,
   },
+};
+
+const recognizedUnpaidExpense = {
+  ...expense,
+  id: "expense-recognized-unpaid",
+  status: "APPROVED" as const,
+  description: "Transport fee for liquid soap",
+  amount: 5000,
+  recognizedAt: new Date().toISOString(),
+  paidAt: null,
 };
 
 const expense = {
@@ -229,7 +241,9 @@ beforeEach(() => {
   vi.clearAllMocks();
 
   mockedFinanceApi.getFinancialStatement.mockResolvedValue(statement);
-  mockedFinanceApi.listExpenses.mockResolvedValue([expense]);
+  mockedFinanceApi.listExpenses.mockImplementation(async (filters) =>
+    filters.status === "APPROVED" ? [recognizedUnpaidExpense] : [expense],
+  );
   mockedFinanceApi.createExpense.mockResolvedValue(expense);
   mockedFinanceApi.approveExpense.mockResolvedValue({
     ...expense,
@@ -276,6 +290,10 @@ describe("FinancePage", () => {
     renderPage();
 
     expect((await screen.findAllByText("Payments received")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Gross invoiced" })).toBeInTheDocument();
+    expect(screen.getByText("₦150,000.00")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Approved and recognized expenses not yet marked paid" })).toBeInTheDocument();
+    expect(screen.getByText("Transport fee for liquid soap")).toBeInTheDocument();
     expect(screen.queryByText("Order completion rate: 80.0%")).not.toBeInTheDocument();
     expect(screen.getByText("Total outstanding invoices")).toBeInTheDocument();
     expect(screen.getAllByText("Net revenue").length).toBeGreaterThan(0);
