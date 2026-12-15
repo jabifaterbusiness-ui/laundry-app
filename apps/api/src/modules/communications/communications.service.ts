@@ -501,6 +501,11 @@ export async function searchAnnouncementRecipients(input: {
   if (query.length < 2) return [];
 
   const digits = query.replace(/\D/gu, "");
+  const normalizedPhone = digits.startsWith("0")
+    ? `234${digits.slice(1)}`
+    : digits.length === 10
+      ? `234${digits}`
+      : digits;
   const scope = await getBranchResourceScope({
     businessId: input.businessId,
     branchId: input.branchId,
@@ -511,7 +516,12 @@ export async function searchAnnouncementRecipients(input: {
     { name: { contains: query, mode: "insensitive" as const } },
     { email: { contains: query, mode: "insensitive" as const } },
     { phone: { contains: query } },
-    ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+    ...(digits.length >= 3
+      ? [
+          { phone: { contains: digits } },
+          ...(normalizedPhone !== digits ? [{ phone: { contains: normalizedPhone } }] : []),
+        ]
+      : []),
     {
       orders: {
         some: {
