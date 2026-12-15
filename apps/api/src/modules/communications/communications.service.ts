@@ -491,6 +491,68 @@ export async function createAnnouncement(input: {
   return { campaignId: campaign.id, recipientCount: customers.length, results };
 }
 
+export async function searchAnnouncementRecipients(input: {
+  businessId: string;
+  branchId: string;
+  userId: string;
+  query: string;
+}) {
+  const query = input.query.trim();
+  if (query.length < 2) return [];
+
+  const digits = query.replace(/\D/gu, "");
+  const normalizedPhone = digits.startsWith("0")
+    ? `234${digits.slice(1)}`
+    : digits.length === 10
+      ? `234${digits}`
+      : digits;
+  const scope = await getBranchResourceScope({
+    businessId: input.businessId,
+    branchId: input.branchId,
+    userId: input.userId,
+    resourceType: "CUSTOMERS",
+  });
+  const searchClauses = [
+    { name: { contains: query, mode: "insensitive" as const } },
+    { email: { contains: query, mode: "insensitive" as const } },
+    { phone: { contains: query } },
+    ...(digits.length >= 3
+      ? [
+          { phone: { contains: digits } },
+          ...(normalizedPhone !== digits ? [{ phone: { contains: normalizedPhone } }] : []),
+        ]
+      : []),
+    {
+      orders: {
+        some: {
+          businessId: input.businessId,
+          branchId: input.branchId,
+          orderNumber: { contains: query, mode: "insensitive" as const },
+        },
+      },
+    },
+  ];
+
+  return prisma.customer.findMany({
+    where: {
+      businessId: input.businessId,
+      lifecycleStatus: "ACTIVE",
+      AND: [
+        {
+          OR: [
+            { ownerBranchId: { in: scope.ownerBranchIds } },
+            { id: { in: scope.resourceIds } },
+          ],
+        },
+        { OR: searchClauses },
+      ],
+    },
+    select: { id: true, name: true, email: true, phone: true },
+    orderBy: { name: "asc" },
+    take: 50,
+  });
+}
+
 export async function getUnpickedOrderReminderConfig(businessId: string) {
   return prisma.unpickedOrderReminderConfig.upsert({
     where: { businessId },
@@ -513,10 +575,23 @@ export async function saveUnpickedOrderReminderConfig(businessId: string, input:
     where: { businessId }, create: { businessId, ...data }, update: data,
   });
 }
+function subtractCalendarMonths(date: Date, months: number) {
+  const cutoff = new Date(date);
+  const dayOfMonth = cutoff.getDate();
+  cutoff.setDate(1);
+  cutoff.setMonth(cutoff.getMonth() - months);
+  const lastDayOfTargetMonth = new Date(
+    cutoff.getFullYear(),
+    cutoff.getMonth() + 1,
+    0,
+  ).getDate();
+  cutoff.setDate(Math.min(dayOfMonth, lastDayOfTargetMonth));
+  return cutoff;
+}
+
 export async function listUnpickedOrders(businessId: string, branchId: string) {
   const config = await getUnpickedOrderReminderConfig(businessId);
-  const cutoff = new Date();
-  cutoff.setMonth(cutoff.getMonth() - config.thresholdMonths);
+  const cutoff = subtractCalendarMonths(new Date(), config.thresholdMonths);
   if (!config.enabled) return [];
   return prisma.order.findMany({
     where: { businessId, branchId, status: "READY_FOR_PICKUP", OR: [{ readyAt: { lte: cutoff } }, { readyAt: null, createdAt: { lte: cutoff } }] },
@@ -530,8 +605,7 @@ export async function sendUnpickedReminders(input: {
   if (!input.channels.length) throw new AppError("Choose at least one delivery channel", 422);
   const config = await getUnpickedOrderReminderConfig(input.businessId);
   if (!config.enabled) throw new AppError("Unpicked-order reminders are disabled for this business", 422);
-  const cutoff = new Date();
-  cutoff.setMonth(cutoff.getMonth() - config.thresholdMonths);
+  const cutoff = subtractCalendarMonths(new Date(), config.thresholdMonths);
   const orders = await prisma.order.findMany({
     where: { businessId: input.businessId, branchId: input.branchId, id: { in: [...new Set(input.orderIds)] }, status: "READY_FOR_PICKUP", OR: [{ readyAt: { lte: cutoff } }, { readyAt: null, createdAt: { lte: cutoff } }] },
     include: { customer: true, business: { select: { name: true } } },

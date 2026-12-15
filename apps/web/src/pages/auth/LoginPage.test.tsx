@@ -67,6 +67,8 @@ describe("LoginPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/does not delete saved drafts or queued work/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/current account, business, branch, and permissions/i);
     expect(password).toHaveValue("");
+    expect(screen.getByLabelText("Email or username")).toHaveValue("");
+    expect(unlockOfflineAuthorizationMock).toHaveBeenCalledWith("synthetic-password");
   });
 
   it("submits an email or username identifier instead of the legacy email field", async () => {
@@ -120,6 +122,9 @@ describe("LoginPage", () => {
       }),
     );
     expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Email or username")).toHaveValue("");
+    expect(screen.getByLabelText("Email or username")).toHaveAttribute("autocomplete", "off");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "off");
   });
 
   it("clears the password after a failed login", async () => {
@@ -142,6 +147,7 @@ describe("LoginPage", () => {
       "Unable to sign in. Please try again.",
     );
     expect(passwordInput).toHaveValue("");
+    expect(screen.getByLabelText("Email or username")).toHaveValue("");
     expect(apiFetchMock.mock.calls.at(-1)?.[1]?.body).toContain("wrong-password");
   });
 
@@ -157,6 +163,7 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
 
     expect(passwordInput).toHaveValue("");
+    expect(screen.getByLabelText("Email or username")).toHaveValue("");
   });
 
   it("clears the password when the user switches to business registration", () => {
@@ -173,5 +180,6 @@ describe("LoginPage", () => {
     );
 
     expect(passwordInput).toHaveValue("");
+    expect(screen.getByLabelText("Email or username")).toHaveValue("");
   });
 });

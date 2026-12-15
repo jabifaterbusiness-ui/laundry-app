@@ -226,6 +226,7 @@ export async function emailOperationalReport(req: Request, res: Response) {
   );
   const rows: Array<[string, string | number]> = [
     ["Drop-offs / received orders", report.orders.total],
+    ["Total received-order value", report.orders.orderValue],
     ["Completed orders", report.orders.completed],
     ["Cancelled orders", report.orders.cancelled],
     ["Order completion rate", report.orders.completionRate.toFixed(1) + "%"],

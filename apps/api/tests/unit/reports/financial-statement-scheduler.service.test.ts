@@ -179,6 +179,7 @@ describe("financial statement scheduler", () => {
       outstandingInvoices: [],
       refunds: [],
       recognizedExpenses: [],
+      unpaidRecognizedExpenses: [],
       finalizedPayroll: [],
     },
   };

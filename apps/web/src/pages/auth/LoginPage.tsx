@@ -13,18 +13,30 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const identifierInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const setSession = useAuthStore((s) => s.setSession);
   const setOfflineSession = useAuthStore((s) => s.setOfflineSession);
   const navigate = useNavigate();
 
+  function clearIdentifier() {
+    setIdentifier("");
+    if (identifierInputRef.current) identifierInputRef.current.value = "";
+  }
+
   function clearPassword() {
     setPassword("");
     if (passwordInputRef.current) passwordInputRef.current.value = "";
   }
 
+  function clearCredentials() {
+    clearIdentifier();
+    clearPassword();
+  }
+
   useLayoutEffect(() => () => {
+    if (identifierInputRef.current) identifierInputRef.current.value = "";
     if (passwordInputRef.current) passwordInputRef.current.value = "";
   }, []);
 
@@ -34,18 +46,19 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
 
+    let submittedIdentifier = identifier.trim().toLowerCase();
     let submittedPassword = password;
     const request = apiFetch<TokenPair & { user: AuthenticatedUser }>(
       "/auth/login",
       {
         method: "POST",
         body: JSON.stringify({
-          identifier: identifier.trim().toLowerCase(),
+          identifier: submittedIdentifier,
           password: submittedPassword,
         }),
       },
     );
-    clearPassword();
+    clearCredentials();
 
     try {
       const result = await request;
@@ -74,8 +87,9 @@ export function LoginPage() {
     } catch {
       setError("Unable to sign in. Please try again.");
     } finally {
+      submittedIdentifier = "";
       submittedPassword = "";
-      clearPassword();
+      clearCredentials();
       setIsSubmitting(false);
     }
   }
@@ -84,10 +98,9 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
     let submittedPassword = password;
-    const submittedIdentifier = identifier;
-    clearPassword();
+    clearCredentials();
     try {
-      const session = await unlockOfflineAuthorization(submittedIdentifier, submittedPassword);
+      const session = await unlockOfflineAuthorization(submittedPassword);
       setOfflineSession(session);
       navigate("/orders", { replace: true });
     } catch (unlockError) {
@@ -99,7 +112,7 @@ export function LoginPage() {
       );
     } finally {
       submittedPassword = "";
-      clearPassword();
+      clearCredentials();
       setIsSubmitting(false);
     }
   }
@@ -142,12 +155,15 @@ export function LoginPage() {
             <label htmlFor="login-identifier">Email or username</label>
             <input
               id="login-identifier"
-              name="identifier"
+              ref={identifierInputRef}
+              name="la-login-identifier"
               type="text"
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
               placeholder="you@example.com or username"
-              autoComplete="username"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
               required
             />
           </div>
@@ -159,7 +175,7 @@ export function LoginPage() {
               <Link
                 to="/forgot-password"
                 className="auth-forgot"
-                onClick={clearPassword}
+                onClick={clearCredentials}
               >
                 Forgot password?
               </Link>
@@ -168,14 +184,14 @@ export function LoginPage() {
             <input
               id="login-password"
               ref={passwordInputRef}
-              name="password"
+              name="la-login-secret"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Enter your password"
-              autoComplete="current-password"
+              autoComplete="off"
               required
-              onInvalid={clearPassword}
+              onInvalid={clearCredentials}
             />
           </div>
 
@@ -206,7 +222,7 @@ export function LoginPage() {
         <Link
           to="/register-business"
           className="auth-signup"
-          onClick={clearPassword}
+          onClick={clearCredentials}
         >
           Create your Laundry Angel account
         </Link>

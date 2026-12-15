@@ -83,12 +83,14 @@ describe("SensitiveAuthorizationProvider", () => {
     expect(
       screen.getByRole("dialog", { name: "Confirm your identity" }),
     ).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "off");
 
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "correct-password" },
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Authorize" }));
+    expect(screen.getByLabelText("Password")).toHaveValue("");
 
     await waitFor(() => {
       expect(document.body.dataset.authorization).toBe("new-sensitive-token");

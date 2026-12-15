@@ -74,6 +74,7 @@ describe("generateBusinessFinancialStatement", () => {
         outstandingInvoices: [],
         refunds: [],
         recognizedExpenses: [],
+        unpaidRecognizedExpenses: [],
         finalizedPayroll: [],
       },
     });

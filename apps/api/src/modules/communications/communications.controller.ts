@@ -2,11 +2,11 @@ import type { Request, Response } from "express";
 import { AppError } from "../../middleware/error-handler.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import {
-  createAnnouncementSchema, customerGroupIdSchema, customerGroupSchema, reminderConfigSchema, reminderSendSchema,
+  announcementRecipientSearchSchema, createAnnouncementSchema, customerGroupIdSchema, customerGroupSchema, reminderConfigSchema, reminderSendSchema,
   statusRuleIdSchema, statusRuleSchema,
 } from "./communications.validation.js";
 import {
-  createAnnouncement, deleteCustomerGroup, getUnpickedOrderReminderConfig, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules,
+  createAnnouncement, deleteCustomerGroup, getUnpickedOrderReminderConfig, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules, searchAnnouncementRecipients,
   listUnpickedOrders, removeOrderStatusRule, saveOrderStatusRule,
   saveUnpickedOrderReminderConfig, saveCustomerGroup, updateCustomerGroup, sendUnpickedReminders, retryWhatsAppDelivery,
 } from "./communications.service.js";
@@ -18,6 +18,19 @@ function requireBusinessId(req: Request): string {
   if (!req.user?.businessId) throw new AppError("This action requires an account scoped to a business", 403);
   return req.user.businessId;
 }
+export async function getAnnouncementRecipients(req: Request, res: Response) {
+  const businessId = requireBusinessId(req);
+  const branchId = requireBranchId(req);
+  const { q } = announcementRecipientSearchSchema.parse(req.query);
+  const data = await searchAnnouncementRecipients({
+    businessId,
+    branchId,
+    userId: req.user!.id,
+    query: q,
+  });
+  res.status(200).json({ data });
+}
+
 export async function sendAnnouncement(req: Request, res: Response) {
   const id = requireBusinessId(req);
   const input = createAnnouncementSchema.parse(req.body);

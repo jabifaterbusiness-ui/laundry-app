@@ -10,6 +10,7 @@ import {
   createAnnouncement, deleteStatusRule, getReminderConfig, listCustomerGroups,
   listCommunicationDeliveries, listStatusRules, listUnpickedOrders, getWhatsAppConnection,
   saveReminderConfig, saveStatusRule, sendUnpickedReminders, retryCommunicationDelivery,
+  searchAnnouncementRecipients,
   type CommunicationChannel,
 } from "../../lib/communications-api.js";
 
@@ -30,6 +31,7 @@ export function CommunicationsPage() {
   const [groupId, setGroupId] = useState("");
   const [customerIds, setCustomerIds] = useState<string[]>([]);
   const [customerPage, setCustomerPage] = useState(1);
+  const [recipientSearch, setRecipientSearch] = useState("");
   const [announcementChannels, setAnnouncementChannels] = useState<CommunicationChannel[]>(["WHATSAPP"]);
   const [status, setStatus] = useState("READY_FOR_PICKUP");
   const [ruleEnabled, setRuleEnabled] = useState(false);
@@ -52,6 +54,12 @@ export function CommunicationsPage() {
     queryKey: ["customers", "communications", businessId, activeBranchId, customerPage],
     queryFn: () => listCustomers({ page: customerPage, pageSize: 100, status: "active" }, { accessToken }),
     enabled: Boolean(accessToken && businessId && activeBranchId),
+  });
+
+  const announcementRecipientsQuery = useQuery({
+    queryKey: ["communications", "announcement-recipients", businessId, activeBranchId, recipientSearch.trim()],
+    queryFn: () => searchAnnouncementRecipients(recipientSearch.trim(), { accessToken, branchId: activeBranchId }),
+    enabled: Boolean(accessToken && businessId && activeBranchId && audience === "SELECTED_CUSTOMERS" && recipientSearch.trim().length >= 2),
   });
   const connectionQuery = useQuery({
     queryKey: ["whatsapp", "connection", businessId],
@@ -80,7 +88,7 @@ export function CommunicationsPage() {
   });
   useEffect(() => {
     setTitle(""); setAnnouncementMessage(""); setAnnouncementTemplateName(""); setAnnouncementTemplateLanguage("");
-    setAudience("ALL_CUSTOMERS"); setGroupId(""); setCustomerIds([]); setCustomerPage(1); setAnnouncementChannels(["WHATSAPP"]);
+    setAudience("ALL_CUSTOMERS"); setGroupId(""); setCustomerIds([]); setCustomerPage(1); setRecipientSearch(""); setAnnouncementChannels(["WHATSAPP"]);
     setStatus("READY_FOR_PICKUP"); setRuleEnabled(false); setRuleChannel("WHATSAPP");
     setWhatsappTemplate("Hello {{customerName}}, your order {{orderNumber}} is ready for pickup. Thank you for choosing {{companyName}}.");
     setWhatsappTemplateName(""); setWhatsappTemplateLanguage(""); setEmailSubject("Order update from {{companyName}}");
@@ -88,7 +96,7 @@ export function CommunicationsPage() {
     setThresholdMonths(2); setReminderTemplateName(""); setReminderTemplateLanguage(""); setRemindersEnabled(true);
     setSelectedOrderIds([]); setReminderMessage(DEFAULT_REMINDER); setReminderChannels(["WHATSAPP"]); setFeedback(null);
   }, [businessId]);
-  useEffect(() => { setCustomerIds([]); setCustomerPage(1); setSelectedOrderIds([]); setGroupId(""); }, [businessId, activeBranchId]);
+  useEffect(() => { setCustomerIds([]); setCustomerPage(1); setRecipientSearch(""); setSelectedOrderIds([]); setGroupId(""); }, [businessId, activeBranchId]);
   useEffect(() => {
     const rule = rulesQuery.data?.data.find((item) => item.status === status);
     if (rule) {
@@ -256,19 +264,46 @@ export function CommunicationsPage() {
           <label>Recipients<select value={audience} onChange={(event) => setAudience(event.target.value as typeof audience)}><option value="ALL_CUSTOMERS">All active customers</option><option value="SELECTED_CUSTOMERS">Selected customers</option><option value="CUSTOMER_GROUP">Customer group</option></select></label>
           {audience === "SELECTED_CUSTOMERS" && (
             <>
-            <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #d8dee8", borderRadius: 10, padding: 10 }}>
-              {(customersQuery.data?.data ?? []).map((customer) => <label key={customer.id} style={{ display: "block", padding: "4px 0" }}>
-                <input type="checkbox" checked={customerIds.includes(customer.id)} onChange={(event) => setCustomerIds((current) => event.target.checked ? [...current, customer.id] : current.filter((id) => id !== customer.id))} />
-                {customer.name} · {customer.phone}
-              </label>)}
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, paddingTop: 8 }}>
-              <small>Page {customersQuery.data?.pagination.page ?? customerPage} of {customersQuery.data?.pagination.totalPages ?? 1} · {customersQuery.data?.pagination.total ?? 0} active customers</small>
-              <span>
-                <button type="button" disabled={customerPage <= 1} onClick={() => setCustomerPage((page) => Math.max(1, page - 1))}>Previous</button>
-                <button type="button" disabled={customerPage >= (customersQuery.data?.pagination.totalPages ?? 1)} onClick={() => setCustomerPage((page) => page + 1)}>Next</button>
-              </span>
-            </div>
+            <label>Search recipients by name, email, phone number, or order number
+              <input
+                type="search"
+                value={recipientSearch}
+                onChange={(event) => setRecipientSearch(event.target.value)}
+                placeholder="Enter a name, email, phone, or order number"
+              />
+            </label>
+            {recipientSearch.trim().length >= 2 ? (
+              <>
+                {announcementRecipientsQuery.isLoading && <p role="status">Searching recipients…</p>}
+                {announcementRecipientsQuery.error instanceof Error && <p role="alert">{announcementRecipientsQuery.error.message}</p>}
+                <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #d8dee8", borderRadius: 10, padding: 10 }}>
+                  {(announcementRecipientsQuery.data?.data ?? []).map((customer) => <label key={customer.id} style={{ display: "block", padding: "4px 0" }}>
+                    <input type="checkbox" checked={customerIds.includes(customer.id)} onChange={(event) => setCustomerIds((current) => event.target.checked ? [...current, customer.id] : current.filter((id) => id !== customer.id))} />
+                    {customer.name} · {customer.email ?? "No email"} · {customer.phone}
+                  </label>)}
+                  {!announcementRecipientsQuery.isLoading && (announcementRecipientsQuery.data?.data ?? []).length === 0 && <p>No customers match that search in the active branch.</p>}
+                </div>
+                <small>{announcementRecipientsQuery.data?.data.length ?? 0} matching recipients · {customerIds.length} selected</small>
+              </>
+            ) : recipientSearch.trim().length > 0 ? (
+              <small>Enter at least 2 characters to search by name, email, phone, or order number.</small>
+            ) : (
+              <>
+                <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid #d8dee8", borderRadius: 10, padding: 10 }}>
+                  {(customersQuery.data?.data ?? []).map((customer) => <label key={customer.id} style={{ display: "block", padding: "4px 0" }}>
+                    <input type="checkbox" checked={customerIds.includes(customer.id)} onChange={(event) => setCustomerIds((current) => event.target.checked ? [...current, customer.id] : current.filter((id) => id !== customer.id))} />
+                    {customer.name} · {customer.phone}
+                  </label>)}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, paddingTop: 8 }}>
+                  <small>Page {customersQuery.data?.pagination.page ?? customerPage} of {customersQuery.data?.pagination.totalPages ?? 1} · {customersQuery.data?.pagination.total ?? 0} active customers</small>
+                  <span>
+                    <button type="button" disabled={customerPage <= 1} onClick={() => setCustomerPage((page) => Math.max(1, page - 1))}>Previous</button>
+                    <button type="button" disabled={customerPage >= (customersQuery.data?.pagination.totalPages ?? 1)} onClick={() => setCustomerPage((page) => page + 1)}>Next</button>
+                  </span>
+                </div>
+              </>
+            )}
             </>
           )}
           {audience === "CUSTOMER_GROUP" && (

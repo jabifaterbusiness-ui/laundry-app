@@ -28,6 +28,7 @@ export async function getBusinessFinancialStatement(
     periodPayments,
     accountCredits,
     paidExpenses,
+    unpaidRecognizedExpenses,
     salaryPayments,
     ordersTotal,
     ordersCompleted,
@@ -103,6 +104,25 @@ export async function getBusinessFinancialStatement(
         paidAt: true,
       },
       orderBy: { paidAt: "asc" },
+    }),
+    prisma.expense.findMany({
+      where: {
+        ...scope,
+        status: "APPROVED",
+        paidAt: null,
+        recognizedAt: { gte: range.from, lt: range.to },
+      },
+      select: {
+        id: true,
+        branchId: true,
+        category: true,
+        description: true,
+        amount: true,
+        incurredAt: true,
+        recognizedAt: true,
+        paidAt: true,
+      },
+      orderBy: { recognizedAt: "asc" },
     }),
     prisma.payrollPayment.findMany({
       where: {
@@ -284,6 +304,16 @@ export async function getBusinessFinancialStatement(
       })),
       outstandingInvoices,
       recognizedExpenses: paidExpenses.map((expense) => ({
+        id: expense.id,
+        branchId: expense.branchId,
+        category: expense.category,
+        description: expense.description,
+        amount: expense.amount,
+        incurredAt: expense.incurredAt,
+        recognizedAt: expense.recognizedAt,
+        paidAt: expense.paidAt,
+      })),
+      unpaidRecognizedExpenses: unpaidRecognizedExpenses.map((expense) => ({
         id: expense.id,
         branchId: expense.branchId,
         category: expense.category,

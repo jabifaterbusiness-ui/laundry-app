@@ -41,12 +41,11 @@ function signedGrant(branchId: string, devicePublicKey: JsonWebKey) {
     iat: issuedAt,
     exp: issuedAt + 48 * 60 * 60,
     sub: user.id,
-    email: user.email,
     businessId: user.businessId,
     branchId,
     deviceThumbprint,
     workspaceKey: createHash("sha256").update(`${user.id}:${user.businessId}:${branchId}`).digest("base64url"),
-    user,
+    user: { ...user, email: "", username: null },
   };
   const payload = base64Url(Buffer.from(JSON.stringify(claims)));
   const signature = sign("sha256", Buffer.from(payload), {
@@ -93,16 +92,82 @@ describe("offline authorization", () => {
     expect(created.expiresAt).toBe(mockMonotonicNow + 48 * 60 * 60 * 1000);
 
     const db = await openDB(DB_NAME);
-    const record = await db.get("credentials", user.email);
+    const record = await db.get("credentials", user.id);
     expect(record?.devicePrivateKey.extractable).toBe(false);
+    expect(record && "email" in record).toBe(false);
+    expect(await db.get("credentials", user.email)).toBeUndefined();
+    expect(await db.getAllKeys("credentials")).not.toContain(user.email);
     await expect(crypto.subtle.exportKey("jwk", record!.devicePrivateKey)).rejects.toThrow();
     expect(new TextDecoder().decode(record?.ciphertext)).not.toContain(user.email);
 
-    await expect(unlockOfflineAuthorization(user.email, "wrong password"))
+    await expect(unlockOfflineAuthorization("wrong password"))
       .rejects.toThrow("could not unlock");
-    const unlocked = await unlockOfflineAuthorization(user.email, "strong synthetic password");
+    const unlocked = await unlockOfflineAuthorization("strong synthetic password");
     expect(unlocked).toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
+    expect(unlocked.user.email).toBe("");
+    expect(unlocked.user.username).toBeNull();
     expect(unlocked.expiresAt).toBe(created.expiresAt);
+  });
+
+  it("migrates legacy email-keyed offline records without retaining the email", async () => {
+    await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
+    const db = await openDB(DB_NAME);
+    const current = await db.get("credentials", user.id);
+    expect(current).toBeDefined();
+    const passwordKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode("strong synthetic password"),
+      "PBKDF2",
+      false,
+      ["deriveKey"],
+    );
+    const legacyKey = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: current!.salt, iterations: 600_000, hash: "SHA-256" },
+      passwordKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+    const clear = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: current!.iv, additionalData: new TextEncoder().encode("laundryangel-offline-authorization-v2") },
+      legacyKey,
+      current!.ciphertext,
+    );
+    const [encodedLegacyPayload] = new TextDecoder().decode(clear).split(".");
+    const legacyClaims = JSON.parse(Buffer.from(encodedLegacyPayload!, "base64url").toString("utf8")) as Record<string, unknown>;
+    legacyClaims.email = user.email;
+    legacyClaims.user = user;
+    const legacyPayload = Buffer.from(JSON.stringify(legacyClaims)).toString("base64url");
+    const legacySignature = sign("sha256", Buffer.from(legacyPayload), {
+      key: privateKey,
+      dsaEncoding: "ieee-p1363",
+    }).toString("base64url");
+    const legacyGrant = new TextEncoder().encode(`${legacyPayload}.${legacySignature}`);
+    const legacyIv = crypto.getRandomValues(new Uint8Array(12));
+    const legacyCiphertext = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: legacyIv, additionalData: new TextEncoder().encode(user.email) },
+      legacyKey,
+      legacyGrant,
+    );
+    await db.put("credentials", {
+      email: user.email,
+      salt: current!.salt,
+      iv: legacyIv,
+      ciphertext: legacyCiphertext,
+      devicePrivateKey: current!.devicePrivateKey,
+      devicePublicKey: current!.devicePublicKey,
+      lastObservedAt: current!.lastObservedAt,
+      grantExpiresAt: current!.grantExpiresAt,
+    }, user.email);
+    await db.delete("credentials", user.id);
+
+    await expect(unlockOfflineAuthorization("strong synthetic password"))
+      .resolves.toMatchObject({ user: { id: user.id } });
+
+    const migrated = await db.get("credentials", user.id);
+    expect(migrated && "email" in migrated).toBe(false);
+    expect(await db.get("credentials", user.email)).toBeUndefined();
+    expect(await db.getAllKeys("credentials")).not.toContain(user.email);
   });
 
   it("accepts the public verification key with escaped PEM newlines from Docker build arguments", async () => {
@@ -121,9 +186,9 @@ describe("offline authorization", () => {
     const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, renewed.encryptionKey, ciphertext);
 
     expect(new TextDecoder().decode(decrypted)).toBe("previously saved workspace");
-    await expect(unlockOfflineAuthorization(user.email, "replacement password after reset"))
+    await expect(unlockOfflineAuthorization("replacement password after reset"))
       .resolves.toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
-    await expect(unlockOfflineAuthorization(user.email, "strong synthetic password"))
+    await expect(unlockOfflineAuthorization("strong synthetic password"))
       .rejects.toThrow("could not unlock");
   });
 
@@ -132,12 +197,12 @@ describe("offline authorization", () => {
 
     mockNow += 30 * 24 * 60 * 60 * 1000;
     mockMonotonicNow += 60 * 60 * 1000;
-    await expect(unlockOfflineAuthorization(user.email, "strong synthetic password"))
+    await expect(unlockOfflineAuthorization("strong synthetic password"))
       .resolves.toMatchObject({ user: { id: user.id } });
 
     mockNow -= 60 * 60 * 1000;
     mockMonotonicNow = created.expiresAt;
-    await expect(unlockOfflineAuthorization(user.email, "strong synthetic password"))
+    await expect(unlockOfflineAuthorization("strong synthetic password"))
       .rejects.toThrow("authorization has expired");
   });
 
@@ -145,7 +210,7 @@ describe("offline authorization", () => {
     const created = await createOfflineAuthorization(user, "branch-a", "online-token", "strong synthetic password");
     vi.resetModules();
     const restartedModule = await import("./offline-authorization.js");
-    const unlocked = await restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password");
+    const unlocked = await restartedModule.unlockOfflineAuthorization("strong synthetic password");
     expect(unlocked).toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
     expect(unlocked.expiresAt).toBe(created.expiresAt);
   });
@@ -155,7 +220,7 @@ describe("offline authorization", () => {
     mockNow -= 10 * 60 * 1000;
     vi.resetModules();
     const restartedModule = await import("./offline-authorization.js");
-    await expect(restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password"))
+    await expect(restartedModule.unlockOfflineAuthorization("strong synthetic password"))
       .rejects.toThrow("device clock moved backwards");
   });
 
@@ -164,7 +229,7 @@ describe("offline authorization", () => {
     mockNow += 48 * 60 * 60 * 1000;
     vi.resetModules();
     const restartedModule = await import("./offline-authorization.js");
-    await expect(restartedModule.unlockOfflineAuthorization(user.email, "strong synthetic password"))
+    await expect(restartedModule.unlockOfflineAuthorization("strong synthetic password"))
       .rejects.toThrow("authorization has expired");
   });
 });

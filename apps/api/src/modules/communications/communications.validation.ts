@@ -26,6 +26,9 @@ export const createAnnouncementSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Choose both a template and its language", path: ["whatsappTemplateLanguage"] });
   }
 });
+export const announcementRecipientSearchSchema = z.object({
+  q: z.string().trim().min(2).max(100),
+}).strict();
 export const customerGroupSchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(500).nullable().optional(),

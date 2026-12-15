@@ -4,7 +4,7 @@ import { asyncHandler } from "../../middleware/async-handler.js";
 import { requirePermission } from "../../middleware/permissions.js";
 import { requireBranchContext } from "../../middleware/branch-context.js";
 import {
-  createCustomerGroup, deleteStatusRule, getCustomerGroups, getDeliveries, getReminderConfig, getUnpickedOrders, listStatusRules, removeCustomerGroup, updateCustomerGroupMembers,
+  createCustomerGroup, deleteStatusRule, getAnnouncementRecipients, getCustomerGroups, getDeliveries, getReminderConfig, getUnpickedOrders, listStatusRules, removeCustomerGroup, updateCustomerGroupMembers,
   saveReminderConfig, saveStatusRule, sendAnnouncement, sendReminders, retryWhatsAppDeliveryController,
 } from "./communications.controller.js";
 
@@ -15,6 +15,7 @@ communicationsRouter.get("/customer-groups", asyncHandler(requireBranchContext),
 communicationsRouter.post("/customer-groups", asyncHandler(requireBranchContext), requirePermission("customers.update"), asyncHandler(createCustomerGroup));
 communicationsRouter.put("/customer-groups/:id", asyncHandler(requireBranchContext), requirePermission("customers.update"), asyncHandler(updateCustomerGroupMembers));
 communicationsRouter.delete("/customer-groups/:id", asyncHandler(requireBranchContext), requirePermission("customers.update"), asyncHandler(removeCustomerGroup));
+communicationsRouter.get("/announcements/recipients", asyncHandler(requireBranchContext), requirePermission("customers.view"), asyncHandler(getAnnouncementRecipients));
 communicationsRouter.post("/announcements", asyncHandler(requireBranchContext), requirePermission("customers.update"), asyncHandler(sendAnnouncement));
 communicationsRouter.get("/deliveries", requirePermission("customers.view"), asyncHandler(requireBranchContext), asyncHandler(getDeliveries));
 communicationsRouter.post("/deliveries/:id/retry", requirePermission("customers.update"), asyncHandler(requireBranchContext), asyncHandler(retryWhatsAppDeliveryController));

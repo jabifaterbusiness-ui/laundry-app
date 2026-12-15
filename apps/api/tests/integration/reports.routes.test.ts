@@ -74,6 +74,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
     },
     order: {
       count: vi.fn(),
+      aggregate: vi.fn(),
     },
     invoice: {
       findMany: vi.fn(),
@@ -122,6 +123,7 @@ import { prisma } from "../../src/lib/prisma.js";
 import { createApp } from "../../src/app.js";
 
 const orderCount = vi.mocked(prisma.order.count);
+const orderAggregate = vi.mocked(prisma.order.aggregate);
 const invoiceFindMany = vi.mocked(prisma.invoice.findMany);
 const paymentFindMany = vi.mocked(prisma.payment.findMany);
 const paymentAggregate = vi.mocked(prisma.payment.aggregate);
@@ -182,6 +184,7 @@ function allowBranch(
 
 function mockReportData() {
   orderCount.mockResolvedValue(12);
+  orderAggregate.mockResolvedValue({ _sum: { orderTotal: 538156 } } as never);
 
   invoiceFindMany.mockResolvedValue([
     {
