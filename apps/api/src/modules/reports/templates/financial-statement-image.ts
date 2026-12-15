@@ -63,7 +63,7 @@ export async function renderFinancialStatementImage(input: {
     ["Expenses by category", ""],
     ...expenseRows,
     ["Paid expense details", ""],
-    ...(paidExpenseRows.length ? paidExpenseRows : [["No paid expenses in this period", ""]]),
+    ...(paidExpenseRows.length ? paidExpenseRows : [["No paid expenses in this period", ""] as [string, string]]),
     ["Total expenses", money(report.expenses.total, input.currencyCode)],
     ...(unpaidExpenseRows.length
       ? [
