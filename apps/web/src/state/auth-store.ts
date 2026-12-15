@@ -139,12 +139,27 @@ export const useAuthStore = create<AuthState>()(
       storage: createJSONStorage(() => localStorage),
 
       // Offline authorization and sensitive reauthorization are memory-only.
+      // The API is authoritative for account identity. Do not persist login
+      // identifiers in browser storage; RequireAuth refreshes the full user
+      // profile from /auth/me before showing authenticated pages.
       partialize: (state) => ({
-        user: state.user,
+        user: state.user
+          ? { ...state.user, email: "", username: null }
+          : null,
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
         activeBranchId: state.activeBranchId,
       }),
+      version: 2,
+      migrate: (persistedState) => {
+        const persisted = persistedState as Partial<AuthState>;
+        return {
+          ...persisted,
+          user: persisted.user
+            ? { ...persisted.user, email: "", username: null }
+            : null,
+        } as AuthState;
+      },
     },
   ),
 );
