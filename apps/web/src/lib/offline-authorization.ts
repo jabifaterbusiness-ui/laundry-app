@@ -317,9 +317,11 @@ export async function unlockOfflineAuthorization(password: string) {
     const record = records[index];
     if (key === undefined || !record) continue;
 
+    const isLegacy = "email" in record;
+    const encryptionKey = await deriveEncryptionKey(password, record.salt);
+    let grant: string;
+    let claims: OfflineGrantClaims;
     try {
-      const isLegacy = "email" in record;
-      const encryptionKey = await deriveEncryptionKey(password, record.salt);
       const additionalData = new TextEncoder().encode(
         isLegacy ? normalizeEmail(record.email) : OFFLINE_RECORD_AAD,
       );
@@ -328,18 +330,21 @@ export async function unlockOfflineAuthorization(password: string) {
         encryptionKey,
         record.ciphertext,
       );
-      const grant = new TextDecoder().decode(clear);
-      const claims = await verifyGrant(grant);
-      if (
-        !claims.user ||
-        claims.user.id !== claims.sub ||
-        claims.user.email.toLowerCase() !== claims.email.toLowerCase() ||
-        (isLegacy && claims.email.toLowerCase() !== normalizeEmail(record.email))
-      ) {
-        continue;
-      }
+      grant = new TextDecoder().decode(clear);
+      claims = await verifyGrant(grant);
+    } catch {
+      continue;
+    }
+    if (
+      !claims.user ||
+      claims.user.id !== claims.sub ||
+      claims.user.email.toLowerCase() !== claims.email.toLowerCase() ||
+      (isLegacy && claims.email.toLowerCase() !== normalizeEmail(record.email))
+    ) {
+      continue;
+    }
 
-      const lease = resolveOfflineLeaseDeadline(claims.sub, record, claims);
+    const lease = resolveOfflineLeaseDeadline(claims.sub, record, claims);
       const challenge = crypto.getRandomValues(new Uint8Array(32));
       const signature = await crypto.subtle.sign(
         { name: "ECDSA", hash: "SHA-256" },
@@ -404,9 +409,6 @@ export async function unlockOfflineAuthorization(password: string) {
         encryptionKey: workspaceEncryptionKey,
         expiresAt: lease.deadline,
       };
-    } catch {
-      // Try the next account record without revealing stored identifiers.
-    }
   }
 
   throw new Error("The password could not unlock an offline workspace on this browser.");
