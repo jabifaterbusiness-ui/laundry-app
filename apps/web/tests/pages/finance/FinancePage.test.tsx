@@ -167,16 +167,6 @@ const statement = {
   },
 };
 
-const recognizedUnpaidExpense = {
-  ...expense,
-  id: "expense-recognized-unpaid",
-  status: "APPROVED" as const,
-  description: "Transport fee for liquid soap",
-  amount: 5000,
-  recognizedAt: new Date().toISOString(),
-  paidAt: null,
-};
-
 const expense = {
   id: "expense-1",
   businessId: "business-1",
@@ -202,6 +192,16 @@ const expense = {
   },
   approvedBy: null,
   recognizedBy: null,
+};
+
+const recognizedUnpaidExpense = {
+  ...expense,
+  id: "expense-recognized-unpaid",
+  status: "APPROVED" as const,
+  description: "Transport fee for liquid soap",
+  amount: 5000,
+  recognizedAt: new Date().toISOString(),
+  paidAt: null,
 };
 
 function renderPage(
