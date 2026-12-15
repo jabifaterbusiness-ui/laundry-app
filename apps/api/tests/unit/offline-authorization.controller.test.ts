@@ -99,6 +99,8 @@ describe("offline authorization controller", () => {
     expect(result.expiresAt - result.issuedAt).toBe(48 * 60 * 60);
     expect(claims).toMatchObject({ sub: "user-1", businessId: "business-1", branchId, aud: "laundryangel-web" });
     expect(claims.workspaceKey).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(claims).not.toHaveProperty("email");
+    expect(claims.user).toMatchObject({ email: "", username: null });
     expect(JSON.stringify(result)).not.toMatch(/accessToken|refreshToken|password/i);
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.offline_authorization_issued" }));
   });
