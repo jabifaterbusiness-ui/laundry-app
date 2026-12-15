@@ -48,7 +48,7 @@ const report = {
     from: "2026-09-01T00:00:00.000Z",
     to: "2026-09-11T23:59:59.999Z",
   },
-  orders: { total: 120, completed: 90, cancelled: 10, completionRate: 81.8 },
+  orders: { total: 120, orderValue: 538156, completed: 90, cancelled: 10, completionRate: 81.8 },
   invoices: {
     total: 100,
     totalAmount: 1000000,
@@ -285,6 +285,7 @@ describe("DashboardPage", () => {
     renderDashboard();
 
     await screen.findByText("120");
+    expect(await screen.findByText("Total received-order value: ₦538,156")).toBeInTheDocument();
 
     expect(screen.getByRole("link", { name: "View drop-offs / received orders" })).toHaveAttribute(
       "href",
