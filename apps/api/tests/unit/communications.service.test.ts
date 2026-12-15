@@ -74,7 +74,7 @@ vi.mock("../../src/modules/whatsapp/whatsapp-templates.service.js", () => ({
   sendAutomatedWhatsAppTemplate: mocks.sendAutomatedWhatsAppTemplate,
 }));
 
-import { createAnnouncement, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules, notifyOrderStatus, retryWhatsAppDelivery } from "../../src/modules/communications/communications.service.js";
+import { createAnnouncement, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules, notifyOrderStatus, retryWhatsAppDelivery, searchAnnouncementRecipients } from "../../src/modules/communications/communications.service.js";
 
 const DELIVERY_ID = "11111111-1111-4111-8111-111111111111";
 const CUSTOMER_ID = "22222222-2222-4222-8222-222222222222";
@@ -120,6 +120,69 @@ beforeEach(() => {
   mocks.sendAutomatedWhatsAppTemplate.mockResolvedValue({ providerMessageId: "wamid.template-1" });
   mocks.assertWhatsAppMessagingEnabled.mockResolvedValue(undefined);
   mocks.replayPendingWhatsAppStatusEvents.mockResolvedValue(undefined);
+});
+
+describe("announcement recipient search", () => {
+  it("searches customer name, email, phone and order number within active branch visibility", async () => {
+    mocks.customerFindMany.mockResolvedValue([
+      { id: CUSTOMER_ID, name: "Aaron Daniel", email: "aaron@example.test", phone: "+2348000000000" },
+    ]);
+
+    const result = await searchAnnouncementRecipients({
+      businessId: "business-1",
+      branchId: "branch-1",
+      userId: "user-1",
+      query: "00005",
+    });
+
+    expect(result).toEqual([
+      { id: CUSTOMER_ID, name: "Aaron Daniel", email: "aaron@example.test", phone: "+2348000000000" },
+    ]);
+    expect(mocks.customerFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        businessId: "business-1",
+        lifecycleStatus: "ACTIVE",
+        AND: [
+          {
+            OR: [
+              { ownerBranchId: { in: ["branch-1"] } },
+              { id: { in: [] } },
+            ],
+          },
+          {
+            OR: expect.arrayContaining([
+              { name: { contains: "00005", mode: "insensitive" } },
+              { email: { contains: "00005", mode: "insensitive" } },
+              { orders: { some: { businessId: "business-1", branchId: "branch-1", orderNumber: { contains: "00005", mode: "insensitive" } } } },
+            ]),
+          },
+        ],
+      },
+      take: 50,
+    }));
+  });
+
+  it("normalizes phone searches and skips queries shorter than two characters", async () => {
+    await searchAnnouncementRecipients({
+      businessId: "business-1", branchId: "branch-1", userId: "user-1", query: "0",
+    });
+    expect(mocks.customerFindMany).not.toHaveBeenCalled();
+
+    await searchAnnouncementRecipients({
+      businessId: "business-1", branchId: "branch-1", userId: "user-1", query: "08001234567",
+    });
+    expect(mocks.customerFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        AND: expect.arrayContaining([
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { phone: { contains: "08001234567" } },
+            ]),
+          }),
+        ]),
+      }),
+    }));
+  });
 });
 
 describe("customer communications branch visibility", () => {
