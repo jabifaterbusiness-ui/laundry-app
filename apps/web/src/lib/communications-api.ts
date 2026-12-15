@@ -6,6 +6,12 @@ export interface AnnouncementInput {
   audience: "ALL_CUSTOMERS" | "SELECTED_CUSTOMERS" | "CUSTOMER_GROUP"; customerIds?: string[]; groupId?: string;
   whatsappTemplateName?: string | null; whatsappTemplateLanguage?: string | null;
 }
+export interface AnnouncementRecipient {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string;
+}
 export interface CustomerGroup {
   id: string; name: string; description: string | null;
   _count: { members: number }; members: Array<{ customerId: string; customer: { id: string; name: string; phone: string } }>;
@@ -41,6 +47,16 @@ export async function saveCustomerGroup(input: { name: string; description?: str
 }
 export async function deleteCustomerGroup(id: string, auth: { accessToken: string | null }) {
   return apiFetch<void>(`/communications/customer-groups/${id}`, { method: "DELETE", accessToken: auth.accessToken });
+}
+export async function searchAnnouncementRecipients(
+  query: string,
+  auth: { accessToken: string | null; branchId?: string | null },
+) {
+  const params = new URLSearchParams({ q: query });
+  return apiFetch<{ data: AnnouncementRecipient[] }>(
+    `/communications/announcements/recipients?${params.toString()}`,
+    { accessToken: auth.accessToken, branchId: auth.branchId },
+  );
 }
 export async function createAnnouncement(input: AnnouncementInput, auth: { accessToken: string | null }) {
   return apiFetch<{ campaignId: string; recipientCount: number; results: Array<{ status: string; channel: string; customerId?: string; error?: string }> }>("/communications/announcements", { method: "POST", accessToken: auth.accessToken, body: JSON.stringify(input) });
