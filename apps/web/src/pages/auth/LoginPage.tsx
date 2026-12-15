@@ -191,7 +191,7 @@ export function LoginPage() {
               placeholder="Enter your password"
               autoComplete="off"
               required
-              onInvalid={clearPassword}
+              onInvalid={clearCredentials}
             />
           </div>
 
