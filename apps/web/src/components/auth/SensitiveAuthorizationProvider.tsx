@@ -48,9 +48,19 @@ export function SensitiveAuthorizationProvider({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const [resolveRequest, setResolveRequest] = useState<
     ((token: string | null) => void) | null
   >(null);
+
+  const clearPassword = useCallback(() => {
+    setPassword("");
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }, []);
+
+  useLayoutEffect(() => () => {
+    if (passwordInputRef.current) passwordInputRef.current.value = "";
+  }, []);
 
   const requestSensitiveAuthorization = useCallback(async () => {
     if (
@@ -88,7 +98,7 @@ export function SensitiveAuthorizationProvider({
     }
 
     return new Promise<string | null>((resolve) => {
-      setPassword("");
+      clearPassword();
       setError(null);
       setResolveRequest(() => resolve);
       window.dispatchEvent(new Event("sensitive-authorization:started"));
@@ -107,14 +117,14 @@ export function SensitiveAuthorizationProvider({
   const closeDialog = useCallback((result: string | null) => {
     window.dispatchEvent(new Event("sensitive-authorization:finished"));
     setOpen(false);
-    setPassword("");
+    clearPassword();
     setError(null);
 
     if (resolveRequest) {
       resolveRequest(result);
       setResolveRequest(null);
     }
-  }, [resolveRequest]);
+  }, [clearPassword, resolveRequest]);
 
   useLayoutEffect(() => {
     sessionKeyRef.current = sessionKey;
@@ -129,11 +139,11 @@ export function SensitiveAuthorizationProvider({
   useEffect(() => {
     if (previousSessionKeyRef.current === sessionKey) return;
     previousSessionKeyRef.current = sessionKey;
-    setPassword("");
+    clearPassword();
     setError(null);
     setBusy(false);
     if (open) closeDialog(null);
-  }, [sessionKey, open, closeDialog]);
+  }, [sessionKey, open, closeDialog, clearPassword]);
 
   const handleSubmit = useCallback(async () => {
     if (!accessToken || !password) {
@@ -143,7 +153,8 @@ export function SensitiveAuthorizationProvider({
 
     const attemptSessionKey = sessionKey;
     const attemptAccessToken = accessToken;
-    const attemptPassword = password;
+    let attemptPassword = password;
+    clearPassword();
     setBusy(true);
     setError(null);
 
@@ -161,10 +172,12 @@ export function SensitiveAuthorizationProvider({
           : "Unable to authorize this action.",
       );
     } finally {
+      attemptPassword = "";
       setBusy(false);
     }
   }, [
     accessToken,
+    clearPassword,
     closeDialog,
     password,
     sessionKey,
@@ -205,9 +218,10 @@ export function SensitiveAuthorizationProvider({
 
             <input
               id="sensitive-authorization-password"
-              name="sensitive-authorization-password"
+              ref={passwordInputRef}
+              name="la-transaction-authorization-secret"
               type="password"
-              autoComplete="current-password"
+              autoComplete="off"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               disabled={busy}
