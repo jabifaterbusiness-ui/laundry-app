@@ -38,6 +38,7 @@ describe("renderFinancialStatementEmail", () => {
           amount: 304000,
           recognizedAt: new Date("2026-12-04T11:33:00.000Z"),
         }],
+        finalizedPayroll: [],
       },
     } as unknown as Awaited<ReturnType<typeof getBusinessFinancialStatement>>;
 
