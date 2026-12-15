@@ -31,6 +31,7 @@ export async function renderOperationalReportImage(input: {
   const contact = [input.address, input.phone, input.email, input.website].filter(Boolean).join(" · ");
   const rows: Array<[string, string]> = [
     ["Drop-offs / received orders", report.orders.total.toLocaleString("en-NG")],
+    ["Total received-order value (paid and unpaid)", money(report.orders.orderValue, input.currencyCode)],
     ["Completed orders", report.orders.completed.toLocaleString("en-NG")],
     ["Cancelled orders", report.orders.cancelled.toLocaleString("en-NG")],
     ["Order completion rate", report.orders.completionRate.toFixed(1) + "%"],
