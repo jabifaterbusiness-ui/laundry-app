@@ -96,8 +96,8 @@ export function renderFinancialStatementEmail(input: {
           <td style="padding:10px 0;text-align:right">${money(report.revenue.grossPaymentsReceived, input.currencyCode)}</td>
         </tr>
         <tr>
-          <td style="padding:10px 0">Payments applied to invoices</td>
-          <td style="padding:10px 0;text-align:right">${money(Math.max(report.revenue.grossPaymentsReceived - customerAccountCredits, 0), input.currencyCode)}</td>
+          <td style="padding:10px 0">Net payments applied to invoices</td>
+          <td style="padding:10px 0;text-align:right">${money(Math.max(report.revenue.grossPaymentsReceived - report.revenue.refunds - customerAccountCredits, 0), input.currencyCode)}</td>
         </tr>
         <tr>
           <td style="padding:10px 0">Customer account credits (included in payments received)</td>
