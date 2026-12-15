@@ -41,12 +41,11 @@ function signedGrant(branchId: string, devicePublicKey: JsonWebKey) {
     iat: issuedAt,
     exp: issuedAt + 48 * 60 * 60,
     sub: user.id,
-    email: user.email,
     businessId: user.businessId,
     branchId,
     deviceThumbprint,
     workspaceKey: createHash("sha256").update(`${user.id}:${user.businessId}:${branchId}`).digest("base64url"),
-    user,
+    user: { ...user, email: "", username: null },
   };
   const payload = base64Url(Buffer.from(JSON.stringify(claims)));
   const signature = sign("sha256", Buffer.from(payload), {
@@ -105,6 +104,8 @@ describe("offline authorization", () => {
       .rejects.toThrow("could not unlock");
     const unlocked = await unlockOfflineAuthorization("strong synthetic password");
     expect(unlocked).toMatchObject({ user: { id: user.id }, branchId: "branch-a" });
+    expect(unlocked.user.email).toBe("");
+    expect(unlocked.user.username).toBeNull();
     expect(unlocked.expiresAt).toBe(created.expiresAt);
   });
 
