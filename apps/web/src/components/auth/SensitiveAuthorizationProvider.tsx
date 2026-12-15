@@ -112,6 +112,7 @@ export function SensitiveAuthorizationProvider({
     sensitiveAuthorization,
     sensitiveAuthorizationExpiresAt,
     setSensitiveAuthorization,
+    clearPassword,
   ]);
 
   const closeDialog = useCallback((result: string | null) => {
@@ -165,7 +166,7 @@ export function SensitiveAuthorizationProvider({
       closeDialog(authorization.token);
     } catch (requestError) {
       if (sessionKeyRef.current !== attemptSessionKey) return;
-      setPassword("");
+      clearPassword();
       setError(
         requestError instanceof Error
           ? requestError.message
