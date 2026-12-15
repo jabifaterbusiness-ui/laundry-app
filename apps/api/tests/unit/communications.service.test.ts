@@ -231,6 +231,7 @@ describe("announcement recipient search", () => {
           expect.objectContaining({
             OR: expect.arrayContaining([
               { phone: { contains: "08001234567" } },
+              { phone: { contains: "2348001234567" } },
             ]),
           }),
         ]),
