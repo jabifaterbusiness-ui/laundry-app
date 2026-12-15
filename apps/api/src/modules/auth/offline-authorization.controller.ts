@@ -109,7 +109,6 @@ export async function issueOfflineAuthorization(req: Request, res: Response) {
     iat: now,
     exp: grantExpiresAt,
     sub: user.id,
-    email: user.email,
     businessId: user.businessId,
     branchId: branch.id,
     deviceThumbprint: deviceThumbprint(devicePublicKey),
@@ -121,8 +120,8 @@ export async function issueOfflineAuthorization(req: Request, res: Response) {
       .digest("base64url"),
     user: {
       id: user.id,
-      email: user.email,
-      username: user.username,
+      email: "",
+      username: null,
       fullName: user.fullName,
       role: user.role,
       securityRole: user.securityRole,
