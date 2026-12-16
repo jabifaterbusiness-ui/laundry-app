@@ -130,10 +130,10 @@ export async function getExpense({
 export async function listExpenses(
   scope: ExpenseScope,
   input?: {
-    category?: ExpenseCategory;
-    status?: ExpenseStatus;
-    from?: string;
-    to?: string;
+    category?: ExpenseCategory | undefined;
+    status?: ExpenseStatus | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
   },
 ) {
   return prisma.expense.findMany({
