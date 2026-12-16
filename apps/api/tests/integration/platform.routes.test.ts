@@ -205,6 +205,8 @@ beforeEach(() => {
     whatsappMessagingEnabled: true,
     automatedNotificationsEnabled: true,
     offlineSyncEnabled: true,
+    newBusinessFreeAccessValue: 1,
+    newBusinessFreeAccessUnit: "MONTHS",
     version: 1,
     createdAt: new Date("2026-09-15T00:00:00.000Z"),
     updatedAt: new Date("2026-09-15T00:00:00.000Z"),
@@ -217,6 +219,8 @@ beforeEach(() => {
     whatsappMessagingEnabled: true,
     automatedNotificationsEnabled: false,
     offlineSyncEnabled: true,
+    newBusinessFreeAccessValue: 1,
+    newBusinessFreeAccessUnit: "MONTHS",
     version: 2,
     createdAt: new Date("2026-09-15T00:00:00.000Z"),
     updatedAt: new Date("2026-09-15T00:01:00.000Z"),
@@ -1467,6 +1471,59 @@ describe("Platform Owner routes - audit visibility", () => {
     );
   });
 
+  it("grants a one-day subscription to a company for PLATFORM_ADMIN", async () => {
+    vi.mocked(prisma.business.findUnique).mockResolvedValue({
+      id: "biz-A",
+      name: "Laundry A",
+    } as never);
+    vi.mocked(prisma.subscription.findUnique).mockResolvedValue({
+      id: "sub-A",
+      businessId: "biz-A",
+      plan: "MONTHLY",
+      status: "ACTIVE",
+      startsAt: new Date("2026-12-01T00:00:00.000Z"),
+      endsAt: new Date("2027-01-01T00:00:00.000Z"),
+      currentPeriodEndsAt: new Date("2027-01-01T00:00:00.000Z"),
+      isTrial: false,
+      cancelAtPeriodEnd: false,
+      cancelledAt: null,
+      cancellationReason: null,
+    } as never);
+    vi.mocked(prisma.subscription.update).mockResolvedValue({
+      id: "sub-A",
+      businessId: "biz-A",
+      plan: "DAILY",
+      status: "ACTIVE",
+      startsAt: new Date("2026-12-16T00:00:00.000Z"),
+      endsAt: new Date("2026-12-17T00:00:00.000Z"),
+      currentPeriodEndsAt: new Date("2026-12-17T00:00:00.000Z"),
+      isTrial: false,
+    } as never);
+
+    const response = await request(app)
+      .post("/api/v1/platform/businesses/biz-A/subscription")
+      .set("Authorization", `Bearer ${PLATFORM_ADMIN}`)
+      .send({ plan: "DAILY" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(expect.objectContaining({
+      businessId: "biz-A",
+      plan: "DAILY",
+      status: "ACTIVE",
+    }));
+    expect(prisma.subscriptionPeriod.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          businessId: "biz-A",
+          plan: "DAILY",
+          status: "ACTIVE",
+          isTrial: false,
+        }),
+      }),
+    );
+    expect(prisma.auditLog.create).toHaveBeenCalled();
+  });
+
   it("returns 404 when a platform admin renews a nonexistent company", async () => {
     vi.mocked(prisma.business.findUnique).mockResolvedValue(null);
 
@@ -1620,6 +1677,44 @@ describe("Platform Owner routes - configuration", () => {
         }),
       }),
     );
+  });
+
+  it("saves an exact configured free-access period for new businesses", async () => {
+    const response = await request(app)
+      .patch("/api/v1/platform/configuration")
+      .set("Authorization", `Bearer ${PLATFORM_ADMIN}`)
+      .send({
+        newBusinessFreeAccessValue: 3,
+        newBusinessFreeAccessUnit: "WEEKS",
+        expectedVersion: 1,
+      });
+
+    expect(response.status).toBe(200);
+    expect(prisma.platformConfig.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "00000000-0000-4000-8000-000000000001" },
+        data: expect.objectContaining({
+          newBusinessFreeAccessValue: 3,
+          newBusinessFreeAccessUnit: "WEEKS",
+          version: 2,
+        }),
+      }),
+    );
+    expect(prisma.auditLog.create).toHaveBeenCalled();
+  });
+
+  it("rejects a free-access duration above the unit-specific maximum", async () => {
+    const response = await request(app)
+      .patch("/api/v1/platform/configuration")
+      .set("Authorization", `Bearer ${PLATFORM_ADMIN}`)
+      .send({
+        newBusinessFreeAccessValue: 11,
+        newBusinessFreeAccessUnit: "YEARS",
+        expectedVersion: 1,
+      });
+
+    expect(response.status).toBe(422);
+    expect(prisma.platformConfig.update).not.toHaveBeenCalled();
   });
 
   it("rejects stale platform configuration updates", async () => {
