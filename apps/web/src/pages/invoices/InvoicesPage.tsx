@@ -616,7 +616,7 @@ export function InvoicesPage() {
             const value = event.target.value;
             setDateMonth(value);
             if (value) {
-              const [year, month] = value.split("-").map(Number);
+              const [year = 0, month = 0] = value.split("-").map(Number);
               const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
               setDateFrom(`${value}-01`);
               setDateTo(`${value}-${String(lastDay).padStart(2, "0")}`);
