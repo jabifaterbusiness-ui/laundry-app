@@ -187,6 +187,8 @@ export async function getFinancialStatement(
 
 export async function listExpenses(
   filters: {
+    from?: string;
+    to?: string;
     category?: ExpenseCategory;
     status?: ExpenseStatus;
   },
