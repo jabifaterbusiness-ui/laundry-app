@@ -642,11 +642,11 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    await screen.findByRole("option", { name: /Source Customer/ });
+    await within(screen.getByLabelText("Source customer")).findByRole("option", { name: /Source Customer/ });
     fireEvent.change(screen.getByLabelText("Source customer"), {
       target: { value: "customer-1" },
     });
-    await screen.findByRole("option", { name: /Target Customer/ });
+    await within(screen.getByLabelText("Destination customer")).findByRole("option", { name: /Target Customer/ });
     fireEvent.change(screen.getByLabelText("Destination customer"), {
       target: { value: "customer-2" },
     });
@@ -1068,8 +1068,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    await screen.findByRole("option", { name: /Target Customer/ });
-    fireEvent.change(screen.getByLabelText("Customer to switch"), {
+    await within(screen.getByLabelText("Customer ID")).findByRole("option", { name: /Target Customer/ });
+    fireEvent.change(screen.getByLabelText("Customer ID"), {
       target: { value: "customer-2" },
     });
     fireEvent.click(screen.getByRole("button", { name: /execute/i }));
