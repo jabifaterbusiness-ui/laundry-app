@@ -80,4 +80,6 @@ export interface ListInvoicesParams {
   status?: InvoiceStatus;
   customerId?: string;
   search?: string;
+  from?: string;
+  to?: string;
 }
