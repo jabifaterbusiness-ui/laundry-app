@@ -975,7 +975,7 @@ describe("quick-operations.service", () => {
       );
 
       expect(refundPaymentMock).toHaveBeenCalledWith({
-        recordReference: "INV-00001",
+        paymentId: "33333333-3333-4333-8333-333333333333",
         businessId: "biz-A",
         branchId: "branch-A",
         amount: 1000,
