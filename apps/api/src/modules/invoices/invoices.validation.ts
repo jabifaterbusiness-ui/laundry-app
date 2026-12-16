@@ -15,6 +15,12 @@ export const listInvoicesQuerySchema = z.object({
   status: z.enum(["ISSUED", "VOID"]).optional(),
   customerId: z.string().uuid().optional(),
   search: z.string().trim().max(120).optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+}).superRefine((value, ctx) => {
+  if (value.from && value.to && value.from > value.to) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Start date must be on or before end date", path: ["to"] });
+  }
 });
 
 export const invoiceOrderParamSchema = z.object({
