@@ -265,6 +265,8 @@ export interface ListInvoicesParams {
   status?: InvoiceStatus;
   customerId?: string;
   search?: string;
+  from?: string;
+  to?: string;
 }
 
 /**
@@ -671,6 +673,8 @@ export async function listInvoices(params: ListInvoicesParams) {
     status,
     customerId,
     search,
+    from,
+    to,
   } = params;
 
   const customerScope = await getBranchResourceScope({
@@ -699,6 +703,7 @@ export async function listInvoices(params: ListInvoicesParams) {
       },
     },
     ...(status ? { status } : {}),
+    ...(from || to ? { createdAt: { ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}), ...(to ? { lt: new Date(new Date(`${to}T00:00:00.000Z`).getTime() + 86400000) } : {}) } } : {}),
     ...(search ? {
       AND: [{
         OR: [
