@@ -65,6 +65,7 @@ function fieldLabel(code: string) {
     case "SC":
       return "Customer ID";
     case "VO":
+      return "Order number or invoice number";
     case "RF":
       return "Payment ID";
     case "RI":
@@ -376,7 +377,7 @@ export function QuickOperationLauncher({
 
       case "VO":
         return {
-          paymentId: recordId.trim(),
+          recordReference: recordId.trim(),
         };
 
       case "RF": {
@@ -868,7 +869,7 @@ export function QuickOperationLauncher({
                   label={fieldLabel(activeOperation.code)}
                   value={recordId}
                   onChange={setRecordId}
-                  placeholder="Enter ID"
+                  placeholder={activeOperation.code === "VO" ? "Enter order or invoice number" : "Enter record reference"}
                   disabled={isSubmitting}
                 />
               ) : null}
