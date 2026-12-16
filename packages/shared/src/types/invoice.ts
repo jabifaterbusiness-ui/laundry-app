@@ -39,6 +39,8 @@ export interface Invoice {
   orderId: string;
   invoiceNumber: string;
   status: InvoiceStatus;
+  amountPaid?: number;
+  paymentStatus?: "PAID" | "PARTIALLY_PAID" | "UNPAID" | "VOID";
 
   customerName: string;
 
