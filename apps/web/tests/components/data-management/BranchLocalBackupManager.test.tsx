@@ -40,7 +40,7 @@ describe("LocalBackupManager instant backup feedback", () => {
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toContain("Encrypted backup download started.");
     });
-    expect(exportBranchBackupMock).toHaveBeenCalledWith({ accessToken: "test-token" });
+    expect(exportBranchBackupMock).toHaveBeenCalledWith("branch-main", { accessToken: "test-token" });
   });
 
   it("stores local backup history under the active branch scope", async () => {
