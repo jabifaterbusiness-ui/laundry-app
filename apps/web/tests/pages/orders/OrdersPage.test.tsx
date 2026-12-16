@@ -1247,7 +1247,7 @@ describe("OrdersPage customer-specific pricing", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeEnabled();
+      expect(getNewOrderButton()).toBeEnabled();
     });
     expect(screen.getAllByText("₦2,500").length).toBeGreaterThan(0);
   });
@@ -1272,13 +1272,13 @@ describe("OrdersPage customer-specific pricing", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to load this customer's agreed prices",
     );
-    expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeDisabled();
+    expect(getNewOrderButton()).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Retry customer pricing" }));
 
     await waitFor(() => {
       expect(listCustomerServicePrices).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeEnabled();
+      expect(getNewOrderButton()).toBeEnabled();
     });
   });
 });
@@ -1337,7 +1337,7 @@ describe("New Order customer creation regression", () => {
     });
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: /^NEW ORDER$/i }));
+    fireEvent.click(await findNewOrderButton());
     fireEvent.change(screen.getByPlaceholderText("Name, phone, email, order number or invoice number"), {
       target: { value: reportedCustomer.name },
     });
@@ -1353,7 +1353,7 @@ describe("New Order customer creation regression", () => {
     );
     expect(serviceSelect).toBeDefined();
     fireEvent.change(serviceSelect!, { target: { value: serviceA.id } });
-    fireEvent.click(screen.getByRole("button", { name: /NEW ORDER/i }));
+    fireEvent.click(getNewOrderButton());
 
     await waitFor(() => expect(createCustomerWithOfflineQueue).toHaveBeenCalledWith(
       expect.objectContaining({ name: reportedCustomer.name, phone: reportedCustomer.phone, email: reportedCustomer.email }),
@@ -1411,7 +1411,7 @@ describe("OrdersPage customer-specific discounts", () => {
     renderPage();
     await screen.findByText("No orders found.");
 
-    fireEvent.click(screen.getByRole("button", { name: /^NEW ORDER$/i }));
+    fireEvent.click(getNewOrderButton());
     await screen.findByRole("heading", { name: /find customer/i });
     fireEvent.click(screen.getByRole("button", {
       name: new RegExp(`^${customerA.name}(?:\\s|$)`, "i"),
