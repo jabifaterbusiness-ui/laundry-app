@@ -588,6 +588,30 @@ describe("Migrations routes - existing role boundaries", () => {
     );
   });
 
+  it("denies branch managers access to business-wide backup exports", async () => {
+    authAs("BRANCH_MANAGER");
+    hasPermission.mockResolvedValue(true);
+
+    const response = await request(createApp())
+      .post("/api/v1/migrations/backup/export")
+      .set("Authorization", "Bearer test-token");
+
+    expect(response.status).toBe(403);
+    expect(exportBusinessBackup).not.toHaveBeenCalled();
+  });
+
+  it("denies branch managers access to business-wide cloud backup history", async () => {
+    authAs("BRANCH_MANAGER");
+    hasPermission.mockResolvedValue(true);
+
+    const response = await request(createApp())
+      .get("/api/v1/migrations/backup/cloud/runs")
+      .set("Authorization", "Bearer test-token");
+
+    expect(response.status).toBe(403);
+    expect(listCloudBackupRunsController).not.toHaveBeenCalled();
+  });
+
   it("does not allow STAFF to access migration analysis", async () => {
     authAs("STAFF");
 
