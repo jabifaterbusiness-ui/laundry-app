@@ -349,7 +349,6 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
   );
   const [colorSelectorSearch, setColorSelectorSearch] = useState("");
   const [colorSelectorLineIndex, setColorSelectorLineIndex] = useState(0);
-  const colorTriggerRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const orderSubmitRef = useRef<HTMLButtonElement | null>(null);
   const [newColorName, setNewColorName] = useState("");
   const [adjustmentSelections, setAdjustmentSelections] = useState<Record<string, { scope: "INVOICE" | "ITEMS"; itemIndexes: number[] }>>({});
@@ -1698,7 +1697,6 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                           <button
                             type="button"
                             aria-label={`Select colors for item ${index + 1}`}
-                            ref={(element) => { colorTriggerRefs.current[index] = element; }}
                             onClick={() => toggleColorSelector(index)}
                             aria-expanded={openColorSelector === index}
                             style={{
