@@ -158,7 +158,10 @@ export async function renewBusinessSubscription(req: Request, res: Response) {
     return;
   }
 
-  const input = createSubscriptionSchema.parse(req.body);
+  const input = z.object({
+    plan: z.enum(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]),
+    startsAt: z.coerce.date().optional(),
+  }).parse(req.body);
 
   res.status(200).json(
     await renewPlatformBusinessSubscription(
