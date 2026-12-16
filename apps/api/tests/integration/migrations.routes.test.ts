@@ -560,7 +560,7 @@ describe("Migrations routes - existing role boundaries", () => {
     recordAuditEvent.mockResolvedValue(undefined);
   });
 
-  it("allows a branch manager with default migrations.view permission to analyze", async () => {
+  it("denies branch managers access to business-wide migration analysis", async () => {
     authAs("BRANCH_MANAGER");
 
     const response = await request(createApp())
@@ -569,8 +569,8 @@ describe("Migrations routes - existing role boundaries", () => {
       .set("Content-Type", "application/octet-stream")
       .send(Buffer.from("backup"));
 
-    expect(response.status).toBe(201);
-    expect(analyzeMigrationSource).toHaveBeenCalledOnce();
+    expect(response.status).toBe(403);
+    expect(analyzeMigrationSource).not.toHaveBeenCalled();
   });
 
   it("allows a user with migrations.view permission to export without a password", async () => {
