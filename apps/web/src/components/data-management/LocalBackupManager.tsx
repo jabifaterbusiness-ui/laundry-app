@@ -42,16 +42,16 @@ function backupFilename() {
   return `LaundryAngel_Backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-${Date.now()}.laundry-backup`;
 }
 
-function scheduleStorageKey(businessId: string) {
-  return `laundryangel.localBackupSchedules.${businessId}`;
+function scheduleStorageKey(businessId: string, branchId: string) {
+  return `laundryangel.localBackupSchedules.${businessId}.${branchId}`;
 }
 
-function folderStorageKey(businessId: string) {
-  return `laundryangel.localBackupFolder.${businessId}`;
+function folderStorageKey(businessId: string, branchId: string) {
+  return `laundryangel.localBackupFolder.${businessId}.${branchId}`;
 }
 
-function historyStorageKey(businessId: string) {
-  return `laundryangel.localBackupHistory.${businessId}`;
+function historyStorageKey(businessId: string, branchId: string) {
+  return `laundryangel.localBackupHistory.${businessId}.${branchId}`;
 }
 
 function openFolderDatabase(): Promise<IDBDatabase> {
@@ -115,6 +115,7 @@ function downloadBackup(blob: Blob) {
 
 export async function createManualLocalBackup(
   businessId: string,
+  branchId: string,
   auth: { accessToken: string | null },
 ): Promise<{ fileName: string; destination: string }> {
   const blob = await exportBackup(auth);
@@ -122,7 +123,7 @@ export async function createManualLocalBackup(
   let destination = "your browser's default Downloads folder";
 
   try {
-    const handle = await readFolderHandle(folderStorageKey(businessId));
+    const handle = await readFolderHandle(folderStorageKey(businessId, branchId));
     const permission = await handle?.queryPermission?.({ mode: "readwrite" });
     if (handle && permission === "granted") {
       fileName = await writeBackupToFolder(handle, blob);
@@ -137,7 +138,7 @@ export async function createManualLocalBackup(
   }
 
   try {
-    const key = historyStorageKey(businessId);
+    const key = historyStorageKey(businessId, branchId);
     const history = readHistory(key);
     const entry: LocalBackupHistory = {
       id: `manual-${Date.now()}`,
@@ -191,13 +192,15 @@ function isScheduleDue(schedule: LocalBackupSchedule, now: Date) {
 export function LocalBackupManager() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
+  const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const businessId = user?.businessId ?? user?.id ?? "default";
-  const scheduleKey = useMemo(() => scheduleStorageKey(businessId), [businessId]);
-  const folderKey = useMemo(() => folderStorageKey(businessId), [businessId]);
-  const historyKey = useMemo(() => historyStorageKey(businessId), [businessId]);
+  const branchScopeId = activeBranchId ?? "unselected";
+  const scheduleKey = useMemo(() => scheduleStorageKey(businessId, branchScopeId), [businessId, branchScopeId]);
+  const folderKey = useMemo(() => folderStorageKey(businessId, branchScopeId), [businessId, branchScopeId]);
+  const historyKey = useMemo(() => historyStorageKey(businessId, branchScopeId), [businessId, branchScopeId]);
   const [folderHandle, setFolderHandle] = useState<LocalDirectoryHandle | null>(null);
-  const [schedules, setSchedules] = useState<LocalBackupSchedule[]>(() => readSchedules(scheduleStorageKey(businessId)));
-  const [history, setHistory] = useState<LocalBackupHistory[]>(() => readHistory(historyStorageKey(businessId)));
+  const [schedules, setSchedules] = useState<LocalBackupSchedule[]>(() => readSchedules(scheduleStorageKey(businessId, branchScopeId)));
+  const [history, setHistory] = useState<LocalBackupHistory[]>(() => readHistory(historyStorageKey(businessId, branchScopeId)));
   const [scheduleDraft, setScheduleDraft] = useState(false);
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");

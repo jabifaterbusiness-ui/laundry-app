@@ -492,6 +492,10 @@ describe("FinancePage", () => {
       }),
     ).toBeInTheDocument();
 
+    expect(await screen.findByRole("heading", { name: "Monthly statement" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Annual statement" })).toBeInTheDocument();
+    expect(document.querySelector(".finance-delivery-schedule-grid")).toBeInTheDocument();
+
     expect(
       await screen.findByRole("checkbox", {
       name: "Automatically send the monthly financial statement",
@@ -590,7 +594,7 @@ describe("FinancePage", () => {
     expect(monthlyWhatsApp).toBeEnabled();
     expect(within(section).queryByRole("checkbox", { name: "Daily WhatsApp" })).not.toBeInTheDocument();
     expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeEnabled();
-    expect(within(section).getByText(/WhatsApp delivery requires a connected business WhatsApp number/i)).toHaveAttribute("role", "note");
+    expect(section.querySelector(".finance-delivery-guidance")).toHaveTextContent(/connect the business WhatsApp number/i);
     await user.click(monthlyWhatsApp);
 
     await user.click(

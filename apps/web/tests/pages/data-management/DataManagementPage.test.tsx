@@ -490,7 +490,7 @@ describe("DataManagementPage authorization", () => {
     render(<MemoryRouter><DataManagementPage /></MemoryRouter>);
 
     expect(
-      screen.getByText(/ask a business manager to grant backup permissions/i),
+      screen.getByText(/available only to the Business Owner/i),
     ).toBeInTheDocument();
   });
 
@@ -539,22 +539,19 @@ describe("DataManagementPage authorization", () => {
     ).toHaveTextContent(/cloud account connected/i);
   });
 
-  it("allows a Branch Manager to manage migration but not backup restore", () => {
+  it("does not expose business-wide backup tools to a Branch Manager", () => {
     mockUser.current = businessUser({
       role: "Laundry Supervisor",
       securityRole: "BRANCH_MANAGER",
-      permissions: ["migrations.view", "migrations.manage"],
+      permissions: ["migrations.view", "migrations.manage", "backups.restore"],
     });
 
     render(<MemoryRouter><DataManagementPage /></MemoryRouter>);
 
-    expect(
-      screen.getByRole("heading", { name: /backup & data migration/i }),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.queryByRole("heading", { name: /restore encrypted backup/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Data Management" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /backup & data migration/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /restore encrypted backup/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/available only to the Business Owner/i)).toBeInTheDocument();
   });
 
   it("restores a current LABK1 backup with the business password and no legacy password", async () => {

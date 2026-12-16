@@ -218,6 +218,8 @@ const platformConfiguration = {
   whatsappMessagingEnabled: true,
   automatedNotificationsEnabled: true,
   offlineSyncEnabled: true,
+  newBusinessFreeAccessValue: 1,
+  newBusinessFreeAccessUnit: "MONTHS" as const,
   version: 1,
   createdAt: "2026-09-15T00:00:00.000Z",
   updatedAt: "2026-09-15T00:00:00.000Z",
@@ -1001,12 +1003,12 @@ describe("PlatformOwnerPage", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "Create Monthly Subscription",
+        name: "Grant monthly",
       }),
     );
 
     expect(window.confirm).toHaveBeenCalledWith(
-      "Create or renew a one-month subscription for Laundry No Subscription?",
+      "Grant Laundry No Subscription one-month subscription access?",
     );
 
     await waitFor(() => {
@@ -1022,6 +1024,55 @@ describe("PlatformOwnerPage", () => {
         "Company subscription created or renewed successfully.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("saves a configured three-week first-use free-access period", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Platform configuration" });
+    await user.clear(screen.getByLabelText("Duration"));
+    await user.type(screen.getByLabelText("Duration"), "3");
+    await user.selectOptions(screen.getByLabelText("Unit"), "WEEKS");
+    await user.click(screen.getByRole("button", { name: "Save free-access period" }));
+
+    await waitFor(() => {
+      expect(mockedUpdateConfiguration).toHaveBeenCalledWith({
+        newBusinessFreeAccessValue: 3,
+        newBusinessFreeAccessUnit: "WEEKS",
+        expectedVersion: 1,
+      }, "platform-token");
+    });
+  });
+
+  it("offers daily, weekly, and yearly instant subscription grants", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mockedRenewSubscription.mockResolvedValue({
+      id: "sub-admin-grant",
+      plan: "DAILY",
+      status: "ACTIVE",
+      startsAt: "2026-12-16T00:00:00.000Z",
+      endsAt: "2026-12-17T00:00:00.000Z",
+    } as never);
+
+    renderPage();
+    await screen.findByText("Laundry A");
+
+    for (const [label, plan] of [
+      ["Grant daily", "DAILY"],
+      ["Grant weekly", "WEEKLY"],
+      ["Grant yearly", "YEARLY"],
+    ] as const) {
+      await user.click(screen.getByRole("button", { name: label }));
+      await waitFor(() => {
+        expect(mockedRenewSubscription).toHaveBeenLastCalledWith(
+          "biz-A",
+          plan,
+          "platform-token",
+        );
+      });
+    }
   });
 
   it("cancels a company subscription immediately after confirmation and reason", async () => {

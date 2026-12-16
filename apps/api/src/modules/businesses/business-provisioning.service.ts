@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { hashPassword } from "../auth/auth.service.js";
 import { createBusinessPaymentIdentity } from "../payments/business-payment-identity.service.js";
 import { ensureDefaultColors } from "../colors/colors.service.js";
+import { addCalendarDuration } from "../subscriptions/subscription-duration.js";
 
 export type BusinessProvisioningInput = {
   businessName: string;
@@ -110,15 +111,36 @@ export async function provisionBusiness(
       },
     });
 
+    const platformConfig = await tx.platformConfig.findUnique({
+      where: { id: "00000000-0000-4000-8000-000000000001" },
+      select: {
+        newBusinessFreeAccessValue: true,
+        newBusinessFreeAccessUnit: true,
+      },
+    });
+    const trialValue = platformConfig?.newBusinessFreeAccessValue ?? 1;
+    const trialUnit = platformConfig?.newBusinessFreeAccessUnit ?? "MONTHS";
     const startsAt = new Date();
-    const endsAt = new Date(startsAt);
-    endsAt.setMonth(endsAt.getMonth() + 1);
+    const endsAt = addCalendarDuration(startsAt, trialValue, trialUnit);
 
-    await tx.subscription.create({
+    const subscription = await tx.subscription.create({
       data: {
         businessId: business.id,
         plan: "MONTHLY",
         status: "ACTIVE",
+        isTrial: true,
+        startsAt,
+        endsAt,
+      },
+    });
+
+    await tx.subscriptionPeriod.create({
+      data: {
+        businessId: business.id,
+        subscriptionId: subscription.id,
+        plan: "MONTHLY",
+        status: "ACTIVE",
+        isTrial: true,
         startsAt,
         endsAt,
       },

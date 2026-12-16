@@ -20,7 +20,6 @@ import {
   createPlatformAnnouncement,
   listPlatformAnnouncements,
 } from "./platform.service.js";
-import { createSubscriptionSchema } from "../subscriptions/subscriptions.validation.js";
 import { updatePlatformConfigSchema } from "./platform-config.validation.js";
 import {
   getPlatformConfig,
@@ -158,7 +157,13 @@ export async function renewBusinessSubscription(req: Request, res: Response) {
     return;
   }
 
-  const input = createSubscriptionSchema.parse(req.body);
+  const parsedInput = z.object({
+    plan: z.enum(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]),
+    startsAt: z.coerce.date().optional(),
+  }).parse(req.body);
+  const input = parsedInput.startsAt === undefined
+    ? { plan: parsedInput.plan }
+    : { plan: parsedInput.plan, startsAt: parsedInput.startsAt };
 
   res.status(200).json(
     await renewPlatformBusinessSubscription(

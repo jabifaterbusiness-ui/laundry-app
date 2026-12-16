@@ -7,6 +7,8 @@ export const updatePlatformConfigSchema = z
     whatsappMessagingEnabled: z.boolean().optional(),
     automatedNotificationsEnabled: z.boolean().optional(),
     offlineSyncEnabled: z.boolean().optional(),
+    newBusinessFreeAccessValue: z.number().int().min(1).max(520).optional(),
+    newBusinessFreeAccessUnit: z.enum(["WEEKS", "MONTHS", "YEARS"]).optional(),
     expectedVersion: z.number().int().positive().optional(),
   })
   .refine(

@@ -11,6 +11,8 @@ export type PlatformConfig = {
   whatsappMessagingEnabled: boolean;
   automatedNotificationsEnabled: boolean;
   offlineSyncEnabled: boolean;
+  newBusinessFreeAccessValue: number;
+  newBusinessFreeAccessUnit: "WEEKS" | "MONTHS" | "YEARS";
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -22,6 +24,8 @@ export type UpdatePlatformConfigInput = {
   whatsappMessagingEnabled?: boolean | undefined;
   automatedNotificationsEnabled?: boolean | undefined;
   offlineSyncEnabled?: boolean | undefined;
+  newBusinessFreeAccessValue?: number | undefined;
+  newBusinessFreeAccessUnit?: "WEEKS" | "MONTHS" | "YEARS" | undefined;
   expectedVersion?: number | undefined;
 };
 
@@ -56,6 +60,21 @@ export async function updatePlatformConfig(
     );
   }
 
+  const effectiveTrialValue =
+    input.newBusinessFreeAccessValue ?? current.newBusinessFreeAccessValue;
+  const effectiveTrialUnit =
+    input.newBusinessFreeAccessUnit ?? current.newBusinessFreeAccessUnit;
+  const maximumTrialValue =
+    effectiveTrialUnit === "WEEKS" ? 520 :
+    effectiveTrialUnit === "MONTHS" ? 120 : 10;
+
+  if (effectiveTrialValue > maximumTrialValue) {
+    throw new AppError(
+      `Free-access duration cannot exceed ${maximumTrialValue} ${effectiveTrialUnit.toLowerCase()}.`,
+      422,
+    );
+  }
+
   const updateData = {
     ...(input.allowNewBusinessRegistration !== undefined && {
       allowNewBusinessRegistration: input.allowNewBusinessRegistration,
@@ -71,6 +90,12 @@ export async function updatePlatformConfig(
     }),
     ...(input.offlineSyncEnabled !== undefined && {
       offlineSyncEnabled: input.offlineSyncEnabled,
+    }),
+    ...(input.newBusinessFreeAccessValue !== undefined && {
+      newBusinessFreeAccessValue: input.newBusinessFreeAccessValue,
+    }),
+    ...(input.newBusinessFreeAccessUnit !== undefined && {
+      newBusinessFreeAccessUnit: input.newBusinessFreeAccessUnit,
     }),
     version: current.version + 1,
   };
@@ -120,6 +145,18 @@ export async function updatePlatformConfig(
           offlineSyncEnabled: {
             from: current.offlineSyncEnabled,
             to: updated.offlineSyncEnabled,
+          },
+        }),
+        ...(input.newBusinessFreeAccessValue !== undefined && {
+          newBusinessFreeAccessValue: {
+            from: current.newBusinessFreeAccessValue,
+            to: updated.newBusinessFreeAccessValue,
+          },
+        }),
+        ...(input.newBusinessFreeAccessUnit !== undefined && {
+          newBusinessFreeAccessUnit: {
+            from: current.newBusinessFreeAccessUnit,
+            to: updated.newBusinessFreeAccessUnit,
           },
         }),
       },

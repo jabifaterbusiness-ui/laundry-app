@@ -5154,3 +5154,46 @@ a {
   font-size: 12px;
   font-weight: 600;
 }
+
+
+/* Dashboard order card hierarchy and primary create-order action. */
+.dashboard-kpi-card--orders .dashboard-order-count {
+  margin: 8px 0 0;
+  color: var(--la-supporting-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dashboard-primary-action--create-order {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid var(--la-primary-dark);
+  border-radius: 11px;
+  background: var(--la-primary-dark);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: .055em;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 7px 18px rgba(8, 95, 105, .24);
+}
+
+.dashboard-primary-action--create-order:hover {
+  background: var(--la-primary);
+  border-color: var(--la-primary);
+  color: #fff;
+  box-shadow: 0 9px 22px rgba(8, 95, 105, .3);
+}
+
+.dashboard-primary-action--create-order:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, .35);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .dashboard-primary-action--create-order {
+    width: 100%;
+    min-height: 50px;
+  }
+}

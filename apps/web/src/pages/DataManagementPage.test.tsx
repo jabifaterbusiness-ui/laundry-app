@@ -68,6 +68,26 @@ describe("DataManagementPage backup workflows", () => {
     vi.restoreAllMocks();
   });
 
+  it("does not expose business-wide backup tools to branch managers", async () => {
+    mockUser.securityRole = "BRANCH_MANAGER";
+    mockUser.permissions = [
+      "migrations.view",
+      "migrations.manage",
+      "backups.restore",
+      "backups.history.view",
+      "backups.connections.view",
+    ];
+
+    renderPage();
+
+    expect(screen.queryByRole("button", { name: /Create local backup/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Instant Local Backup/ })).not.toBeInTheDocument();
+    expect(mockedExport).not.toHaveBeenCalled();
+
+    mockUser.securityRole = "BUSINESS_OWNER";
+    mockUser.permissions = ["migrations.view", "migrations.manage", "backups.restore"];
+  });
+
   it("creates a local encrypted backup using the current access token", async () => {
     mockedExport.mockRejectedValueOnce(new Error("Backup export failed"));
 

@@ -7,6 +7,7 @@ export type SubscriptionPeriodView = {
   id: string;
   plan: SubscriptionPlan;
   status: "ACTIVE" | "QUEUED" | "EXPIRED" | "CANCELLED";
+  isTrial: boolean;
   startsAt: Date;
   endsAt: Date;
 };
@@ -16,6 +17,7 @@ export type ResolvedSubscription = {
   businessId: string;
   plan: SubscriptionPlan;
   status: "ACTIVE" | "EXPIRED" | "CANCELLED";
+  isTrial: boolean;
   startsAt: Date;
   endsAt: Date;
   cancelAtPeriodEnd: boolean;
@@ -54,6 +56,7 @@ export async function resolveSubscriptionEntitlement(
         subscriptionId: subscription.id,
         plan: subscription.plan,
         status,
+        isTrial: subscription.isTrial,
         startsAt: subscription.startsAt,
         endsAt: subscription.endsAt,
       },
@@ -149,6 +152,7 @@ export async function resolveSubscriptionEntitlement(
   const nextPlan = active?.plan ?? firstEntitlement?.plan ?? subscription.plan;
   const nextEndsAt = finalEnd ?? subscription.endsAt;
   const nextCurrentPeriodEndsAt = active?.endsAt ?? null;
+  const nextIsTrial = active?.isTrial ?? firstEntitlement?.isTrial ?? false;
 
   const needsUpdate =
     subscription.status !== nextStatus ||
@@ -157,6 +161,7 @@ export async function resolveSubscriptionEntitlement(
     (subscription.currentPeriodEndsAt?.getTime() ?? null) !==
       (nextCurrentPeriodEndsAt?.getTime() ?? null) ||
     subscription.plan !== nextPlan ||
+    subscription.isTrial !== nextIsTrial ||
     (nextStatus === "CANCELLED" && !subscription.cancelledAt);
 
   if (needsUpdate) {
@@ -168,6 +173,7 @@ export async function resolveSubscriptionEntitlement(
         endsAt: nextEndsAt,
         currentPeriodEndsAt: nextCurrentPeriodEndsAt,
         plan: nextPlan,
+        isTrial: nextIsTrial,
         ...(nextStatus === "CANCELLED"
           ? { cancelledAt: subscription.cancelledAt ?? nextEndsAt }
           : {}),
@@ -181,6 +187,7 @@ export async function resolveSubscriptionEntitlement(
       id: period.id,
       plan: period.plan,
       status: period.status,
+      isTrial: period.isTrial,
       startsAt: period.startsAt,
       endsAt: period.endsAt,
     })),
@@ -242,6 +249,7 @@ export async function prepareSubscriptionPeriod(
           cancelAtPeriodEnd: false,
           cancelledAt: null,
           cancellationReason: null,
+          isTrial: currentPeriod?.isTrial ?? firstQueued?.isTrial ?? false,
         },
       })
     : await tx.subscription.create({
@@ -253,6 +261,7 @@ export async function prepareSubscriptionPeriod(
           endsAt,
           currentPeriodEndsAt: periodStatus === "ACTIVE" ? endsAt : null,
           cancelAtPeriodEnd: false,
+          isTrial: false,
         },
       });
 
@@ -263,6 +272,7 @@ export async function prepareSubscriptionPeriod(
       subscriptionId: subscription.id,
       plan,
       status: periodStatus,
+      isTrial: false,
       startsAt,
       endsAt,
     } as const,

@@ -210,8 +210,8 @@ export function PlatformOwnerPage() {
   });
 
   const subscriptionMutation = useMutation({
-    mutationFn: async (businessId: string) =>
-      renewPlatformBusinessSubscription(businessId, "MONTHLY", accessToken),
+    mutationFn: async ({ businessId, plan }: { businessId: string; plan: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY" }) =>
+      renewPlatformBusinessSubscription(businessId, plan, accessToken),
     onMutate: () => {
       setSubscriptionFeedback(null);
     },
@@ -648,16 +648,19 @@ const subscriptionPriceDeleteMutation = useMutation({
     statusMutation.mutate({ businessId, isActive });
   };
 
-  const handleSubscriptionRenewal = (businessId: string, businessName: string) => {
-    if (
-      !window.confirm(
-        `Create or renew a one-month subscription for ${businessName}?`,
-      )
-    ) {
-      return;
-    }
-
-    subscriptionMutation.mutate(businessId);
+  const handleSubscriptionRenewal = (
+    businessId: string,
+    businessName: string,
+    plan: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY",
+  ) => {
+    const labels = {
+      DAILY: "one-day",
+      WEEKLY: "one-week",
+      MONTHLY: "one-month",
+      YEARLY: "one-year",
+    } as const;
+    if (!window.confirm(`Grant ${businessName} ${labels[plan]} subscription access?`)) return;
+    subscriptionMutation.mutate({ businessId, plan });
   };
 
 
@@ -1566,26 +1569,24 @@ const subscriptionPriceDeleteMutation = useMutation({
                         </>
                       ) : null}
 
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        disabled={
-                          statusMutation.isPending ||
-                          subscriptionMutation.isPending
-                        }
-                        onClick={() =>
-                          handleSubscriptionRenewal(
-                            business.id,
-                            business.name,
-                          )
-                        }
-                      >
-                        {subscriptionMutation.isPending
-                          ? "Updating..."
-                          : business.subscription
-                            ? "Renew Monthly"
-                            : "Create Monthly Subscription"}
-                      </button>
+                      <div className="platform-admin-grant-actions" aria-label={`Instant subscription access for ${business.name}`}>
+                        {([
+                          ["DAILY", "Grant daily"],
+                          ["WEEKLY", "Grant weekly"],
+                          ["MONTHLY", business.subscription ? "Renew monthly" : "Grant monthly"],
+                          ["YEARLY", "Grant yearly"],
+                        ] as const).map(([plan, label]) => (
+                          <button
+                            key={plan}
+                            type="button"
+                            className="button button-secondary"
+                            disabled={statusMutation.isPending || subscriptionMutation.isPending}
+                            onClick={() => handleSubscriptionRenewal(business.id, business.name, plan)}
+                          >
+                            {subscriptionMutation.isPending ? "Updating..." : label}
+                          </button>
+                        ))}
+                      </div>
                       {business.suspendedUntil && new Date(business.suspendedUntil) > new Date() ? (
                         <button type="button" className="button button-secondary" disabled={clearSuspensionMutation.isPending} onClick={() => { if (window.confirm("Lift the timed suspension for " + business.name + "?")) clearSuspensionMutation.mutate(business.id); }}>
                           Lift timed suspension
@@ -2482,6 +2483,58 @@ const subscriptionPriceDeleteMutation = useMutation({
             </div>
           ) : configurationQuery.data ? (
             <>
+              <section className="platform-trial-settings" aria-labelledby="platform-trial-settings-heading">
+                <div>
+                  <h3 id="platform-trial-settings-heading">New company free-access period</h3>
+                  <p>Set the exact initial access period for companies registering from now on. Existing companies and subscriptions are not changed.</p>
+                </div>
+                <form
+                  key={configurationQuery.data.version}
+                  className="platform-trial-settings-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = new FormData(event.currentTarget);
+                    const value = Number(form.get("newBusinessFreeAccessValue"));
+                    const unit = String(form.get("newBusinessFreeAccessUnit"));
+                    if (!Number.isSafeInteger(value) || value < 1 || value > (unit === "WEEKS" ? 520 : unit === "MONTHS" ? 120 : 10)) {
+                      setConfigurationFeedback("Enter a valid whole-number free-access period.");
+                      return;
+                    }
+                    const configuration = configurationQuery.data;
+                    if (!configuration) return;
+                    updatePlatformConfiguration({
+                      newBusinessFreeAccessValue: value,
+                      newBusinessFreeAccessUnit: unit as "WEEKS" | "MONTHS" | "YEARS",
+                      expectedVersion: configuration.version,
+                    }, accessToken).then(async () => {
+                      setConfigurationFeedback("New-company free-access period saved.");
+                      await configurationQuery.refetch();
+                    }).catch((error: unknown) => {
+                      setConfigurationFeedback(error instanceof Error ? error.message : "Unable to save the free-access period.");
+                    });
+                  }}
+                >
+                  <label>
+                    <span>Duration</span>
+                    <input
+                      name="newBusinessFreeAccessValue"
+                      type="number"
+                      min="1"
+                      defaultValue={configurationQuery.data.newBusinessFreeAccessValue}
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Unit</span>
+                    <select name="newBusinessFreeAccessUnit" defaultValue={configurationQuery.data.newBusinessFreeAccessUnit}>
+                      <option value="WEEKS">Weeks</option>
+                      <option value="MONTHS">Months</option>
+                      <option value="YEARS">Years</option>
+                    </select>
+                  </label>
+                  <button type="submit" className="button button-primary">Save free-access period</button>
+                </form>
+              </section>
               <div className="platform-config-list">
                 {(
                   [

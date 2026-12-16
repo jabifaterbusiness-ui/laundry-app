@@ -1,0 +1,229 @@
+.finance-delivery-section {
+  overflow: hidden;
+}
+
+.finance-delivery-section > h2 {
+  margin-bottom: 8px;
+  color: var(--la-heading, #12343b);
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  font-weight: 850;
+  letter-spacing: -.025em;
+}
+
+.finance-delivery-guidance {
+  display: grid;
+  gap: 5px;
+  margin: 16px 0 20px;
+  padding: 15px 18px;
+  border: 1px solid #b9d9e3;
+  border-left: 4px solid #087f8c;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #effbfc 0%, #f8fcfd 100%);
+  color: #23464d;
+}
+
+.finance-delivery-guidance strong {
+  color: #075c66;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.finance-delivery-guidance p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.finance-delivery-form {
+  display: grid;
+  gap: 18px;
+}
+
+.finance-delivery-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+}
+
+.finance-delivery-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid #dce7eb;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #fff 0%, #f8fbfc 100%);
+  box-shadow: 0 5px 18px rgba(16, 52, 61, .055);
+}
+
+.finance-delivery-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e4edf0;
+}
+
+.finance-delivery-step {
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #e0f2f1;
+  color: #086b68;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.finance-delivery-card-heading h3 {
+  margin: 0 0 5px;
+  color: #163b43;
+  font-size: 1.08rem;
+  font-weight: 850;
+}
+
+.finance-delivery-card-heading p {
+  margin: 0;
+  color: #60777d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.finance-delivery-card > p {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: #405c63;
+  font-size: 13px;
+}
+
+.finance-delivery-card > p label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.finance-delivery-card input[type="number"] {
+  width: 88px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #cbd9de;
+  border-radius: 9px;
+  background: #fff;
+  color: #173d45;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.finance-delivery-card input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #087f8c;
+}
+
+.finance-delivery-card fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin: auto 0 0;
+  padding: 13px 15px;
+  border: 1px solid #dce7eb;
+  border-radius: 12px;
+  background: #f2f8f9;
+}
+
+.finance-delivery-card fieldset legend {
+  padding: 0 6px;
+  color: #36575e;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.finance-delivery-card fieldset p {
+  margin: 0;
+}
+
+.finance-delivery-card fieldset label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #284b53;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.finance-delivery-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.finance-delivery-save {
+  min-height: 46px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 10px;
+  background: #087f8c;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 850;
+  letter-spacing: .01em;
+  box-shadow: 0 6px 16px rgba(8, 127, 140, .2);
+  cursor: pointer;
+}
+
+.finance-delivery-save:hover:not(:disabled) {
+  background: #066873;
+}
+
+.finance-delivery-save:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.finance-delivery-feedback {
+  margin: 0;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: #edf8f2;
+  color: #17613c;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .finance-delivery-schedule-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .finance-delivery-card {
+    padding: 15px;
+  }
+
+  .finance-delivery-card > p {
+    align-items: stretch;
+  }
+
+  .finance-delivery-card > p label {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .finance-delivery-actions {
+    justify-content: stretch;
+  }
+
+  .finance-delivery-save {
+    width: 100%;
+  }
+}

@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/app.js";
 import { prisma } from "../../src/lib/prisma.js";
+import { getBusinessSubscription } from "../../src/modules/subscriptions/subscriptions.service.js";
+
+vi.mock("../../src/modules/subscriptions/subscriptions.service.js", () => ({
+  getBusinessSubscription: vi.fn(),
+}));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
@@ -66,6 +71,7 @@ vi.mock("../../src/modules/auth/auth.middleware.js", () => ({
 }));
 
 const app = createApp();
+const getBusinessSubscriptionMock = vi.mocked(getBusinessSubscription);
 
 const findUnique = vi.mocked(prisma.subscription.findUnique);
 const update = vi.mocked(prisma.subscription.update);
@@ -108,7 +114,7 @@ beforeEach(() => {
 
 describe("subscriptions routes", () => {
   it("returns the authenticated business subscription", async () => {
-    const subscription = {
+    getBusinessSubscriptionMock.mockResolvedValue({
       id: "sub-1",
       businessId: "biz-A",
       plan: "MONTHLY",
@@ -116,12 +122,9 @@ describe("subscriptions routes", () => {
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
       endsAt: new Date("2027-10-01T00:00:00.000Z"),
       currentPeriodEndsAt: new Date("2027-10-01T00:00:00.000Z"),
-    };
-
-    findUnique.mockResolvedValue(subscription as never);
-    businessFindUnique.mockResolvedValue({
-      timezone: "Africa/Lagos",
+      queuedPeriods: [],
     } as never);
+    businessFindUnique.mockResolvedValue({ timezone: "Africa/Lagos" } as never);
 
     const response = await request(app)
       .get("/api/v1/subscriptions")
@@ -129,9 +132,8 @@ describe("subscriptions routes", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.businessId).toBe("biz-A");
-    expect(findUnique).toHaveBeenCalledWith({
-      where: { businessId: "biz-A" },
-    });
+    expect(response.body.businessTimezone).toBe("Africa/Lagos");
+    expect(getBusinessSubscriptionMock).toHaveBeenCalledWith("biz-A");
   });
 
   it("returns subscription prices for the authenticated business owner", async () => {

@@ -28,6 +28,7 @@ export function DataManagementPage() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const { requestSensitiveAuthorization } = useSensitiveAuthorization();
   const user = useAuthStore((s) => s.user);
+  const activeBranchId = useAuthStore((s) => s.activeBranchId);
   const securityRole = user?.securityRole;
   const [migrationFile, setMigrationFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<MigrationAnalysisResponse | null>(null);
@@ -149,29 +150,33 @@ export function DataManagementPage() {
     };
   }, [accessToken, jobIdFromUrl]);
 
-  const canExport = hasPermission(user, "migrations.view");
-  const canRestore = hasPermission(user, "migrations.manage");
+  // Current backup artifacts and cloud history are business-wide, not branch-scoped.
+  // Do not expose them to a branch manager until a genuinely branch-scoped backup
+  // format and explicit owner-branch sharing workflow exists.
+  const isBusinessOwner = securityRole === "BUSINESS_OWNER";
+  const canExport = isBusinessOwner && hasPermission(user, "migrations.view");
+  const canRestore = isBusinessOwner && hasPermission(user, "migrations.manage");
   const canImport =
     hasPermission(user, "migrations.view") &&
     hasPermission(user, "migrations.manage") &&
     securityRole === "BUSINESS_OWNER";
   const canManage = canExport || canRestore || canImport;
 
-  const canViewConnections = hasPermission(user, "backups.connections.view");
-  const canManageConnections = hasPermission(user, "backups.connections.manage");
-  const canVerifyConnections = hasPermission(user, "backups.connections.verify");
-  const canViewHistory = hasPermission(user, "backups.history.view");
-  const canViewSchedules = hasPermission(user, "backups.schedules.view");
-  const canManageSchedules = hasPermission(user, "backups.schedules.manage");
-  const canRunBackup = hasPermission(user, "backups.run");
-  const canViewBackupSettings = hasPermission(user, "backups.settings.view");
-  const canManageBackupSettings = hasPermission(user, "backups.settings.manage");
+  const canViewConnections = isBusinessOwner && hasPermission(user, "backups.connections.view");
+  const canManageConnections = isBusinessOwner && hasPermission(user, "backups.connections.manage");
+  const canVerifyConnections = isBusinessOwner && hasPermission(user, "backups.connections.verify");
+  const canViewHistory = isBusinessOwner && hasPermission(user, "backups.history.view");
+  const canViewSchedules = isBusinessOwner && hasPermission(user, "backups.schedules.view");
+  const canManageSchedules = isBusinessOwner && hasPermission(user, "backups.schedules.manage");
+  const canRunBackup = isBusinessOwner && hasPermission(user, "backups.run");
+  const canViewBackupSettings = isBusinessOwner && hasPermission(user, "backups.settings.view");
+  const canManageBackupSettings = isBusinessOwner && hasPermission(user, "backups.settings.manage");
   const canReadConnections = canViewConnections || canManageConnections || canVerifyConnections || canRunBackup || canViewSchedules || canManageSchedules || canViewBackupSettings || canManageBackupSettings;
   const canReadCloudData = canReadConnections || canViewHistory || canViewSchedules || canManageSchedules || canViewBackupSettings || canManageBackupSettings;
   const canManageCloud = canManageConnections || canManageSchedules || canRunBackup || canManageBackupSettings || canVerifyConnections;
-  const canRestoreBackup = hasPermission(user, "backups.restore");
-  const canReviewRestorePassword = hasPermission(user, "backups.restore_password.view");
-  const canChangeRestorePassword = hasPermission(user, "backups.restore_password.manage");
+  const canRestoreBackup = isBusinessOwner && hasPermission(user, "backups.restore");
+  const canReviewRestorePassword = isBusinessOwner && hasPermission(user, "backups.restore_password.view");
+  const canChangeRestorePassword = isBusinessOwner && hasPermission(user, "backups.restore_password.manage");
 
   async function refreshCloudData() {
     if (!accessToken) return;
@@ -756,7 +761,7 @@ export function DataManagementPage() {
     }
   }
 
-  if (!canManage && !canReadCloudData && !canRestoreBackup && !canReviewRestorePassword && !canChangeRestorePassword) return <main><h1>Data Management</h1><section className="data-management-cloud" aria-labelledby="cloud-backup-heading"><h2 id="cloud-backup-heading">Cloud backups</h2><p>Ask a business manager to grant backup permissions to access connection details and backup history.</p></section></main>;
+  if (!canManage && !canReadCloudData && !canRestoreBackup && !canReviewRestorePassword && !canChangeRestorePassword) return <main><h1>Data Management</h1><section className="data-management-cloud" aria-labelledby="cloud-backup-heading"><h2 id="cloud-backup-heading">Cloud backups</h2><p>Business-wide backup files and history are available only to the Business Owner. Branch-specific backup access is not enabled.</p></section></main>;
 
   return (
     <main className="data-management">
@@ -851,7 +856,7 @@ export function DataManagementPage() {
         </article>}
 
         {canExport && (
-          <LocalBackupManager key={user?.businessId ?? user?.id ?? "default"} />
+          <LocalBackupManager key={`${user?.businessId ?? user?.id ?? "default"}:${activeBranchId ?? "unselected"}`} />
         )}
 
         {canRestoreBackup && (
