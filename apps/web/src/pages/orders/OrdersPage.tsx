@@ -286,6 +286,9 @@ useEffect(() => {
 
   const [page, setPage] = useState(1);
   const [orderSearch, setOrderSearch] = useState("");
+  const [orderMonth, setOrderMonth] = useState("");
+  const [orderFrom, setOrderFrom] = useState("");
+  const [orderTo, setOrderTo] = useState("");
   const [openFolder, setOpenFolder] = useState<
     | "received"
     | "outstanding"
@@ -1524,7 +1527,14 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     });
   }, [allOrders, hasDailyReportFilter, reportFrom, reportTo, reportMetric]);
 
-  const folderOrders = hasDailyReportFilter ? reportScopedOrders : allOrders;
+  const folderOrders = useMemo(() => {
+    const source = hasDailyReportFilter ? reportScopedOrders : allOrders;
+    if (!orderFrom && !orderTo) return source;
+    return source.filter((order) => {
+      const date = order.createdAt.slice(0, 10);
+      return (!orderFrom || date >= orderFrom) && (!orderTo || date <= orderTo);
+    });
+  }, [hasDailyReportFilter, reportScopedOrders, allOrders, orderFrom, orderTo]);
 
   const receivedOrders = folderOrders.filter((order) => order.status === "RECEIVED");
   const outstandingOrders = folderOrders.filter((order) => order.status === "RECEIVED" || order.status === "IN_PROGRESS");
@@ -2247,6 +2257,30 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           </button>
         </div>
       ) : null}
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 10, margin: "12px 0" }} aria-label="Filter received orders by date">
+        <label>Month
+          <input type="month" aria-label="Orders month" value={orderMonth} onChange={(event) => {
+            const value = event.target.value;
+            setOrderMonth(value);
+            if (value) {
+              const [year, month] = value.split("-").map(Number);
+              const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+              setOrderFrom(`${value}-01`);
+              setOrderTo(`${value}-${String(lastDay).padStart(2, "0")}`);
+            } else { setOrderFrom(""); setOrderTo(""); }
+            setPage(1);
+          }} />
+        </label>
+        <label>From
+          <input type="date" aria-label="Orders date from" value={orderFrom} max={orderTo || undefined} onChange={(event) => { setOrderMonth(""); setOrderFrom(event.target.value); setPage(1); }} />
+        </label>
+        <label>To
+          <input type="date" aria-label="Orders date to" value={orderTo} min={orderFrom || undefined} onChange={(event) => { setOrderMonth(""); setOrderTo(event.target.value); setPage(1); }} />
+        </label>
+        {(orderFrom || orderTo) && <button type="button" onClick={() => { setOrderMonth(""); setOrderFrom(""); setOrderTo(""); setPage(1); }}>Clear dates</button>}
+      </div>
+      <p role="status">{receivedOrders.length.toLocaleString()} received order(s) · Total value {formatMoney(receivedOrders.reduce((sum, order) => sum + order.orderTotal, 0))}</p>
 
       {hasDailyReportFilter && reportDate ? (
         <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "12px 0", padding: 12, borderRadius: 10, background: "#fdf2f8", color: "#831843" }}>
