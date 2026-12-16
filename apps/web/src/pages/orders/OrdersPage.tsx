@@ -346,6 +346,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
   );
   const [colorSelectorSearch, setColorSelectorSearch] = useState("");
   const [colorSelectorLineIndex, setColorSelectorLineIndex] = useState(0);
+  const colorTriggerRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [newColorName, setNewColorName] = useState("");
   const [adjustmentSelections, setAdjustmentSelections] = useState<Record<string, { scope: "INVOICE" | "ITEMS"; itemIndexes: number[] }>>({});
   const [selectedTaxRuleIds, setSelectedTaxRuleIds] = useState<string[]>([]);
@@ -1257,10 +1258,16 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     });
   }
 
+  function closeColorSelector() {
+    const lineIndex = colorSelectorLineIndex;
+    setOpenColorSelector(null);
+    setColorSelectorSearch("");
+    window.setTimeout(() => colorTriggerRefs.current[lineIndex]?.focus(), 0);
+  }
+
   function toggleColorSelector(index: number) {
     if (openColorSelector === index) {
-      setOpenColorSelector(null);
-      setColorSelectorSearch("");
+      closeColorSelector();
       return;
     }
 
@@ -1300,6 +1307,11 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
   function submitOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (createMutation.isPending || editMutation.isPending) return;
+    if (openColorSelector !== null) {
+      closeColorSelector();
+      return;
+    }
     setFormError(null);
 
     if (!activeWorkspaceId || !formCustomerId) {
@@ -1676,6 +1688,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                           <button
                             type="button"
                             aria-label={`Select colors for item ${index + 1}`}
+                            ref={(element) => { colorTriggerRefs.current[index] = element; }}
                             onClick={() => toggleColorSelector(index)}
                             aria-expanded={openColorSelector === index}
                             style={{
@@ -1709,6 +1722,24 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                             <div
                               role="dialog"
                               aria-label={`Colour selector for item ${index + 1}`}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  closeColorSelector();
+                                  return;
+                                }
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                  const visible = colors.filter((color) => color.name.toLowerCase().includes(colorSelectorSearch.trim().toLowerCase()));
+                                  if (visible.length === 0) return;
+                                  event.preventDefault();
+                                  const current = Number((event.target as HTMLElement).getAttribute("data-color-option-index"));
+                                  const next = Number.isInteger(current) && current >= 0
+                                    ? (current + (event.key === "ArrowDown" ? 1 : visible.length - 1)) % visible.length
+                                    : event.key === "ArrowDown" ? 0 : visible.length - 1;
+                                  const option = event.currentTarget.querySelector<HTMLElement>(`[data-color-option-index="${next}"]`);
+                                  option?.focus();
+                                }
+                              }}
                               style={{
                                 position: "absolute",
                                 top: "calc(100% + 6px)",
@@ -1763,7 +1794,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                                           .toLowerCase(),
                                       ),
                                   )
-                                  .map((color) => {
+                                  .map((color, colorIndex) => {
                                     const checked = (
                                       line.colors ?? []
                                     ).includes(color.name);
@@ -1781,6 +1812,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                                       >
                                         <input
                                           type="checkbox"
+                                          data-color-option-index={colorIndex}
                                           checked={checked}
                                           onChange={() =>
                                             toggleColor(
@@ -1866,9 +1898,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  toggleColorSelector(index)
-                                }
+                                onClick={closeColorSelector}
                                 style={{
                                   width: "100%",
                                   marginTop: 10,
