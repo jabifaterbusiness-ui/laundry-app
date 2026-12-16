@@ -29,6 +29,7 @@ import { listUsers } from "../../lib/users-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 import { getBusinessBranding, type BusinessBranding } from "../../lib/businesses-api.js";
 import { downloadExcelXml } from "../../lib/table-export.js";
+import "./FinancePage.css";
 
 function dateInputValue(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -888,8 +889,13 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
 
           {deliveryConfig && (
             <>
-              <p role="note">WhatsApp delivery requires a connected business WhatsApp number, an approved staff-report template selected under Communications, and recorded consent for each recipient.</p>
+              <div className="finance-delivery-guidance" role="note">
+                <strong>WhatsApp delivery requirements</strong>
+                <p>Connect the business WhatsApp number, select an approved staff-report template under Communications, and record consent for every recipient.</p>
+                <p>All delivery times use the business timezone.</p>
+              </div>
               <form
+                className="finance-delivery-form"
                 onSubmit={(event) => {
                   event.preventDefault();
 
@@ -928,6 +934,15 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   deliveryConfigMutation.mutate();
                 }}
               >
+                <div className="finance-delivery-schedule-grid">
+                  <section className="finance-delivery-card" aria-labelledby="monthly-statement-delivery-heading">
+                    <div className="finance-delivery-card-heading">
+                      <span className="finance-delivery-step" aria-hidden="true">01</span>
+                      <div>
+                        <h3 id="monthly-statement-delivery-heading">Monthly statement</h3>
+                        <p>Send the previous calendar month to enabled recipients on your chosen day and time.</p>
+                      </div>
+                    </div>
                 <p>
                   <label>
                     <input
@@ -1026,10 +1041,15 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     </label>
                   </p>
                 </fieldset>
-
-                <hr />
-
-                <h3>Annual financial statement delivery</h3>
+                  </section>
+                  <section className="finance-delivery-card" aria-labelledby="annual-statement-delivery-heading">
+                    <div className="finance-delivery-card-heading">
+                      <span className="finance-delivery-step" aria-hidden="true">02</span>
+                      <div>
+                        <h3 id="annual-statement-delivery-heading">Annual statement</h3>
+                        <p>Send the previous calendar year’s statement across all branches at your chosen local business date and time.</p>
+                      </div>
+                    </div>
                 <p>
                   <label>
                     <input
@@ -1092,9 +1112,13 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     </label>
                   </p>
                 </fieldset>
+                  </section>
+                </div>
 
+                <div className="finance-delivery-actions">
                 {canManageReports && (
                   <button
+                    className="finance-delivery-save"
                     type="submit"
                     disabled={deliveryConfigMutation.isPending}
                   >
@@ -1103,9 +1127,10 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                       : "Save delivery settings"}
                   </button>
                 )}
+                </div>
               </form>
 
-              {deliveryMessage && <p role="status">{deliveryMessage}</p>}
+              {deliveryMessage && <p className="finance-delivery-feedback" role="status">{deliveryMessage}</p>}
             </>
           )}
 
