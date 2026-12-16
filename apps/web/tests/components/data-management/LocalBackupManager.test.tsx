@@ -10,8 +10,8 @@ vi.mock("../../../src/lib/data-management-api.js", () => ({
 }));
 
 vi.mock("../../../src/state/auth-store.js", () => ({
-  useAuthStore: (selector: (state: { accessToken: string; user: { businessId: string } }) => unknown) =>
-    selector({ accessToken: "test-token", user: { businessId: "business-1" } }),
+  useAuthStore: (selector: (state: { accessToken: string; activeBranchId: string; user: { businessId: string } }) => unknown) =>
+    selector({ accessToken: "test-token", activeBranchId: "branch-main", user: { businessId: "business-1" } }),
 }));
 
 import { LocalBackupManager } from "../../../src/components/data-management/LocalBackupManager.js";
@@ -41,6 +41,17 @@ describe("LocalBackupManager instant backup feedback", () => {
       expect(screen.getByRole("status").textContent).toContain("Encrypted backup download started.");
     });
     expect(exportBackupMock).toHaveBeenCalledWith({ accessToken: "test-token" });
+  });
+
+  it("stores local backup history under the active branch scope", async () => {
+    render(<LocalBackupManager />);
+
+    fireEvent.click(screen.getByRole("button", { name: "↓ Create local backup" }));
+
+    await waitFor(() => {
+      expect(localStorage.getItem("laundryangel.localBackupHistory.business-1.branch-main")).not.toBeNull();
+    });
+    expect(localStorage.getItem("laundryangel.localBackupHistory.business-1")).toBeNull();
   });
 
   it("shows an error message when instant local backup creation fails", async () => {
