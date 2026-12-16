@@ -830,6 +830,7 @@ describe("QuickOperationLauncher", () => {
     );
 
     await screen.findByRole("option", { name: /INV-00001/ });
+    await screen.findByRole("option", { name: /INV-00001/ });
     fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
@@ -862,6 +863,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
+    await screen.findByRole("option", { name: /INV-00001/ });
     fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
@@ -903,6 +905,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
+    await screen.findByRole("option", { name: /INV-00001/ });
     fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
@@ -936,6 +939,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
+    await screen.findByRole("option", { name: /Detergent/ });
     await screen.findByRole("option", { name: /Detergent/ });
     fireEvent.change(screen.getByLabelText("Inventory item"), {
       target: { value: "item-1" },
@@ -978,6 +982,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
+    await screen.findByRole("option", { name: /Detergent/ });
     fireEvent.change(screen.getByLabelText("Inventory item"), {
       target: { value: "item-1" },
     });
@@ -1021,6 +1026,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
+    await screen.findByRole("option", { name: /#00002/ });
     fireEvent.change(screen.getByLabelText("Order number"), {
       target: { value: "order-2" },
     });
