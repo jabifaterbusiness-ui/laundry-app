@@ -911,11 +911,11 @@ function OrderManagementContent({
           {currentCustomer.email ? ` · ${currentCustomer.email}` : ""}
         </div>
         <p style={{ marginTop: 16 }}>
-          This customer does not have an order open. record a new drop-off / received order or choose another customer.
+          This customer does not have an order open. create a NEW ORDER or choose another customer.
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <button type="button" disabled={!hasPermission(user, "orders.create")} onClick={() => onNewOrder(currentCustomer)}>
-            New Drop-off / Received Order
+            NEW ORDER
           </button>
           <button type="button" disabled={!hasPermission(user, "customers.view")} onClick={onSwitchCustomer}>
             Switch Customer
@@ -953,7 +953,7 @@ function OrderManagementContent({
           <p style={{ margin: 0, fontSize: 13 }}>ORDER MANAGEMENT</p>
           <h2 style={{ margin: "4px 0 8px" }}>
             {mode === "new"
-              ? "New Drop-off / Received Order"
+              ? "NEW ORDER"
               : mode === "edit"
                 ? "Edit Invoice"
                 : `#${order!.orderNumber}`}
@@ -999,7 +999,7 @@ function OrderManagementContent({
           disabled={mode !== "view" || !hasPermission(user, "orders.create")}
           onClick={() => onNewOrder(currentCustomer)}
         >
-          New Drop-off / Received Order
+          NEW ORDER
         </button>
         <button
           type="button"
