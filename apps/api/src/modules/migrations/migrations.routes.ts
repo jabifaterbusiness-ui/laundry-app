@@ -24,13 +24,11 @@ import {
   deleteCloudBackupScheduleController,
 } from "./backup-cloud.controller.js";
 
-const ADMIN_ROLES = ["BUSINESS_OWNER", "BRANCH_MANAGER"] as const;
-
 export const migrationsRouter = Router();
 migrationsRouter.use(requireAuth, requireBusinessContext);
 
-migrationsRouter.post("/jobs/analyze", requireRole(...ADMIN_ROLES), requirePermission("migrations.view"), asyncHandler(analyze));
-migrationsRouter.get("/jobs/:id", requireRole(...ADMIN_ROLES), requirePermission("migrations.view"), asyncHandler(getJob));
+migrationsRouter.post("/jobs/analyze", requireRole("BUSINESS_OWNER"), requirePermission("migrations.view"), asyncHandler(analyze));
+migrationsRouter.get("/jobs/:id", requireRole("BUSINESS_OWNER"), requirePermission("migrations.view"), asyncHandler(getJob));
 migrationsRouter.post("/jobs/:id/import", requireRole("BUSINESS_OWNER"), requirePermission("migrations.manage"), asyncHandler(importJob));
 migrationsRouter.post("/backup/export", requireRole("BUSINESS_OWNER"), requirePermission("migrations.view"), asyncHandler(exportBackup));
 migrationsRouter.post(
