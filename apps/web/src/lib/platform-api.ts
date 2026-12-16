@@ -140,7 +140,7 @@ export interface PlatformConfiguration {
   automatedNotificationsEnabled: boolean;
   offlineSyncEnabled: boolean;
   newBusinessFreeAccessValue: number;
-  newBusinessFreeAccessUnit: "WEEKS" | "MONTHS" | "YEARS";
+  newBusinessFreeAccessUnit: "DAYS" | "WEEKS" | "MONTHS" | "YEARS";
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -153,7 +153,7 @@ export interface UpdatePlatformConfigurationInput {
   automatedNotificationsEnabled?: boolean;
   offlineSyncEnabled?: boolean;
   newBusinessFreeAccessValue?: number;
-  newBusinessFreeAccessUnit?: "WEEKS" | "MONTHS" | "YEARS";
+  newBusinessFreeAccessUnit?: "DAYS" | "WEEKS" | "MONTHS" | "YEARS";
   expectedVersion?: number;
 }
 

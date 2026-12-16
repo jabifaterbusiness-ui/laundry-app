@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./routes/RequireAuth.js";
 import { ChatAlertManager } from "./components/chat/ChatAlertManager.js";
 import { AppShell } from "./components/layout/AppShell.js";
@@ -8,6 +8,7 @@ import { OfflineSubscriptionPaymentManager } from "./components/offline-sync/Off
 import { SensitiveAuthorizationManager } from "./components/auth/SensitiveAuthorizationManager.js";
 import { SensitiveAuthorizationProvider } from "./components/auth/SensitiveAuthorizationProvider.js";
 import { StaffAccessSessionManager } from "./components/auth/StaffAccessSessionManager.js";
+import { useAuthStore } from "./state/auth-store.js";
 
 const ForgotPasswordPage = lazy(() =>
   import("./pages/auth/ForgotPasswordPage.js").then((module) => ({ default: module.ForgotPasswordPage })),
@@ -153,48 +154,63 @@ function RouteLoading() {
   );
 }
 
+function BusinessUserRoute() {
+  const user = useAuthStore((state) => state.user);
+  return user?.securityRole === "PLATFORM_ADMIN" ? <Navigate to="/platform" replace /> : <Outlet />;
+}
+
+function PlatformAdminRoute() {
+  const user = useAuthStore((state) => state.user);
+  return user?.securityRole === "PLATFORM_ADMIN" ? <PlatformOwnerPage /> : <Navigate to="/" replace />;
+}
+
 function AuthenticatedLayout() {
+  const user = useAuthStore((state) => state.user);
+  const isPlatformAdmin = user?.securityRole === "PLATFORM_ADMIN";
   return (
     <RequireAuth>
       <SensitiveAuthorizationProvider>
-        <ChatAlertManager />
-        <OfflineSyncManager />
-        <OfflineSubscriptionPaymentManager />
+        {!isPlatformAdmin ? <ChatAlertManager /> : null}
+        {!isPlatformAdmin ? <OfflineSyncManager /> : null}
+        {!isPlatformAdmin ? <OfflineSubscriptionPaymentManager /> : null}
         <SensitiveAuthorizationManager />
-        <StaffAccessSessionManager />
+        {!isPlatformAdmin ? <StaffAccessSessionManager /> : null}
         <AppShell>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
-              <Route path="/" element={<DashboardPage />} />
-              <Route path="/data-management" element={<DataManagementPage />} />
-              <Route path="/customers" element={<CustomersPage />} />
-              <Route path="/customers/groups" element={<CustomerGroupsPage />} />
-              <Route path="/customers/:id" element={<CustomerDetailsPage />} />
-              <Route path="/customer-workstation" element={<CustomerWorkstationPage />} />
-              <Route path="/services" element={<ServicesPage />} />
-              <Route path="/communications" element={<CommunicationsPage />} />
-              <Route path="/chat" element={<ChatPage />} />
-              <Route path="/colors" element={<ColorsPage />} />
-              <Route path="/orders" element={<OrdersPage />} />
-              <Route path="/order-management" element={<OrdersPage />} />
-              <Route path="/invoices" element={<InvoicesPage />} />
-              <Route path="/payments" element={<PaymentsPage />} />
-              <Route path="/inventory" element={<InventoryPage />} />
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/permissions" element={<PermissionsPage />} />
-              <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/finance" element={<FinancePage />} />
-              <Route path="/payroll" element={<PayrollPage />} />
-              <Route path="/payroll/financial" element={<PayrollFinancialPage />} />
-              <Route path="/subscription" element={<SubscriptionPage />} />
-              <Route path="/platform" element={<PlatformOwnerPage />} />
-              <Route path="/security/suspicious-activity" element={<SuspiciousActivityPage />} />
-              <Route path="/business/settings" element={<BusinessSettingsPage />} />
-              <Route path="/branches" element={<BranchesPage />} />
-              <Route path="/branches/sharing" element={<BranchSharingPage />} />
+              <Route path="/platform" element={<PlatformAdminRoute />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/help" element={<HelpCentrePage />} />
-              <Route path="/inbox" element={<InboxPage />} />
+              <Route element={<BusinessUserRoute />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/data-management" element={<DataManagementPage />} />
+                <Route path="/customers" element={<CustomersPage />} />
+                <Route path="/customers/groups" element={<CustomerGroupsPage />} />
+                <Route path="/customers/:id" element={<CustomerDetailsPage />} />
+                <Route path="/customer-workstation" element={<CustomerWorkstationPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+                <Route path="/communications" element={<CommunicationsPage />} />
+                <Route path="/chat" element={<ChatPage />} />
+                <Route path="/colors" element={<ColorsPage />} />
+                <Route path="/orders" element={<OrdersPage />} />
+                <Route path="/order-management" element={<OrdersPage />} />
+                <Route path="/invoices" element={<InvoicesPage />} />
+                <Route path="/payments" element={<PaymentsPage />} />
+                <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/users" element={<UsersPage />} />
+                <Route path="/permissions" element={<PermissionsPage />} />
+                <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/finance" element={<FinancePage />} />
+                <Route path="/payroll" element={<PayrollPage />} />
+                <Route path="/payroll/financial" element={<PayrollFinancialPage />} />
+                <Route path="/subscription" element={<SubscriptionPage />} />
+                <Route path="/security/suspicious-activity" element={<SuspiciousActivityPage />} />
+                <Route path="/business/settings" element={<BusinessSettingsPage />} />
+                <Route path="/branches" element={<BranchesPage />} />
+                <Route path="/branches/sharing" element={<BranchSharingPage />} />
+                <Route path="/inbox" element={<InboxPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </AppShell>

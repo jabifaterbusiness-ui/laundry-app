@@ -568,7 +568,7 @@ const subscriptionPriceDeleteMutation = useMutation({
           <div className="platform-eyebrow">Restricted area</div>
           <h1>Platform access restricted</h1>
           <p>
-            The Platform Owner Control Center is available only to authorized
+            The Platform Administration Control Center is available only to authorized
             platform administrators.
           </p>
         </div>
@@ -581,8 +581,8 @@ const subscriptionPriceDeleteMutation = useMutation({
       <section className="platform-page">
         <div className="platform-hero">
           <div>
-            <div className="platform-eyebrow">LAUNDY ANGEL PLATFORM</div>
-            <h1>Platform Owner Control Center</h1>
+            <div className="platform-eyebrow">LAUNDRYANGEL PLATFORM</div>
+            <h1>Platform Administration Control Center</h1>
             <p>Loading platform-wide visibility and administration data...</p>
           </div>
         </div>
@@ -689,10 +689,10 @@ const subscriptionPriceDeleteMutation = useMutation({
 
   return (
     <section className="platform-page">
-      <header className="platform-hero">
+      <header className="platform-hero" id="platform-overview">
         <div>
-          <div className="platform-eyebrow">LAUNDY ANGEL PLATFORM</div>
-          <h1>Platform Owner Control Center</h1>
+          <div className="platform-eyebrow">LAUNDRYANGEL PLATFORM</div>
+          <h1>Platform Administration Control Center</h1>
           <p>
             Centralized platform-wide visibility for registered laundry
             companies, subscriptions, users, activity, and revenue.
@@ -704,6 +704,19 @@ const subscriptionPriceDeleteMutation = useMutation({
           PLATFORM ADMIN
         </div>
       </header>
+
+      <nav className="platform-section-nav" aria-label="Platform administration sections">
+        <a href="#platform-overview">Overview</a>
+        <a href="#platform-revenue-overview">Revenue</a>
+        <a href="#platform-growth-analytics">Growth</a>
+        <a href="#platform-global-statistics">Coverage</a>
+        <a href="#platform-company-directory">Companies</a>
+        <a href="#platform-audit-activity">Audit activity</a>
+        <a href="#platform-announcements">Announcements</a>
+        <a href="#platform-billing-configuration">Billing</a>
+        <a href="#platform-health">System health</a>
+        <a href="#platform-trial-settings-heading">Free-access settings</a>
+      </nav>
 
       <div className="platform-kpi-grid">
         <a className="platform-kpi-card platform-kpi-link" href="#platform-company-directory">
@@ -2486,7 +2499,7 @@ const subscriptionPriceDeleteMutation = useMutation({
               <section className="platform-trial-settings" aria-labelledby="platform-trial-settings-heading">
                 <div>
                   <h3 id="platform-trial-settings-heading">New company free-access period</h3>
-                  <p>Set the exact initial access period for companies registering from now on. Existing companies and subscriptions are not changed.</p>
+                  <p>Set the initial access period for newly registered companies only. When this period expires, access is automatically suspended until the business renews. Existing companies and subscriptions are not changed.</p>
                 </div>
                 <form
                   key={configurationQuery.data.version}
@@ -2496,7 +2509,7 @@ const subscriptionPriceDeleteMutation = useMutation({
                     const form = new FormData(event.currentTarget);
                     const value = Number(form.get("newBusinessFreeAccessValue"));
                     const unit = String(form.get("newBusinessFreeAccessUnit"));
-                    if (!Number.isSafeInteger(value) || value < 1 || value > (unit === "WEEKS" ? 520 : unit === "MONTHS" ? 120 : 10)) {
+                    if (!Number.isSafeInteger(value) || value < 1 || value > (unit === "DAYS" ? 365 : unit === "WEEKS" ? 520 : unit === "MONTHS" ? 120 : 10)) {
                       setConfigurationFeedback("Enter a valid whole-number free-access period.");
                       return;
                     }
@@ -2504,7 +2517,7 @@ const subscriptionPriceDeleteMutation = useMutation({
                     if (!configuration) return;
                     updatePlatformConfiguration({
                       newBusinessFreeAccessValue: value,
-                      newBusinessFreeAccessUnit: unit as "WEEKS" | "MONTHS" | "YEARS",
+                      newBusinessFreeAccessUnit: unit as "DAYS" | "WEEKS" | "MONTHS" | "YEARS",
                       expectedVersion: configuration.version,
                     }, accessToken).then(async () => {
                       setConfigurationFeedback("New-company free-access period saved.");
@@ -2527,11 +2540,13 @@ const subscriptionPriceDeleteMutation = useMutation({
                   <label>
                     <span>Unit</span>
                     <select name="newBusinessFreeAccessUnit" defaultValue={configurationQuery.data.newBusinessFreeAccessUnit}>
+                      <option value="DAYS">Days</option>
                       <option value="WEEKS">Weeks</option>
                       <option value="MONTHS">Months</option>
                       <option value="YEARS">Years</option>
                     </select>
                   </label>
+                  <p className="platform-trial-help">Limits: 1–365 days, 1–520 weeks, 1–120 months, or 1–10 years. Days are calendar days.</p>
                   <button type="submit" className="button button-primary">Save free-access period</button>
                 </form>
               </section>

@@ -144,6 +144,7 @@ export function AppShell({ children }: PropsWithChildren) {
   const navigate = useNavigate();
 
   const user = useAuthStore((state) => state.user);
+  const isPlatformAdmin = user?.securityRole === "PLATFORM_ADMIN";
   const accessToken = useAuthStore((state) => state.accessToken);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const offlineMode = useAuthStore((state) => state.offlineMode);
@@ -155,14 +156,14 @@ export function AppShell({ children }: PropsWithChildren) {
   const inboxQuery = useQuery({
     queryKey: ["business-inbox"],
     queryFn: () => getBusinessInbox(accessToken),
-    enabled: Boolean(accessToken && user?.businessId),
+    enabled: Boolean(accessToken && user?.businessId && !isPlatformAdmin),
     refetchInterval: 60_000,
   });
   const inboxUnreadCount = inboxQuery.data?.unreadCount ?? 0;
   const chatUnreadQuery = useQuery({
     queryKey: ["chat-conversations", activeBranchId],
     queryFn: getChatConversations,
-    enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view")),
+    enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view") && !isPlatformAdmin),
     // ChatAlertManager receives new messages over SSE and invalidates this
     // branch-scoped query. Keep a slower foreground fallback for reconnects;
     // do not repeatedly fetch every conversation while the app is backgrounded.
@@ -583,9 +584,11 @@ export function AppShell({ children }: PropsWithChildren) {
             </span>
           </Link>
 
-          <div className="topbar-search">
-            <GlobalSearch />
-          </div>
+          {!isPlatformAdmin ? (
+            <div className="topbar-search">
+              <GlobalSearch />
+            </div>
+          ) : null}
           {isWorkstationMode ? (
             <button
               type="button"
@@ -599,7 +602,7 @@ export function AppShell({ children }: PropsWithChildren) {
           ) : null}
 
           <div className="topbar-user">
-            {activeBranches.length > 0 ? (
+            {!isPlatformAdmin && activeBranches.length > 0 ? (
               <label className="branch-context-switcher">
                 <span>Branch</span>
                 <select
@@ -614,10 +617,11 @@ export function AppShell({ children }: PropsWithChildren) {
                 </select>
               </label>
             ) : null}
-            <div
-              className="app-mode-switch"
-              aria-label="Application mode"
-            >
+            {!isPlatformAdmin ? (
+              <div
+                className="app-mode-switch"
+                aria-label="Application mode"
+              >
               <span className="app-mode-label">Mode</span>
 
               <button
@@ -651,7 +655,8 @@ export function AppShell({ children }: PropsWithChildren) {
               >
                 Customer Workstation Mode
               </button>
-            </div>
+              </div>
+            ) : null}
 
             <details ref={accountMenuRef} className="account-menu">
               <summary className="account-trigger" aria-label="Open account details">
@@ -762,7 +767,7 @@ export function AppShell({ children }: PropsWithChildren) {
       ) : null}
 
       <div className={`app-layout ${isWorkstationMode && sidebarCollapsed ? "app-layout--sidebar-collapsed" : ""}`}>
-        <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""} ${isWorkstationMode ? "sidebar--workstation" : ""}`}>
+        <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""} ${isWorkstationMode ? "sidebar--workstation" : ""} ${isPlatformAdmin ? "sidebar--platform-admin" : ""}`}>
           <div className="sidebar-mobile-header">
             <span>Menu</span>
             <button
@@ -775,6 +780,17 @@ export function AppShell({ children }: PropsWithChildren) {
           </div>
 
           <nav aria-label="Main navigation">
+            {isPlatformAdmin ? (
+              <section className="nav-section platform-admin-nav-section">
+                <h2>Platform administration</h2>
+                <Link to="/platform" className={`nav-item ${isActive("/platform") ? "active" : ""}`} onClick={closeMobileNav}>
+                  <span className="nav-icon" aria-hidden="true">◆</span>
+                  <span>Platform Control Center</span>
+                </Link>
+              </section>
+            ) : null}
+            {!isPlatformAdmin ? (
+              <>
             <section className="nav-section">
               <h2>Operations</h2>
 
@@ -938,6 +954,8 @@ export function AppShell({ children }: PropsWithChildren) {
               ) : null}
             </section>
             ) : null}
+              </>
+            ) : null}
           </nav>
 
           {!isWorkstationMode ? <Link to="/help" className={`nav-item help-nav-item ${isActive("/help") ? "active" : ""}`} onClick={closeMobileNav}>
@@ -955,7 +973,7 @@ export function AppShell({ children }: PropsWithChildren) {
         </aside>
 
         <main className="main-content">
-          {cloudBackupNotification && (
+          {!isPlatformAdmin && cloudBackupNotification && (
             <section
               className={`cloud-backup-progress-banner cloud-backup-progress-banner--${cloudBackupNotification.status}`}
               role={cloudBackupNotification.status === "error" ? "alert" : "status"}
@@ -974,7 +992,7 @@ export function AppShell({ children }: PropsWithChildren) {
               </button>
             </section>
           )}
-          {!isWorkstationMode && activeInboxPopup ? (
+          {!isPlatformAdmin && !isWorkstationMode && activeInboxPopup ? (
             <div className="global-inbox-popup-backdrop" role="presentation">
               <section className="global-inbox-popup" role="dialog" aria-modal="true" aria-labelledby="global-inbox-popup-title">
                 <span className="global-inbox-popup-eyebrow">LAUNDRYANGEL ANNOUNCEMENT</span>
@@ -992,7 +1010,7 @@ export function AppShell({ children }: PropsWithChildren) {
         </main>
       </div>
 
-      {!isWorkstationMode ? <QuickOperationLauncher
+      {!isPlatformAdmin && !isWorkstationMode ? <QuickOperationLauncher
         operation={quickOperation}
         initialRecordId={quickOperationRecordId}
         onClose={() => {

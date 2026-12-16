@@ -1045,6 +1045,23 @@ describe("PlatformOwnerPage", () => {
     });
   });
 
+  it("saves a one-day first-use free-access period", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("heading", { name: "Platform configuration" });
+    await user.clear(screen.getByLabelText("Duration"));
+    await user.type(screen.getByLabelText("Duration"), "1");
+    await user.selectOptions(screen.getByLabelText("Unit"), "DAYS");
+    await user.click(screen.getByRole("button", { name: "Save free-access period" }));
+    await waitFor(() => {
+      expect(mockedUpdateConfiguration).toHaveBeenCalledWith({
+        newBusinessFreeAccessValue: 1,
+        newBusinessFreeAccessUnit: "DAYS",
+        expectedVersion: 1,
+      }, "platform-token");
+    });
+  });
+
   it("offers daily, weekly, and yearly instant subscription grants", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(true);

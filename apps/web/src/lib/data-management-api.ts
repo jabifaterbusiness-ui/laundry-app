@@ -94,6 +94,76 @@ export async function exportBackup(
   return res.blob();
 }
 
+
+export async function exportBranchBackup(
+  branchId: string,
+  auth: { accessToken: string | null },
+): Promise<Blob> {
+  const res = await fetch(`${API_BASE_URL}/branches/${encodeURIComponent(branchId)}/backup/export`, {
+    method: "POST",
+    headers: {
+      ...(auth.accessToken ? { Authorization: `Bearer ${auth.accessToken}` } : {}),
+      "X-Branch-Id": branchId,
+    },
+  });
+  if (!res.ok) return parseError(res);
+  return res.blob();
+}
+
+export async function getBranchRestorePassword(
+  branchId: string,
+  auth: { accessToken: string | null },
+): Promise<{ password: string }> {
+  const res = await fetch(`${API_BASE_URL}/branches/${encodeURIComponent(branchId)}/backup/restore-password`, {
+    headers: {
+      ...(auth.accessToken ? { Authorization: `Bearer ${auth.accessToken}` } : {}),
+      "X-Branch-Id": branchId,
+    },
+  });
+  if (!res.ok) return parseError(res);
+  return res.json() as Promise<{ password: string }>;
+}
+
+export async function setBranchRestorePassword(
+  branchId: string,
+  password: string,
+  auth: { accessToken: string | null },
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/branches/${encodeURIComponent(branchId)}/backup/restore-password`, {
+    method: "PUT",
+    headers: {
+      ...(auth.accessToken ? { Authorization: `Bearer ${auth.accessToken}` } : {}),
+      "X-Branch-Id": branchId,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) return parseError(res);
+}
+
+export async function restoreBranchBackup(
+  file: File,
+  branchId: string,
+  restorationPassword: string,
+  reason: string,
+  auth: { accessToken: string | null; sensitiveAuthorization?: string | null },
+): Promise<{ created: number; updated: number; counts: Record<string, number> }> {
+  const res = await fetch(`${API_BASE_URL}/branches/${encodeURIComponent(branchId)}/backup/restore`, {
+    method: "POST",
+    headers: {
+      ...(auth.accessToken ? { Authorization: `Bearer ${auth.accessToken}` } : {}),
+      ...(auth.sensitiveAuthorization ? { "X-Sensitive-Authorization": auth.sensitiveAuthorization } : {}),
+      "X-Branch-Id": branchId,
+      "X-Branch-Restore-Password": restorationPassword,
+      "X-Restore-Reason": reason.trim(),
+      "Content-Type": file.type || "application/octet-stream",
+    },
+    body: file,
+  });
+  if (!res.ok) return parseError(res);
+  return res.json() as Promise<{ created: number; updated: number; counts: Record<string, number> }>;
+}
+
 export async function restoreBackup(
   file: File,
   password: string,

@@ -7,8 +7,8 @@ describe("renderFinancialStatementEmail", () => {
     const report = {
       revenue: {
         grossPaymentsReceived: 135833,
-        refunds: 0,
-        netRevenue: 135833,
+        refunds: 5000,
+        netRevenue: 130833,
       },
       expenses: {
         explicit: 3350000,
@@ -19,11 +19,12 @@ describe("renderFinancialStatementEmail", () => {
       profitOrLoss: { amount: -3214167, type: "LOSS" },
       totalOutstandingInvoices: 412323,
       detail: {
-        invoices: [{ amount: 538156 }],
+        invoices: [{ id: "invoice-1", invoiceNumber: "INV-0001", amount: 538156 }],
         payments: [
           { amount: 125833, source: "INVOICE_PAYMENT" },
           { amount: 10000, source: "CUSTOMER_ACCOUNT_CREDIT" },
         ],
+        refunds: [{ id: "refund-1", invoiceId: "invoice-1", amount: 5000, createdAt: new Date("2026-12-05T10:00:00.000Z") }],
         recognizedExpenses: [{
           id: "paid-expense",
           category: "RENT",
@@ -53,6 +54,9 @@ describe("renderFinancialStatementEmail", () => {
     expect(html).toContain("Direct invoice payments (excluding customer account credits)");
     expect(html).toContain("₦125,833");
     expect(html).toContain("₦538,156");
+    expect(html).toContain("Refund details");
+    expect(html).toContain("INV-0001");
+    expect(html).toContain("₦5,000");
     expect(html).toContain("Paid expense details");
     expect(html).toContain("Paid rent");
     expect(html).toContain("Approved and recognized but not marked paid");

@@ -133,12 +133,19 @@ export function createHttpRequestLogger(options: { autoLogging?: boolean; logger
   });
 }
 
+const JSON_BODY_PARSER_EXCLUDED_PATHS = new Set([
+  "/api/v1/migrations/jobs/analyze",
+  "/api/v1/migrations/backup/restore",
+  "/api/v1/businesses/logo",
+]);
+
+export function shouldParseJsonBodyForUrl(url: string | undefined) {
+  const pathname = requestPathname(url) ?? "";
+  const isBranchBackupRestore = /^\/api\/v1\/branches\/[^/]+\/backup\/restore$/.test(pathname);
+  return !JSON_BODY_PARSER_EXCLUDED_PATHS.has(pathname) && !isBranchBackupRestore;
+}
+
 export function createJsonBodyParser() {
-  const excludedPaths = new Set([
-    "/api/v1/migrations/jobs/analyze",
-    "/api/v1/migrations/backup/restore",
-    "/api/v1/businesses/logo",
-  ]);
   return express.json({
     limit: "2mb",
     verify: (req, _res, buffer) => {
@@ -147,6 +154,6 @@ export function createJsonBodyParser() {
       }
     },
     // Large migration and logo uploads are parsed by their route handlers.
-    type: (req) => !excludedPaths.has(requestPathname(req.url) ?? ""),
+    type: (req) => shouldParseJsonBodyForUrl(req.url),
   });
 }
