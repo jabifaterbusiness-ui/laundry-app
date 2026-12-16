@@ -26,6 +26,12 @@ const {
     subscription: {
       create: vi.fn(),
     },
+    subscriptionPeriod: {
+      create: vi.fn(),
+    },
+    platformConfig: {
+      findUnique: vi.fn(),
+    },
     businessPaymentIdentity: {
       create: vi.fn(),
     },
@@ -99,6 +105,12 @@ beforeEach(() => {
       subscription: {
         create: prismaMock.subscription.create,
       },
+      subscriptionPeriod: {
+        create: prismaMock.subscriptionPeriod.create,
+      },
+      platformConfig: {
+        findUnique: prismaMock.platformConfig.findUnique,
+      },
       businessPaymentIdentity: {
         create: prismaMock.businessPaymentIdentity.create,
       },
@@ -146,8 +158,18 @@ beforeEach(() => {
     branchId: "branch-1",
   });
 
+  prismaMock.platformConfig.findUnique.mockResolvedValue({
+    newBusinessFreeAccessValue: 1,
+    newBusinessFreeAccessUnit: "MONTHS",
+  });
   prismaMock.subscription.create.mockImplementation(async ({ data }) => ({
     id: "subscription-1",
+    ...data,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  prismaMock.subscriptionPeriod.create.mockImplementation(async ({ data }) => ({
+    id: "subscription-period-1",
     ...data,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -265,6 +287,24 @@ describe("setup service", () => {
       "user-1",
       "BUSINESS_OWNER",
     );
+  });
+
+  it("applies the configured exact free-access period to new businesses", async () => {
+    prismaMock.platformConfig.findUnique.mockResolvedValue({
+      newBusinessFreeAccessValue: 3,
+      newBusinessFreeAccessUnit: "WEEKS",
+    });
+
+    await completeSetup(input);
+
+    const subscriptionData = prismaMock.subscription.create.mock.calls[0]?.[0]?.data;
+    const periodData = prismaMock.subscriptionPeriod.create.mock.calls[0]?.[0]?.data;
+
+    expect(subscriptionData?.isTrial).toBe(true);
+    expect(periodData?.isTrial).toBe(true);
+    expect(periodData?.startsAt).toEqual(subscriptionData?.startsAt);
+    expect(periodData?.endsAt.getTime() - periodData?.startsAt.getTime())
+      .toBe(3 * 7 * 24 * 60 * 60 * 1000);
   });
 
   it("stores omitted optional organisation details as null", async () => {
