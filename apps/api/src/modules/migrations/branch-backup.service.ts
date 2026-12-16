@@ -75,7 +75,7 @@ const BRANCH_QUERIES: Array<[string, string, JsonRecord]> = [
   ["priceAdjustments", "priceAdjustment", { businessId: "__BUSINESS__", branchId: "__BRANCH__" }],
   ["taxRules", "taxRule", { businessId: "__BUSINESS__", branchId: "__BRANCH__" }],
   ["customerServicePrices", "customerServicePrice", { businessId: "__BUSINESS__", branchId: "__BRANCH__" }],
-  ["offlineSyncOperations", "offlineSyncOperation", { businessId: "__BUSINESS__", branchId: "__BRANCH__" }],
+  ["offlineSyncOperations", "offlineSyncOperation", { businessId: "__BUSINESS__", branchId: "__BRANCH__", status: { in: ["APPLIED", "CONFLICT", "REJECTED", "FAILED"] } }],
   ["operationalReportDeliveries", "operationalReportDelivery", { businessId: "__BUSINESS__", branchId: "__BRANCH__" }],
 ];
 
@@ -282,6 +282,7 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
   assertIds(get("invoices"), "orderId", new Set(get("orders").map((r) => String(r.id))));
   assertIds(get("invoiceItems"), "invoiceId", new Set(get("invoices").map((r) => String(r.id))));
   assertIds(get("invoiceHistory"), "invoiceId", new Set(get("invoices").map((r) => String(r.id))));
+  assertIds(get("invoiceHistory"), "invoiceId", new Set(get("invoices").map((r) => String(r.id))));
   assertIds(get("payments"), "invoiceId", new Set(get("invoices").map((r) => String(r.id))));
   assertIds(get("payments"), "refundOfPaymentId", new Set(get("payments").map((r) => String(r.id))), true);
   assertIds(get("customerAccounts"), "customerId", customerIds);
@@ -318,6 +319,7 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
   assertIds(get("customerServicePrices"), "customerId", customerIds);
   assertIds(get("customerServicePrices"), "serviceId", serviceIds);
   assertIds(get("operationalReportDeliveries"), "recipientId", recipientIds);
+  assertIds(get("offlineSyncOperations"), "resultId", new Set(get("orders").map((r) => String(r.id))), true);
 
   const result = await prisma.$transaction(async (tx) => {
     const summary = { created: 0, updated: 0 };
