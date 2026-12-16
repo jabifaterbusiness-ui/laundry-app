@@ -761,7 +761,7 @@ export function DataManagementPage() {
     }
   }
 
-  if (!canManage && !canReadCloudData && !canRestoreBackup && !canReviewRestorePassword && !canChangeRestorePassword) return <main><h1>Data Management</h1><section className="data-management-cloud" aria-labelledby="cloud-backup-heading"><h2 id="cloud-backup-heading">Cloud backups</h2><p>Ask a business manager to grant backup permissions to access connection details and backup history.</p></section></main>;
+  if (!canManage && !canReadCloudData && !canRestoreBackup && !canReviewRestorePassword && !canChangeRestorePassword) return <main><h1>Data Management</h1><section className="data-management-cloud" aria-labelledby="cloud-backup-heading"><h2 id="cloud-backup-heading">Cloud backups</h2><p>Business-wide backup files and history are available only to the Business Owner. Branch-specific backup access is not enabled.</p></section></main>;
 
   return (
     <main className="data-management">
