@@ -240,7 +240,7 @@ export function QuickOperationLauncher({
   }, [operation, initialRecordId]);
 
   useEffect(() => {
-    if (!operation || (operation.code !== "MC" && operation.code !== "TO") || !accessToken || !activeBranchId) {
+    if (!operation || (!["MC", "TO", "TC"].includes(operation.code)) || !accessToken || !activeBranchId) {
       setTargetCustomers([]);
       setTargetCustomersLoading(false);
       return;
@@ -257,7 +257,7 @@ export function QuickOperationLauncher({
     }, { accessToken })
       .then((response) => {
         if (!active) return;
-        const excludedSourceCustomerId = operation.code === "MC" ? recordId : sourceCustomerId;
+        const excludedSourceCustomerId = operation.code === "MC" || operation.code === "TC" ? recordId : sourceCustomerId;
         setTargetCustomers(response.data
           .filter((customer) => customer.lifecycleStatus !== "MERGED" && (operation.code !== "MC" || customer.ownerBranchId === activeBranchId) && customer.id !== excludedSourceCustomerId)
           .map((customer) => ({ id: customer.id, name: customer.name, phone: customer.phone, email: customer.email ?? null })));
@@ -274,7 +274,7 @@ export function QuickOperationLauncher({
   }, [operation?.code, accessToken, activeBranchId, targetCustomerSearch, recordId, sourceCustomerId]);
 
   useEffect(() => {
-    if (!operation || (operation.code !== "MC" && operation.code !== "TO") || !accessToken || !activeBranchId) {
+    if (!operation || (!["MC", "TO", "TC", "SC"].includes(operation.code)) || !accessToken || !activeBranchId) {
       setSourceCustomers([]);
       setSourceCustomersLoading(false);
       return;
@@ -819,7 +819,7 @@ export function QuickOperationLauncher({
     }
   }
 
-  const showRecordId = activeOperation.code !== "SOS" && activeOperation.code !== "MCB" && activeOperation.code !== "MLB" && activeOperation.code !== "MC" && activeOperation.code !== "TO";
+  const showRecordId = activeOperation.code !== "SOS" && activeOperation.code !== "MCB" && activeOperation.code !== "MLB" && !["MC", "TO", "TC", "SC"].includes(activeOperation.code);
 
   return (
     <div
@@ -979,12 +979,12 @@ export function QuickOperationLauncher({
                 </div>
               ) : null}
 
-              {activeOperation.code === "MC" || activeOperation.code === "TO" ? (
+              {["MC", "TO", "TC", "SC"].includes(activeOperation.code) ? (
                 <div style={{ marginTop: 14 }}>
                   <label style={labelStyle}>Find source customer</label>
                   <input aria-label="Find source customer" value={sourceCustomerSearch} onChange={(event) => { setSourceCustomerSearch(event.target.value); setRecordId(""); setSourceCustomerId(""); setCustomerId(""); }} placeholder="Search by name, phone, email or order number" disabled={isSubmitting} style={inputStyle} />
-                  <label style={{ ...labelStyle, marginTop: 12 }}>{activeOperation.code === "MC" ? "Customer to merge from" : "Source customer"}</label>
-                  <select aria-label="Source customer" value={activeOperation.code === "MC" ? recordId : sourceCustomerId} onChange={(event) => { if (activeOperation.code === "MC") setRecordId(event.target.value); else { setSourceCustomerId(event.target.value); setRecordId(""); } setCustomerId(""); }} disabled={isSubmitting || sourceCustomersLoading} style={inputStyle}>
+                  <label style={{ ...labelStyle, marginTop: 12 }}>{activeOperation.code === "MC" ? "Customer to merge from" : activeOperation.code === "SC" ? "Customer to switch" : "Source customer"}</label>
+                  <select aria-label="Source customer" value={activeOperation.code === "TO" ? sourceCustomerId : recordId} onChange={(event) => { if (activeOperation.code === "TO") { setSourceCustomerId(event.target.value); setRecordId(""); } else { setRecordId(event.target.value); setSourceCustomerId(""); } setCustomerId(""); }} disabled={isSubmitting || sourceCustomersLoading} style={inputStyle}>
                     <option value="">Select source customer</option>
                     {sourceCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ` — ${customer.phone}` : ""}{customer.email ? ` · ${customer.email}` : ""}</option>)}
                   </select>
@@ -1005,7 +1005,7 @@ export function QuickOperationLauncher({
                 </div>
               ) : null}
 
-              {activeOperation.code === "TO" || activeOperation.code === "MC" ? (
+              {activeOperation.code === "TO" || activeOperation.code === "MC" || activeOperation.code === "TC" ? (
                 <div style={{ marginTop: 14 }}>
                   <label style={labelStyle}>Find destination customer</label>
                   <input
