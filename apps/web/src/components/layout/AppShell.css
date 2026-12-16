@@ -2,3 +2,9 @@
 .chat-nav-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.35rem;height:1.35rem;padding:0 .35rem;margin-left:auto;border-radius:999px;background:#d92d52;color:#fff;font-size:.68rem;font-weight:800;line-height:1;box-shadow:0 0 0 2px var(--sidebar-bg,#fff)}
 
 .global-inbox-popup-backdrop{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;padding:1rem;background:#140b25a8}.global-inbox-popup{width:min(100%,560px);padding:1.6rem;border-radius:20px;background:var(--surface,#fff);color:var(--text,#241a33);box-shadow:0 24px 80px #0004}.global-inbox-popup-eyebrow{font-size:.68rem;font-weight:800;letter-spacing:.14em;color:#7846ad}.global-inbox-popup h2{margin:.6rem 0}.global-inbox-popup p{white-space:pre-wrap;line-height:1.7}.global-inbox-popup small{color:var(--text-muted,#777)}.global-inbox-popup-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.1rem}
+
+/* Platform administrators use a platform-only navigation surface. */
+.sidebar--platform-admin nav > *:not(.platform-admin-nav-section) { display: none !important; }
+.sidebar--platform-admin .platform-admin-nav-section { display: block !important; margin-top: .5rem; }
+.sidebar--platform-admin .platform-admin-nav-section h2 { color: var(--la-primary-dark, #59329a); font-size: .72rem; font-weight: 850; letter-spacing: .11em; text-transform: uppercase; }
+.sidebar--platform-admin .platform-admin-nav-section .nav-item { border: 1px solid #e7def5; border-radius: 12px; background: linear-gradient(110deg, #f4efff, #fbf9ff); color: #432276; font-weight: 800; }

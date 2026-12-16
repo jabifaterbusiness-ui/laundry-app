@@ -2496,7 +2496,7 @@ const subscriptionPriceDeleteMutation = useMutation({
                     const form = new FormData(event.currentTarget);
                     const value = Number(form.get("newBusinessFreeAccessValue"));
                     const unit = String(form.get("newBusinessFreeAccessUnit"));
-                    if (!Number.isSafeInteger(value) || value < 1 || value > (unit === "WEEKS" ? 520 : unit === "MONTHS" ? 120 : 10)) {
+                    if (!Number.isSafeInteger(value) || value < 1 || value > (unit === "DAYS" ? 365 : unit === "WEEKS" ? 520 : unit === "MONTHS" ? 120 : 10)) {
                       setConfigurationFeedback("Enter a valid whole-number free-access period.");
                       return;
                     }
@@ -2504,7 +2504,7 @@ const subscriptionPriceDeleteMutation = useMutation({
                     if (!configuration) return;
                     updatePlatformConfiguration({
                       newBusinessFreeAccessValue: value,
-                      newBusinessFreeAccessUnit: unit as "WEEKS" | "MONTHS" | "YEARS",
+                      newBusinessFreeAccessUnit: unit as "DAYS" | "WEEKS" | "MONTHS" | "YEARS",
                       expectedVersion: configuration.version,
                     }, accessToken).then(async () => {
                       setConfigurationFeedback("New-company free-access period saved.");
@@ -2527,6 +2527,7 @@ const subscriptionPriceDeleteMutation = useMutation({
                   <label>
                     <span>Unit</span>
                     <select name="newBusinessFreeAccessUnit" defaultValue={configurationQuery.data.newBusinessFreeAccessUnit}>
+                      <option value="DAYS">Days</option>
                       <option value="WEEKS">Weeks</option>
                       <option value="MONTHS">Months</option>
                       <option value="YEARS">Years</option>

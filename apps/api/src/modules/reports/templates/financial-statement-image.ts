@@ -63,6 +63,12 @@ export async function renderFinancialStatementImage(input: {
       money(payroll.grossPay, input.currencyCode),
     ] as [string, string]);
 
+  const refundRows: Array<[string, string]> = report.detail.refunds.map((refund) => {
+    const invoice = report.detail.invoices.find((item) => item.id === refund.invoiceId);
+    const date = refund.createdAt.toLocaleDateString("en-NG");
+    return [`Refund · ${invoice?.invoiceNumber ?? "Invoice"} · ${date}`, money(refund.amount, input.currencyCode)];
+  });
+
   const profitLabel = report.profitOrLoss.amount >= 0 ? "PROFIT" : "LOSS";
   const rows: Array<[string, string]> = [
     ["Gross invoiced", money(grossInvoiced, input.currencyCode)],
@@ -70,6 +76,8 @@ export async function renderFinancialStatementImage(input: {
     ["Direct invoice payments (excluding customer account credits)", money(Math.max(report.revenue.grossPaymentsReceived - customerAccountCredits, 0), input.currencyCode)],
     ["Customer account credits (included above)", money(customerAccountCredits, input.currencyCode)],
     ["Refunds paid", money(report.revenue.refunds, input.currencyCode)],
+    ["Refund details", ""],
+    ...(refundRows.length ? refundRows : [["No refunds in this period", ""] as [string, string]]),
     ["Net revenue", money(report.revenue.netRevenue, input.currencyCode)],
     ["Expenses by category", ""],
     ...expenseRows,
@@ -90,6 +98,7 @@ export async function renderFinancialStatementImage(input: {
   ];
   const strongLabels = new Set([
     "Net revenue",
+    "Refund details",
     "Expenses by category",
     "Paid expense details",
     "Total expenses",

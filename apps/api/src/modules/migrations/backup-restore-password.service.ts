@@ -50,9 +50,9 @@ export async function verifyBusinessRestorePassword(businessId: string, submitte
   const business = await prisma.business.findUnique({ where: { id: businessId }, select: { backupRestorePasswordCiphertext: true } });
   if (!business) throw new AppError("Business not found.", 404);
   if (!business.backupRestorePasswordCiphertext) {
-    throw new AppError("A business restoration password has not been configured. Ask an authorized manager to configure one.", 409);
+    throw new AppError("A restoration password has not been configured. Please contact management.", 409);
   }
-  if (typeof submitted !== "string") throw new AppError("The business restoration password is required.", 422);
+  if (typeof submitted !== "string") throw new AppError("The restoration password is required.", 422);
   let expected: Buffer;
   try {
     expected = Buffer.from(decryptPassword(business.backupRestorePasswordCiphertext, businessId), "utf8");
@@ -61,6 +61,6 @@ export async function verifyBusinessRestorePassword(businessId: string, submitte
   }
   const actual = Buffer.from(submitted, "utf8");
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    throw new AppError("The business restoration password is incorrect.", 403);
+    throw new AppError("The restoration password is incorrect. Please contact management.", 403);
   }
 }

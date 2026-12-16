@@ -60,6 +60,7 @@ enum SubscriptionPlan {
 }
 
 enum FreeAccessDurationUnit {
+  DAYS
   WEEKS
   MONTHS
   YEARS
@@ -233,6 +234,8 @@ model Branch {
   address    String?
   orderReadyTimeFormat String @default("24H")
   defaultOrderReadyTime String?
+  // Branch-specific restoration password, encrypted with branch-bound AAD.
+  backupRestorePasswordCiphertext String?
   isActive   Boolean  @default(true)
 
   // Nullable values inherit the business-wide staff access policy.

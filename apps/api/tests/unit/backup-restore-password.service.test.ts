@@ -74,7 +74,7 @@ describe("business restore password service", () => {
     await changeBusinessRestorePassword("business-a", "new-secret-123");
     await expect(verifyBusinessRestorePassword("business-a", "new-secret-123")).resolves.toBeUndefined();
     await expect(verifyBusinessRestorePassword("business-a", "wrong-secret"))
-      .rejects.toMatchObject({ statusCode: 403, message: "The business restoration password is incorrect." });
+      .rejects.toMatchObject({ statusCode: 403, message: "The restoration password is incorrect. Please contact management." });
     expect(state.businesses.get("business-a")).not.toContain("new-secret-123");
   });
 

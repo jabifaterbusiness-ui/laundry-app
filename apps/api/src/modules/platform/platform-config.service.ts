@@ -12,7 +12,7 @@ export type PlatformConfig = {
   automatedNotificationsEnabled: boolean;
   offlineSyncEnabled: boolean;
   newBusinessFreeAccessValue: number;
-  newBusinessFreeAccessUnit: "WEEKS" | "MONTHS" | "YEARS";
+  newBusinessFreeAccessUnit: "DAYS" | "WEEKS" | "MONTHS" | "YEARS";
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -25,7 +25,7 @@ export type UpdatePlatformConfigInput = {
   automatedNotificationsEnabled?: boolean | undefined;
   offlineSyncEnabled?: boolean | undefined;
   newBusinessFreeAccessValue?: number | undefined;
-  newBusinessFreeAccessUnit?: "WEEKS" | "MONTHS" | "YEARS" | undefined;
+  newBusinessFreeAccessUnit?: "DAYS" | "WEEKS" | "MONTHS" | "YEARS" | undefined;
   expectedVersion?: number | undefined;
 };
 
@@ -65,6 +65,7 @@ export async function updatePlatformConfig(
   const effectiveTrialUnit =
     input.newBusinessFreeAccessUnit ?? current.newBusinessFreeAccessUnit;
   const maximumTrialValue =
+    effectiveTrialUnit === "DAYS" ? 365 :
     effectiveTrialUnit === "WEEKS" ? 520 :
     effectiveTrialUnit === "MONTHS" ? 120 : 10;
 

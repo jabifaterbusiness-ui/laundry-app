@@ -144,6 +144,7 @@ export function AppShell({ children }: PropsWithChildren) {
   const navigate = useNavigate();
 
   const user = useAuthStore((state) => state.user);
+  const isPlatformAdmin = user?.securityRole === "PLATFORM_ADMIN";
   const accessToken = useAuthStore((state) => state.accessToken);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const offlineMode = useAuthStore((state) => state.offlineMode);
@@ -583,9 +584,11 @@ export function AppShell({ children }: PropsWithChildren) {
             </span>
           </Link>
 
-          <div className="topbar-search">
-            <GlobalSearch />
-          </div>
+          {!isPlatformAdmin ? (
+            <div className="topbar-search">
+              <GlobalSearch />
+            </div>
+          ) : null}
           {isWorkstationMode ? (
             <button
               type="button"
@@ -762,7 +765,7 @@ export function AppShell({ children }: PropsWithChildren) {
       ) : null}
 
       <div className={`app-layout ${isWorkstationMode && sidebarCollapsed ? "app-layout--sidebar-collapsed" : ""}`}>
-        <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""} ${isWorkstationMode ? "sidebar--workstation" : ""}`}>
+        <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""} ${isWorkstationMode ? "sidebar--workstation" : ""} ${isPlatformAdmin ? "sidebar--platform-admin" : ""}`}>
           <div className="sidebar-mobile-header">
             <span>Menu</span>
             <button
@@ -775,6 +778,15 @@ export function AppShell({ children }: PropsWithChildren) {
           </div>
 
           <nav aria-label="Main navigation">
+            {isPlatformAdmin ? (
+              <section className="nav-section platform-admin-nav-section">
+                <h2>Platform administration</h2>
+                <Link to="/platform" className={`nav-item ${isActive("/platform") ? "active" : ""}`} onClick={closeMobileNav}>
+                  <span className="nav-icon" aria-hidden="true">◆</span>
+                  <span>Platform Control Center</span>
+                </Link>
+              </section>
+            ) : null}
             <section className="nav-section">
               <h2>Operations</h2>
 

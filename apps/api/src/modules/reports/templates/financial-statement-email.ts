@@ -80,6 +80,17 @@ export function renderFinancialStatementEmail(input: {
   `).join("");
 
 
+  const refundRows = report.detail.refunds.map((refund) => {
+    const invoice = report.detail.invoices.find((item) => item.id === refund.invoiceId);
+    return `
+      <tr>
+        <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(refund.createdAt.toLocaleDateString("en-NG"))}</td>
+        <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(invoice?.invoiceNumber ?? "Invoice reference unavailable")}</td>
+        <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${money(refund.amount, input.currencyCode)}</td>
+      </tr>
+    `;
+  }).join("");
+
   const resultLabel =
     report.profitOrLoss.amount >= 0 ? "Profit" : "Loss";
 
@@ -138,6 +149,11 @@ export function renderFinancialStatementEmail(input: {
         </tr>
       </table>
 
+      <h2 style="margin:28px 0 10px">Refund details</h2>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr><th align="left" style="padding:8px">Refund date</th><th align="left" style="padding:8px">Invoice</th><th align="right" style="padding:8px">Amount</th></tr></thead>
+        <tbody>${refundRows || '<tr><td colspan="3" style="padding:8px">No refunds in this period.</td></tr>'}</tbody>
+      </table>
       <h2 style="margin:28px 0 10px">Paid expense details</h2>
       <table style="width:100%;border-collapse:collapse">
         <thead><tr><th align="left" style="padding:8px">Description</th><th align="left" style="padding:8px">Category</th><th align="left" style="padding:8px">Recognized</th><th align="right" style="padding:8px">Amount</th></tr></thead>
