@@ -1068,8 +1068,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    await within(screen.getByLabelText("Customer ID")).findByRole("option", { name: /Target Customer/ });
-    fireEvent.change(screen.getByLabelText("Customer ID"), {
+    await within(screen.getByLabelText("Customer to switch")).findByRole("option", { name: /Target Customer/ });
+    fireEvent.change(screen.getByLabelText("Customer to switch"), {
       target: { value: "customer-2" },
     });
     fireEvent.click(screen.getByRole("button", { name: /execute/i }));
