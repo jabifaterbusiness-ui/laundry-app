@@ -157,10 +157,13 @@ export async function renewBusinessSubscription(req: Request, res: Response) {
     return;
   }
 
-  const input = z.object({
+  const parsedInput = z.object({
     plan: z.enum(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]),
     startsAt: z.coerce.date().optional(),
   }).parse(req.body);
+  const input = parsedInput.startsAt === undefined
+    ? { plan: parsedInput.plan }
+    : { plan: parsedInput.plan, startsAt: parsedInput.startsAt };
 
   res.status(200).json(
     await renewPlatformBusinessSubscription(
