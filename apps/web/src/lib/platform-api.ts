@@ -139,6 +139,8 @@ export interface PlatformConfiguration {
   whatsappMessagingEnabled: boolean;
   automatedNotificationsEnabled: boolean;
   offlineSyncEnabled: boolean;
+  newBusinessFreeAccessValue: number;
+  newBusinessFreeAccessUnit: "WEEKS" | "MONTHS" | "YEARS";
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -150,6 +152,8 @@ export interface UpdatePlatformConfigurationInput {
   whatsappMessagingEnabled?: boolean;
   automatedNotificationsEnabled?: boolean;
   offlineSyncEnabled?: boolean;
+  newBusinessFreeAccessValue?: number;
+  newBusinessFreeAccessUnit?: "WEEKS" | "MONTHS" | "YEARS";
   expectedVersion?: number;
 }
 
@@ -531,9 +535,11 @@ export async function deletePlatformSubscriptionPrice(
 }
 
 
+export type PlatformAdminSubscriptionPlan = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+
 export async function renewPlatformBusinessSubscription(
   businessId: string,
-  plan: SubscriptionPlan,
+  plan: PlatformAdminSubscriptionPlan,
   accessToken: string | null,
 ): Promise<PlatformBusiness["subscription"]> {
   return apiFetch<PlatformBusiness["subscription"]>(
