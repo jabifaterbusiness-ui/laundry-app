@@ -1468,7 +1468,7 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                   const value = event.target.value;
                   setExpenseMonth(value);
                   if (value) {
-                    const [year, month] = value.split("-").map(Number);
+                    const [year = 0, month = 0] = value.split("-").map(Number);
                     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
                     setExpenseFrom(`${value}-01`);
                     setExpenseTo(`${value}-${String(lastDay).padStart(2, "0")}`);
