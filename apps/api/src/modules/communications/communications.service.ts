@@ -592,7 +592,7 @@ function subtractCalendarMonths(date: Date, months: number) {
 export async function listUnpickedOrders(
   businessId: string,
   branchId: string,
-  filters: { from?: string; to?: string; search?: string } = {},
+  filters: { from?: string | undefined; to?: string | undefined; search?: string | undefined } = {},
 ) {
   const config = await getUnpickedOrderReminderConfig(businessId);
   const cutoff = subtractCalendarMonths(new Date(), config.thresholdMonths);
