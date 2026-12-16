@@ -350,6 +350,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const [colorSelectorSearch, setColorSelectorSearch] = useState("");
   const [colorSelectorLineIndex, setColorSelectorLineIndex] = useState(0);
   const colorTriggerRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const orderSubmitRef = useRef<HTMLButtonElement | null>(null);
   const [newColorName, setNewColorName] = useState("");
   const [adjustmentSelections, setAdjustmentSelections] = useState<Record<string, { scope: "INVOICE" | "ITEMS"; itemIndexes: number[] }>>({});
   const [selectedTaxRuleIds, setSelectedTaxRuleIds] = useState<string[]>([]);
@@ -1262,10 +1263,9 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
   }
 
   function closeColorSelector() {
-    const lineIndex = colorSelectorLineIndex;
     setOpenColorSelector(null);
     setColorSelectorSearch("");
-    window.setTimeout(() => colorTriggerRefs.current[lineIndex]?.focus(), 0);
+    window.setTimeout(() => orderSubmitRef.current?.focus(), 0);
   }
 
   function toggleColorSelector(index: number) {
@@ -1742,7 +1742,8 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                                   const visible = colors.filter((color) => color.name.toLowerCase().includes(colorSelectorSearch.trim().toLowerCase()));
                                   if (visible.length === 0) return;
                                   event.preventDefault();
-                                  const current = Number((event.target as HTMLElement).getAttribute("data-color-option-index"));
+                                  const currentValue = (event.target as HTMLElement).getAttribute("data-color-option-index");
+                                  const current = currentValue === null ? -1 : Number(currentValue);
                                   const next = Number.isInteger(current) && current >= 0
                                     ? (current + (event.key === "ArrowDown" ? 1 : visible.length - 1)) % visible.length
                                     : event.key === "ArrowDown" ? 0 : visible.length - 1;
@@ -2141,6 +2142,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
             <button
               type="submit"
+              ref={orderSubmitRef}
               disabled={createMutation.isPending || editMutation.isPending || (activeWorkspace?.mode !== "edit" && !customerPricesReady)}
             >
               {editMutation.isPending
