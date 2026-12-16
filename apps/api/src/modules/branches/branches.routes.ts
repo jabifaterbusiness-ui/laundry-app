@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth, requirePlatformBusinessContext } from "../auth/auth.middleware.js";
+import { requireAuth, requirePlatformBusinessContext, requireSensitiveAuthorization } from "../auth/auth.middleware.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
 import { requireAnyPermission, requirePermission } from "../../middleware/permissions.js";
 import { requireBranchContext } from "../../middleware/branch-context.js";
@@ -8,6 +8,12 @@ import {
   createBranchResourceShareController,
   deleteBranchResourceShareController,
 } from "./branch-resource-sharing.controller.js";
+import {
+  exportBranchBackupController,
+  restoreBranchBackupController,
+  getBranchRestorePasswordController,
+  setBranchRestorePasswordController,
+} from "../migrations/branch-backup.controller.js";
 import {
   list,
   get,
@@ -40,6 +46,32 @@ branchesRouter.get(
   asyncHandler(requireBranchContext),
   requireAnyPermission(["orders.create", "orders.update", "orders.view"]),
   asyncHandler(getCurrentOrderPreferences),
+);
+
+branchesRouter.post(
+  "/:branchId/backup/export",
+  asyncHandler(requireBranchContext),
+  requirePermission("backups.run"),
+  asyncHandler(exportBranchBackupController),
+);
+branchesRouter.post(
+  "/:branchId/backup/restore",
+  asyncHandler(requireBranchContext),
+  requirePermission("backups.restore"),
+  asyncHandler(requireSensitiveAuthorization),
+  asyncHandler(restoreBranchBackupController),
+);
+branchesRouter.get(
+  "/:branchId/backup/restore-password",
+  asyncHandler(requireBranchContext),
+  requirePermission("backups.restore_password.view"),
+  asyncHandler(getBranchRestorePasswordController),
+);
+branchesRouter.put(
+  "/:branchId/backup/restore-password",
+  asyncHandler(requireBranchContext),
+  requirePermission("backups.restore_password.manage"),
+  asyncHandler(setBranchRestorePasswordController),
 );
 
 branchesRouter.get(
