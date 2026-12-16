@@ -150,8 +150,8 @@ export function DashboardPage() {
         </div>
 
         {canCreateOrder ? (
-          <Link className="dashboard-primary-action" to="/orders">
-            + New drop-off / received order
+          <Link className="dashboard-primary-action dashboard-primary-action--create-order" to="/orders">
+            CREATE NEW ORDER
           </Link>
         ) : null}
         <div className="dashboard-report-entry">
@@ -325,8 +325,8 @@ export function DashboardPage() {
             <Link className="dashboard-kpi-card dashboard-kpi-card--orders" to="/orders" aria-label={`View drop-offs / received orders: ${formatNumber(report.orders.total)} orders, total value ${formatMoney(report.orders.orderValue)}`}>
               <div className="dashboard-kpi-icon">↗</div>
               <p>Drop-offs / Received Orders</p>
-              <span className="dashboard-order-count">{formatNumber(report.orders.total)} orders received</span>
               <strong className="dashboard-order-value">{formatMoney(report.orders.orderValue)}</strong>
+              <span className="dashboard-order-count">{formatNumber(report.orders.total)} orders received</span>
               <span className="dashboard-kpi-note">Total received-order value</span>
             </Link>
 
