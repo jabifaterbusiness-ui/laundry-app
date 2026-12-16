@@ -620,84 +620,6 @@ export function InvoicesPage() {
         {(dateFrom || dateTo) && <button type="button" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }}>Clear dates</button>}
       </div>
 
-      <details className="invoice-list-disclosure" open={invoiceListExpanded} onToggle={(event) => setInvoiceListExpanded(event.currentTarget.open)}>
-        <summary>Invoice list ({pagination?.total ?? invoices.length})</summary>
-
-      {invoicesQuery.isLoading && <p>Loading invoices...</p>}
-
-      {invoicesQuery.isError && (
-        <p role="alert">
-          {invoicesQuery.error instanceof ApiError
-            ? invoicesQuery.error.message
-            : "Failed to load invoices. Please try again."}
-        </p>
-      )}
-
-      {invoicesQuery.isSuccess && invoices.length === 0 && (
-        <p>No invoices found.</p>
-      )}
-
-      {invoices.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Invoice</th>
-              <th>Customer</th>
-              <th>Order</th>
-              <th>Status</th>
-              <th>Total</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {invoices.map((invoice) => (
-              <tr key={invoice.id}>
-                <td>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedInvoiceId(invoice.id)}
-                  >
-                    {invoice.invoiceNumber}
-                  </button>
-                </td>
-                <td>{invoice.customerName}</td>
-                <td>{invoice.orderId}</td>
-                <td>{statusLabel(invoice.status)}</td>
-                <td>{formatMoney(invoice.totalAmount)}</td>
-                <td>{formatDate(invoice.createdAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {pagination && pagination.totalPages > 1 && (
-        <div>
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Previous
-          </button>
-
-          <span>
-            Page {pagination.page} of {pagination.totalPages}
-          </span>
-
-          <button
-            type="button"
-            disabled={page >= pagination.totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Next
-          </button>
-        </div>
-      )}
-
-      </details>
-
       {selectedInvoice && (
         <section aria-label="Invoice details">
           <h2>Invoice {selectedInvoice.invoiceNumber}</h2>
@@ -954,6 +876,86 @@ export function InvoicesPage() {
           </div>
         </section>
       )}
+
+
+
+      <details className="invoice-list-disclosure" open={invoiceListExpanded} onToggle={(event) => setInvoiceListExpanded(event.currentTarget.open)}>
+        <summary>Invoice list ({pagination?.total ?? invoices.length})</summary>
+
+      {invoicesQuery.isLoading && <p>Loading invoices...</p>}
+
+      {invoicesQuery.isError && (
+        <p role="alert">
+          {invoicesQuery.error instanceof ApiError
+            ? invoicesQuery.error.message
+            : "Failed to load invoices. Please try again."}
+        </p>
+      )}
+
+      {invoicesQuery.isSuccess && invoices.length === 0 && (
+        <p>No invoices found.</p>
+      )}
+
+      {invoices.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th>Customer</th>
+              <th>Order</th>
+              <th>Status</th>
+              <th>Total</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {invoices.map((invoice) => (
+              <tr key={invoice.id}>
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInvoiceId(invoice.id)}
+                  >
+                    {invoice.invoiceNumber}
+                  </button>
+                </td>
+                <td>{invoice.customerName}</td>
+                <td>{invoice.orderId}</td>
+                <td>{statusLabel(invoice.status)}</td>
+                <td>{formatMoney(invoice.totalAmount)}</td>
+                <td>{formatDate(invoice.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {pagination && pagination.totalPages > 1 && (
+        <div>
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Previous
+          </button>
+
+          <span>
+            Page {pagination.page} of {pagination.totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      </details>
 
       {selectedInvoice && correctionMode && correctionMode !== "history" ? (
         <section
