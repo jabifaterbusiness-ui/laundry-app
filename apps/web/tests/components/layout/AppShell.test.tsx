@@ -281,6 +281,42 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Backup & Data Migration" })).toBeInTheDocument();
   });
 
+  it("shows only platform-level navigation to Platform Admin", () => {
+    useAuthStore.setState({
+      user: {
+        id: "platform-admin-1",
+        email: "platform@example.com",
+        fullName: "Platform Administrator",
+        role: "PLATFORM_ADMIN",
+        securityRole: "PLATFORM_ADMIN",
+        businessId: null,
+        branches: [],
+        permissions: [
+          "customers.view", "orders.view", "invoices.view", "payments.view",
+          "chat.view", "services.view", "inventory.view", "users.view",
+          "permissions.view", "branches.view", "finance.view", "reports.view",
+          "subscriptions.view", "migrations.view", "backups.run",
+        ],
+      },
+      activeBranchId: null,
+      offlineMode: false,
+    });
+
+    renderShell();
+
+    expect(screen.getByRole("link", { name: "Platform Control Center" })).toBeInTheDocument();
+    for (const label of [
+      "Dashboard", "Customers", "Drop-offs / Received Orders", "Order Management",
+      "Invoices & Receipts", "Payments", "Services & Price List", "Inbox",
+      "Inventory", "Users", "Permissions", "Branches", "Finance", "Reports",
+      "Subscription", "Backup & Data Migration",
+    ]) {
+      expect(screen.queryByRole("link", { name: label })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("combobox", { name: /global search/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/active branch/i)).not.toBeInTheDocument();
+  });
+
   it("highlights the active navigation item", () => {
     renderShell("/orders");
 

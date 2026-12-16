@@ -789,6 +789,8 @@ export function AppShell({ children }: PropsWithChildren) {
                 </Link>
               </section>
             ) : null}
+            {!isPlatformAdmin ? (
+              <>
             <section className="nav-section">
               <h2>Operations</h2>
 
@@ -951,6 +953,8 @@ export function AppShell({ children }: PropsWithChildren) {
                 </Link>
               ) : null}
             </section>
+            ) : null}
+              </>
             ) : null}
           </nav>
 
