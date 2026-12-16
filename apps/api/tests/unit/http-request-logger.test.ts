@@ -3,6 +3,7 @@ import {
   sanitizeHttpRequestLog,
   sanitizeHttpErrorLog,
   shouldCaptureRawBodyForUrl,
+  shouldParseJsonBodyForUrl,
 } from "../../src/lib/http-request-logger.js";
 
 describe("sanitizeHttpRequestLog", () => {
@@ -115,6 +116,15 @@ describe("shouldCaptureRawBodyForUrl", () => {
     expect(shouldCaptureRawBodyForUrl("/api/v1/auth/login")).toBe(false);
     expect(shouldCaptureRawBodyForUrl("/api/v1/business-registration")).toBe(false);
     expect(shouldCaptureRawBodyForUrl(undefined)).toBe(false);
+  });
+});
+
+describe("shouldParseJsonBodyForUrl", () => {
+  it("leaves binary backup uploads to the branch restore route handler", () => {
+    expect(shouldParseJsonBodyForUrl("/api/v1/branches/branch-123/backup/restore")).toBe(false);
+    expect(shouldParseJsonBodyForUrl("/api/v1/migrations/backup/restore")).toBe(false);
+    expect(shouldParseJsonBodyForUrl("/api/v1/branches/branch-123/backup/export")).toBe(true);
+    expect(shouldParseJsonBodyForUrl("/api/v1/branches/branch-123")).toBe(true);
   });
 });
 
