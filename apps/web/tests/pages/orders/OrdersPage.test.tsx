@@ -640,7 +640,7 @@ describe("OrdersPage quick customer switching", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: /Jane Doe\s+—\s+New drop-off \/ received order/i }),
+      screen.getByRole("button", { name: /Jane Doe\s+—\s+NEW ORDER/i }),
     ).toBeInTheDocument();
 
     expect(
@@ -826,7 +826,7 @@ describe("OrdersPage quick customer switching", () => {
     await openNewOrderForCustomer(customerA);
 
     expect(
-      screen.getByRole("button", { name: /Jane Doe\s+—\s+New drop-off \/ received order/i }),
+      screen.getByRole("button", { name: /Jane Doe\s+—\s+NEW ORDER/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: /NEW ORDER/i }),
@@ -841,18 +841,18 @@ describe("OrdersPage quick customer switching", () => {
     await selectCustomerFromPicker(customerB);
 
     expect(
-      screen.getByRole("button", { name: /John Doe\s+—\s+New drop-off \/ received order/i }),
+      screen.getByRole("button", { name: /John Doe\s+—\s+NEW ORDER/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: /NEW ORDER/i }),
     ).toBeInTheDocument();
 
     const janeWorkspace = screen.getByRole("button", {
-      name: /Jane Doe — New drop-off \/ received order/i,
+      name: /Jane Doe — NEW ORDER/i,
     });
 
     const johnWorkspace = screen.getByRole("button", {
-      name: /John Doe — New drop-off \/ received order/i,
+      name: /John Doe — NEW ORDER/i,
     });
 
     expect(janeWorkspace).toBeInTheDocument();
@@ -867,18 +867,18 @@ describe("OrdersPage quick customer switching", () => {
       screen.getByRole("heading", { name: /NEW ORDER/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Jane Doe\s+—\s+New drop-off \/ received order/i }),
+      screen.getByRole("button", { name: /Jane Doe\s+—\s+NEW ORDER/i }),
     ).toBeInTheDocument();
 
     expect(
       screen.getByRole("button", {
-        name: /Jane Doe — New drop-off \/ received order/i,
+        name: /Jane Doe — NEW ORDER/i,
       }),
     ).toHaveAttribute("aria-pressed", "true");
 
     expect(
       screen.getByRole("button", {
-        name: /John Doe — New drop-off \/ received order/i,
+        name: /John Doe — NEW ORDER/i,
       }),
     ).toHaveAttribute("aria-pressed", "false");
   });
