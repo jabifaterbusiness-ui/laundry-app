@@ -741,7 +741,7 @@ describe("QuickOperationLauncher", () => {
     );
 
     fireEvent.change(screen.getByLabelText("Order number or invoice number"), {
-      target: { value: "payment-1" },
+      target: { value: "INV-00001" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "Payment was entered incorrectly" },
@@ -773,8 +773,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Payment ID"), {
-      target: { value: "payment-1" },
+    fireEvent.change(screen.getByLabelText("Order number or invoice number"), {
+      target: { value: "INV-00001" },
     });
     fireEvent.change(screen.getByLabelText("Refund Amount"), {
       target: { value: "2500" },
@@ -799,7 +799,7 @@ describe("QuickOperationLauncher", () => {
         {
           code: "RF",
           input: {
-            paymentId: "payment-1",
+            recordReference: "INV-00001",
             amount: 2500,
             method: "TRANSFER",
             reference: "REF-001",
@@ -862,7 +862,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Invoice ID"), {
+    fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
     fireEvent.change(screen.getByLabelText("Delivery Channel"), {
@@ -903,7 +903,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Invoice ID"), {
+    fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
@@ -978,7 +978,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Inventory Item ID"), {
+    fireEvent.change(screen.getByLabelText("Inventory item"), {
       target: { value: "item-1" },
     });
     fireEvent.change(screen.getByLabelText("Quantity"), {
@@ -1021,7 +1021,7 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Order ID"), {
+    fireEvent.change(screen.getByLabelText("Order number"), {
       target: { value: "order-2" },
     });
     fireEvent.click(screen.getByRole("button", { name: /execute/i }));
@@ -1310,8 +1310,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Payment ID"), {
-      target: { value: "payment-1" },
+    fireEvent.change(screen.getByLabelText("Order number or invoice number"), {
+      target: { value: "INV-00001" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "Correcting a voided payment" },
