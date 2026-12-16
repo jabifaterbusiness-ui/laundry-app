@@ -305,9 +305,8 @@ describe("real database order creation integration", () => {
     const visibleConnections = await request(app)
       .get("/api/v1/migrations/backup/cloud/connections")
       .set("Authorization", `Bearer ${staffToken}`);
-    expect(visibleConnections.status, JSON.stringify(visibleConnections.body)).toBe(200);
-    expect(visibleConnections.body.connections).toHaveLength(1);
-    expect(visibleConnections.body.connections[0].id).toBe(cloudConnectionId);
+    expect(visibleConnections.status, JSON.stringify(visibleConnections.body)).toBe(403);
+    expect(JSON.stringify(visibleConnections.body)).not.toContain(cloudConnectionId);
 
     const deniedRun = await request(app)
       .post("/api/v1/migrations/backup/cloud/runs")
