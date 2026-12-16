@@ -2489,6 +2489,7 @@ const subscriptionPriceDeleteMutation = useMutation({
                   <p>Set the exact initial access period for companies registering from now on. Existing companies and subscriptions are not changed.</p>
                 </div>
                 <form
+                  key={configurationQuery.data.version}
                   className="platform-trial-settings-form"
                   onSubmit={(event) => {
                     event.preventDefault();
@@ -2519,7 +2520,6 @@ const subscriptionPriceDeleteMutation = useMutation({
                       name="newBusinessFreeAccessValue"
                       type="number"
                       min="1"
-                      max={configurationQuery.data.newBusinessFreeAccessUnit === "WEEKS" ? 520 : configurationQuery.data.newBusinessFreeAccessUnit === "MONTHS" ? 120 : 10}
                       defaultValue={configurationQuery.data.newBusinessFreeAccessValue}
                       required
                     />
