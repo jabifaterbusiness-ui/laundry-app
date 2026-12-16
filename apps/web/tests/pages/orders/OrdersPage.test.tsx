@@ -392,7 +392,7 @@ describe("OrdersPage colour selector", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /^New Drop-off \/ Received Order$/i,
+        name: /^NEW ORDER$/i,
       }),
     );
 
@@ -407,7 +407,7 @@ describe("OrdersPage colour selector", () => {
     );
 
     await screen.findByRole("heading", {
-      name: /new drop-off \/ received order/i,
+      name: /NEW ORDER/i,
     });
 
     const serviceSelect = screen.getAllByRole("combobox").find(
@@ -559,14 +559,14 @@ describe("OrdersPage quick customer switching", () => {
     fireEvent.click(button);
 
     await screen.findByRole("heading", {
-      name: /new drop-off \/ received order/i,
+      name: /NEW ORDER/i,
     });
   }
 
   async function openNewOrderForCustomer(customer: Customer) {
     fireEvent.click(
       screen.getByRole("button", {
-        name: /^New Drop-off \/ Received Order$/i,
+        name: /^NEW ORDER$/i,
       }),
     );
 
@@ -583,7 +583,7 @@ describe("OrdersPage quick customer switching", () => {
 
     expect(await screen.findByRole("heading", { name: "ORDER MANAGEMENT" })).toBeInTheDocument();
     expect(await screen.findByText("Jane Doe")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /new drop-off \/ received order/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /NEW ORDER/i })).not.toBeInTheDocument();
     await waitFor(() => {
       expect(useOrderWorkspaceStore.getState().activeWorkspaceId).toBe(
         `customer:${customerA.id}`,
@@ -621,12 +621,12 @@ describe("OrdersPage quick customer switching", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: /new drop-off \/ received order/i }),
+      await screen.findByRole("heading", { name: /NEW ORDER/i }),
     ).toBeInTheDocument();
 
     expect(
       screen.getByRole("heading", {
-        name: /new drop-off \/ received order/i,
+        name: /NEW ORDER/i,
       }),
     ).toBeInTheDocument();
     await waitFor(() => {
@@ -823,7 +823,7 @@ describe("OrdersPage quick customer switching", () => {
       screen.getByRole("button", { name: /Jane Doe\s+—\s+New drop-off \/ received order/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /new drop-off \/ received order/i }),
+      screen.getByRole("heading", { name: /NEW ORDER/i }),
     ).toBeInTheDocument();
 
     fireEvent.click(
@@ -838,7 +838,7 @@ describe("OrdersPage quick customer switching", () => {
       screen.getByRole("button", { name: /John Doe\s+—\s+New drop-off \/ received order/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /new drop-off \/ received order/i }),
+      screen.getByRole("heading", { name: /NEW ORDER/i }),
     ).toBeInTheDocument();
 
     const janeWorkspace = screen.getByRole("button", {
@@ -858,7 +858,7 @@ describe("OrdersPage quick customer switching", () => {
     fireEvent.click(janeWorkspace);
 
     expect(
-      screen.getByRole("heading", { name: /new drop-off \/ received order/i }),
+      screen.getByRole("heading", { name: /NEW ORDER/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Jane Doe\s+—\s+New drop-off \/ received order/i }),
@@ -932,15 +932,15 @@ describe("OrdersPage quick customer switching", () => {
     expect(await screen.findByRole("heading", { name: /Edit Invoice/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
 
-    fireEvent.click(await screen.findByRole("button", { name: /^New Drop-off \/ Received Order$/i }));
-    expect(await screen.findByRole("heading", { name: /^New Drop-off \/ Received Order$/i })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /^NEW ORDER$/i }));
+    expect(await screen.findByRole("heading", { name: /^NEW ORDER$/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
 
     fireEvent.click(await screen.findByRole("button", { name: /^Switch Customer$/i }));
     expect(await screen.findByRole("heading", { name: /Find Customer/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /John Doe/i }));
 
-    expect(await screen.findByRole("heading", { name: /^New Drop-off \/ Received Order$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^NEW ORDER$/i })).toBeInTheDocument();
     expect(screen.getByText("John Doe")).toBeInTheDocument();
     expect(screen.getByTestId("current-location")).toHaveTextContent("/order-management");
   });
@@ -976,7 +976,7 @@ describe("OrdersPage quick customer switching", () => {
     vi.mocked(getCustomer).mockResolvedValue(customerA);
     renderPage([`/order-management?newOrder=1&customerId=${customerA.id}&returnTo=customer-workstation`]);
 
-    expect(await screen.findByRole("heading", { name: /new drop-off \/ received order/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /NEW ORDER/i })).toBeInTheDocument();
     expect(
       useOrderWorkspaceStore.getState().workspaces.find(
         (workspace) => workspace.customer.id === customerA.id,
@@ -1018,7 +1018,7 @@ describe("OrdersPage quick customer switching", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /^New Drop-off \/ Received Order$/i,
+        name: /^NEW ORDER$/i,
       }),
     );
 
@@ -1077,7 +1077,7 @@ describe("OrdersPage quick customer switching", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /record drop-off \/ received order/i,
+        name: /NEW ORDER/i,
       }),
     );
 
@@ -1141,7 +1141,7 @@ describe("OrdersPage quick customer switching", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /record drop-off \/ received order/i,
+        name: /NEW ORDER/i,
       }),
     );
 
@@ -1193,13 +1193,13 @@ describe("OrdersPage quick customer switching", () => {
 
 describe("OrdersPage customer-specific pricing", () => {
   async function openNewOrderForCustomer(customer: Customer) {
-    fireEvent.click(screen.getByRole("button", { name: /^New Drop-off \/ Received Order$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^NEW ORDER$/i }));
     await screen.findByRole("heading", { name: /find customer/i });
     const picker = screen.getByRole("region", { name: /find customer/i });
     fireEvent.click(within(picker).getByRole("button", {
       name: new RegExp(`^${customer.name}(?:\\s|$)`, "i"),
     }));
-    await screen.findByRole("heading", { name: /new drop-off \/ received order/i });
+    await screen.findByRole("heading", { name: /NEW ORDER/i });
   }
 
   it("waits for agreed prices before displaying totals or allowing order creation", async () => {
@@ -1215,7 +1215,7 @@ describe("OrdersPage customer-specific pricing", () => {
     expect(await screen.findByText(
       "Loading this customer's agreed service prices before calculating the order…",
     )).toHaveAttribute("role", "status");
-    expect(screen.getByRole("button", { name: /record drop-off \/ received order/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeDisabled();
 
     const serviceSelect = screen.getAllByRole("combobox").find((element) =>
       Array.from((element as HTMLSelectElement).options).some(
@@ -1237,7 +1237,7 @@ describe("OrdersPage customer-specific pricing", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /record drop-off \/ received order/i })).toBeEnabled();
+      expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeEnabled();
     });
     expect(screen.getAllByText("₦2,500").length).toBeGreaterThan(0);
   });
@@ -1262,13 +1262,13 @@ describe("OrdersPage customer-specific pricing", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to load this customer's agreed prices",
     );
-    expect(screen.getByRole("button", { name: /record drop-off \/ received order/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Retry customer pricing" }));
 
     await waitFor(() => {
       expect(listCustomerServicePrices).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: /record drop-off \/ received order/i })).toBeEnabled();
+      expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeEnabled();
     });
   });
 });
@@ -1327,7 +1327,7 @@ describe("New Order customer creation regression", () => {
     });
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: /^New Drop-off \/ Received Order$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^NEW ORDER$/i }));
     fireEvent.change(screen.getByPlaceholderText("Name, phone, email, order number or invoice number"), {
       target: { value: reportedCustomer.name },
     });
@@ -1337,13 +1337,13 @@ describe("New Order customer creation regression", () => {
     fireEvent.change(screen.getByLabelText("Email (optional)"), { target: { value: reportedCustomer.email } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("heading", { name: /^New Drop-off \/ Received Order$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^NEW ORDER$/i })).toBeInTheDocument();
     const serviceSelect = screen.getAllByRole("combobox").find((select) =>
       Array.from((select as HTMLSelectElement).options).some((option) => option.value === serviceA.id),
     );
     expect(serviceSelect).toBeDefined();
     fireEvent.change(serviceSelect!, { target: { value: serviceA.id } });
-    fireEvent.click(screen.getByRole("button", { name: /record drop-off \/ received order/i }));
+    fireEvent.click(screen.getByRole("button", { name: /NEW ORDER/i }));
 
     await waitFor(() => expect(createCustomerWithOfflineQueue).toHaveBeenCalledWith(
       expect.objectContaining({ name: reportedCustomer.name, phone: reportedCustomer.phone, email: reportedCustomer.email }),
@@ -1401,7 +1401,7 @@ describe("OrdersPage customer-specific discounts", () => {
     renderPage();
     await screen.findByText("No orders found.");
 
-    fireEvent.click(screen.getByRole("button", { name: /^New Drop-off \/ Received Order$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^NEW ORDER$/i }));
     await screen.findByRole("heading", { name: /find customer/i });
     fireEvent.click(screen.getByRole("button", {
       name: new RegExp(`^${customerA.name}(?:\\s|$)`, "i"),
