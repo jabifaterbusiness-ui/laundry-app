@@ -904,6 +904,8 @@ export function InvoicesPage() {
               <th>Customer</th>
               <th>Order</th>
               <th>Status</th>
+              <th>Payment Status</th>
+              <th>Amount Paid</th>
               <th>Total</th>
               <th>Created</th>
             </tr>
@@ -923,6 +925,8 @@ export function InvoicesPage() {
                 <td>{invoice.customerName}</td>
                 <td>{invoice.orderId}</td>
                 <td>{statusLabel(invoice.status)}</td>
+                <td>{invoice.paymentStatus === "VOID" || invoice.status === "VOID" ? "Voided" : invoice.paymentStatus === "PAID" ? "Paid" : invoice.paymentStatus === "PARTIALLY_PAID" ? "Partially Paid" : "Unpaid"}</td>
+                <td>{formatMoney(invoice.amountPaid ?? 0)}</td>
                 <td>{formatMoney(invoice.totalAmount)}</td>
                 <td>{formatDate(invoice.createdAt)}</td>
               </tr>
