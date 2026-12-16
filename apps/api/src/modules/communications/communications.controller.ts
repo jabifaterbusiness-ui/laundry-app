@@ -3,7 +3,7 @@ import { AppError } from "../../middleware/error-handler.js";
 import { recordAuditEvent } from "../../lib/audit.js";
 import {
   announcementRecipientSearchSchema, createAnnouncementSchema, customerGroupIdSchema, customerGroupSchema, reminderConfigSchema, reminderSendSchema,
-  statusRuleIdSchema, statusRuleSchema,
+  statusRuleIdSchema, statusRuleSchema, unpickedOrdersQuerySchema,
 } from "./communications.validation.js";
 import {
   createAnnouncement, deleteCustomerGroup, getUnpickedOrderReminderConfig, listCommunicationDeliveries, listCustomerGroups, listOrderStatusRules, searchAnnouncementRecipients,
@@ -104,7 +104,8 @@ export async function saveReminderConfig(req: Request, res: Response) {
   res.status(200).json(config);
 }
 export async function getUnpickedOrders(req: Request, res: Response) {
-  res.status(200).json({ data: await listUnpickedOrders(requireBusinessId(req), requireBranchId(req)) });
+  const filters = unpickedOrdersQuerySchema.parse(req.query);
+  res.status(200).json({ data: await listUnpickedOrders(requireBusinessId(req), requireBranchId(req), filters) });
 }
 export async function sendReminders(req: Request, res: Response) {
   const id = requireBusinessId(req);
