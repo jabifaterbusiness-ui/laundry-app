@@ -589,12 +589,39 @@ function subtractCalendarMonths(date: Date, months: number) {
   return cutoff;
 }
 
-export async function listUnpickedOrders(businessId: string, branchId: string) {
+export async function listUnpickedOrders(
+  businessId: string,
+  branchId: string,
+  filters: { from?: string; to?: string; search?: string } = {},
+) {
   const config = await getUnpickedOrderReminderConfig(businessId);
   const cutoff = subtractCalendarMonths(new Date(), config.thresholdMonths);
   if (!config.enabled) return [];
+  const start = filters.from ? new Date(`${filters.from}T00:00:00.000Z`) : undefined;
+  const end = filters.to ? new Date(new Date(`${filters.to}T00:00:00.000Z`).getTime() + 86400000) : undefined;
+  const search = filters.search?.trim();
   return prisma.order.findMany({
-    where: { businessId, branchId, status: "READY_FOR_PICKUP", OR: [{ readyAt: { lte: cutoff } }, { readyAt: null, createdAt: { lte: cutoff } }] },
+    where: {
+      businessId,
+      branchId,
+      status: "READY_FOR_PICKUP",
+      AND: [
+        { OR: [{ readyAt: { lte: cutoff } }, { readyAt: null, createdAt: { lte: cutoff } }] },
+        ...(start || end ? [{
+          OR: [
+            { readyAt: { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) } },
+            { readyAt: null, createdAt: { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) } },
+          ],
+        }] : []),
+        ...(search ? [{
+          OR: [
+            { orderNumber: { contains: search, mode: "insensitive" as const } },
+            { customer: { is: { name: { contains: search, mode: "insensitive" as const } } } },
+            { customer: { is: { phone: { contains: search } } } },
+          ],
+        }] : []),
+      ],
+    },
     include: { customer: true, branch: true, items: true, invoice: true },
     orderBy: { createdAt: "asc" },
   });
