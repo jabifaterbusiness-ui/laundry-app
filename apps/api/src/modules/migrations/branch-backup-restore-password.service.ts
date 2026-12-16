@@ -17,30 +17,44 @@ function decryptPassword(ciphertext: string, branchId: string): string {
   }).toString("utf8");
 }
 
-async function getBranch(businessId: string, branchId: string) {
+async function assertBranch(businessId: string, branchId: string) {
   const branch = await prisma.branch.findFirst({
     where: { id: branchId, businessId },
-    select: { id: true, backupRestorePasswordCiphertext: true },
+    select: { id: true },
   });
   if (!branch) throw new AppError("Branch not found.", 404);
-  return branch;
+}
+
+async function getCredential(businessId: string, branchId: string) {
+  const credential = await prisma.branchBackupCredential.findUnique({
+    where: { branchId },
+    select: { businessId: true, passwordCiphertext: true },
+  });
+  if (credential && credential.businessId !== businessId) {
+    throw new AppError("Branch restoration credential is outside this business.", 403);
+  }
+  return credential;
 }
 
 export async function getBranchRestorePassword(businessId: string, branchId: string) {
-  let branch = await getBranch(businessId, branchId);
-  let ciphertext = branch.backupRestorePasswordCiphertext;
-  if (!ciphertext) {
+  await assertBranch(businessId, branchId);
+  let credential = await getCredential(businessId, branchId);
+  if (!credential) {
     const generated = randomBytes(24).toString("base64url");
-    await prisma.branch.updateMany({
-      where: { id: branchId, businessId, backupRestorePasswordCiphertext: null },
-      data: { backupRestorePasswordCiphertext: encryptPassword(generated, branchId) },
+    await prisma.branchBackupCredential.upsert({
+      where: { branchId },
+      create: {
+        businessId,
+        branchId,
+        passwordCiphertext: encryptPassword(generated, branchId),
+      },
+      update: {},
     });
-    branch = await getBranch(businessId, branchId);
-    ciphertext = branch.backupRestorePasswordCiphertext;
-    if (!ciphertext) throw new AppError("Could not initialize the branch restoration password.", 503);
+    credential = await getCredential(businessId, branchId);
+    if (!credential) throw new AppError("Could not initialize the branch restoration password.", 503);
   }
   try {
-    return decryptPassword(ciphertext, branchId);
+    return decryptPassword(credential.passwordCiphertext, branchId);
   } catch {
     throw new AppError("The branch restoration password cannot be decrypted. Contact management.", 503);
   }
@@ -51,12 +65,16 @@ export async function changeBranchRestorePassword(
   branchId: string,
   password: string,
 ) {
-  const ciphertext = encryptPassword(password, branchId);
-  const result = await prisma.branch.updateMany({
-    where: { id: branchId, businessId },
-    data: { backupRestorePasswordCiphertext: ciphertext },
+  await assertBranch(businessId, branchId);
+  await prisma.branchBackupCredential.upsert({
+    where: { branchId },
+    create: {
+      businessId,
+      branchId,
+      passwordCiphertext: encryptPassword(password, branchId),
+    },
+    update: { passwordCiphertext: encryptPassword(password, branchId) },
   });
-  if (!result.count) throw new AppError("Branch not found.", 404);
 }
 
 export async function verifyBranchRestorePassword(
@@ -64,8 +82,9 @@ export async function verifyBranchRestorePassword(
   branchId: string,
   submitted: string | undefined,
 ) {
-  const branch = await getBranch(businessId, branchId);
-  if (!branch.backupRestorePasswordCiphertext) {
+  await assertBranch(businessId, branchId);
+  const credential = await getCredential(businessId, branchId);
+  if (!credential) {
     throw new AppError("A restoration password has not been configured. Please contact management.", 409);
   }
   if (typeof submitted !== "string") {
@@ -73,7 +92,7 @@ export async function verifyBranchRestorePassword(
   }
   let expected: Buffer;
   try {
-    expected = Buffer.from(decryptPassword(branch.backupRestorePasswordCiphertext, branchId), "utf8");
+    expected = Buffer.from(decryptPassword(credential.passwordCiphertext, branchId), "utf8");
   } catch {
     throw new AppError("The branch restoration password cannot be verified. Contact management.", 503);
   }

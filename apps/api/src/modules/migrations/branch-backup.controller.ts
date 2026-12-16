@@ -23,7 +23,7 @@ function branchScope(req: Request) {
 
 async function readBranchBackupBody(req: Request): Promise<Buffer> {
   const maxBytes = config.migrations.maxUploadBytes;
-  const minBytes = config.migrations.minUploadBytes;
+  const minBytes = 40;
   const declared = Number(req.headers["content-length"] ?? 0);
   if (declared > maxBytes) throw new AppError("Uploaded branch backup file is too large.", 413);
   const chunks: Buffer[] = [];
@@ -71,8 +71,8 @@ export async function restoreBranchBackupController(req: Request, res: Response)
   if (typeof reasonHeader !== "string" || reasonHeader.trim().length < 10 || reasonHeader.trim().length > 500) {
     throw new AppError("Restore reason must be between 10 and 500 characters.", 422);
   }
-  const buffer = await readBranchBackupBody(req);
   await verifyBranchRestorePassword(businessId, branchId, restorePassword);
+  const buffer = await readBranchBackupBody(req);
   const result = await restoreBranchBackup(businessId, branchId, buffer);
   await recordAuditEvent({
     action: "backup.branch_restored",

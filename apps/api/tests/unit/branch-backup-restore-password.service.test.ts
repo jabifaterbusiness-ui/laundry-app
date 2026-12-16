@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   encryptionKey: "0123456789abcdef".repeat(4),
-  branches: new Map<string, string | null>(),
+  branches: new Set<string>(),
+  credentials: new Map<string, { businessId: string; passwordCiphertext: string }>(),
 }));
 
 vi.mock("../../src/config/index.js", () => ({
@@ -12,21 +13,27 @@ vi.mock("../../src/config/index.js", () => ({
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
     branch: {
-      findFirst: vi.fn(async ({ where }: { where: { id: string; businessId: string } }) => {
-        const key = `${where.businessId}:${where.id}`;
-        return state.branches.has(key)
-          ? { id: where.id, businessId: where.businessId, backupRestorePasswordCiphertext: state.branches.get(key) }
-          : null;
+      findFirst: vi.fn(async ({ where }: { where: { id: string; businessId: string } }) =>
+        state.branches.has(`${where.businessId}:${where.id}`) ? { id: where.id } : null),
+    },
+    branchBackupCredential: {
+      findUnique: vi.fn(async ({ where }: { where: { branchId: string } }) => {
+        const value = state.credentials.get(where.branchId);
+        return value ? { ...value } : null;
       }),
-      updateMany: vi.fn(async ({ where, data }: {
-        where: { id: string; businessId: string; backupRestorePasswordCiphertext?: null };
-        data: { backupRestorePasswordCiphertext: string };
+      upsert: vi.fn(async ({ where, create, update }: {
+        where: { branchId: string };
+        create: { businessId: string; branchId: string; passwordCiphertext: string };
+        update: { passwordCiphertext?: string };
       }) => {
-        const key = `${where.businessId}:${where.id}`;
-        if (!state.branches.has(key)) return { count: 0 };
-        if (where.backupRestorePasswordCiphertext === null && state.branches.get(key) !== null) return { count: 0 };
-        state.branches.set(key, data.backupRestorePasswordCiphertext);
-        return { count: 1 };
+        const current = state.credentials.get(where.branchId);
+        if (current) {
+          const next = { ...current, ...(update.passwordCiphertext ? { passwordCiphertext: update.passwordCiphertext } : {}) };
+          state.credentials.set(where.branchId, next);
+          return next;
+        }
+        state.credentials.set(where.branchId, create);
+        return create;
       }),
     },
   },
@@ -47,10 +54,8 @@ import {
 describe("branch restore password service", () => {
   beforeEach(() => {
     state.encryptionKey = "0123456789abcdef".repeat(4);
-    state.branches = new Map([
-      ["business-a:branch-a", null],
-      ["business-a:branch-b", null],
-    ]);
+    state.branches = new Set(["business-a:branch-a", "business-a:branch-b"]);
+    state.credentials = new Map();
   });
 
   it("initializes and returns the same encrypted-at-rest password for concurrent requests", async () => {
@@ -61,7 +66,7 @@ describe("branch restore password service", () => {
     ]);
     expect(values.every((value) => value === values[0])).toBe(true);
     expect(values[0]).toMatch(/^[A-Za-z0-9_-]{32}$/);
-    expect(state.branches.get("business-a:branch-a")).not.toContain(values[0]);
+    expect(state.credentials.get("branch-a")?.passwordCiphertext).not.toContain(values[0]);
   });
 
   it("binds each password to its own branch", async () => {
@@ -72,7 +77,7 @@ describe("branch restore password service", () => {
       .rejects.toMatchObject({ statusCode: 403, message: "The restoration password is incorrect. Please contact management." });
   });
 
-  it("uses a standard wrong-password message and rejects an unset password", async () => {
+  it("uses the standard wrong-password message and rejects an unset password", async () => {
     await changeBranchRestorePassword("business-a", "branch-a", "branch-secret-a-123");
     await expect(verifyBranchRestorePassword("business-a", "branch-a", "wrong-password"))
       .rejects.toMatchObject({ statusCode: 403, message: "The restoration password is incorrect. Please contact management." });
@@ -80,7 +85,7 @@ describe("branch restore password service", () => {
       .rejects.toMatchObject({ statusCode: 409 });
   });
 
-  it("does not expose passwords for branches outside the business", async () => {
+  it("does not expose credentials for branches outside the business", async () => {
     await expect(getBranchRestorePassword("business-b", "branch-a")).rejects.toMatchObject({ statusCode: 404 });
   });
 });

@@ -157,6 +157,7 @@ model Business {
   updatedAt DateTime @updatedAt
 
   branches                    Branch[]
+  branchBackupCredentials     BranchBackupCredential[]
   branchResourceShares        BranchResourceShare[]
   users                       User[]
   auditLogs                   AuditLog[]
@@ -234,8 +235,6 @@ model Branch {
   address    String?
   orderReadyTimeFormat String @default("24H")
   defaultOrderReadyTime String?
-  // Branch-specific restoration password, encrypted with branch-bound AAD.
-  backupRestorePasswordCiphertext String?
   isActive   Boolean  @default(true)
 
   // Nullable values inherit the business-wide staff access policy.
@@ -245,6 +244,7 @@ model Branch {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  backupCredential           BranchBackupCredential?
   userBranches                UserBranch[]
   auditLogs                   AuditLog[]
   orders                      Order[]
@@ -429,6 +429,20 @@ model SensitiveAuthorization {
   @@index([userId, expiresAt])
   @@index([businessId, expiresAt])
   @@map("sensitive_authorizations")
+}
+
+model BranchBackupCredential {
+  id String @id @default(uuid())
+  businessId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branchId String @unique
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  passwordCiphertext String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+  @@map("branch_backup_credentials")
 }
 
 model UserBranch {
