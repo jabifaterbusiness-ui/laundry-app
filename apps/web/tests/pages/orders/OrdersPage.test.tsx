@@ -14,6 +14,16 @@ import { OrdersPage } from "../../../src/pages/orders/OrdersPage.js";
 import { useAuthStore } from "../../../src/state/auth-store.js";
 import { useOrderWorkspaceStore } from "../../../src/state/order-workspace-store.js";
 import { apiFetch } from "../../../src/lib/api-client.js";
+
+function getNewOrderButton() {
+  const buttons = screen.getAllByRole("button", { name: /NEW ORDER/i });
+  return buttons[buttons.length - 1]!;
+}
+
+async function findNewOrderButton() {
+  const buttons = await screen.findAllByRole("button", { name: /NEW ORDER/i });
+  return buttons[buttons.length - 1]!;
+}
 import { loadOrderWorkspaceState } from "../../../src/lib/order-workspace-persistence.js";
 
 vi.mock("../../../src/lib/api-client.js", async () => {
@@ -391,9 +401,7 @@ describe("OrdersPage colour selector", () => {
     await screen.findByText("No orders found.");
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /^NEW ORDER$/i,
-      }),
+      getNewOrderButton(),
     );
 
     await screen.findByRole("heading", {
@@ -541,16 +549,6 @@ describe("OrdersPage colour selector", () => {
 });
 
 describe("OrdersPage quick customer switching", () => {
-  function getNewOrderButton() {
-    const buttons = screen.getAllByRole("button", { name: /NEW ORDER/i });
-    return buttons[buttons.length - 1]!;
-  }
-
-  async function findNewOrderButton() {
-    const buttons = await screen.findAllByRole("button", { name: /NEW ORDER/i });
-    return buttons[buttons.length - 1]!;
-  }
-
   async function selectCustomerFromPicker(customer: Customer) {
     const pickerHeading = await screen.findByRole("heading", {
       name: /find customer/i,
@@ -575,9 +573,7 @@ describe("OrdersPage quick customer switching", () => {
 
   async function openNewOrderForCustomer(customer: Customer) {
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /^NEW ORDER$/i,
-      }),
+      getNewOrderButton(),
     );
 
     await screen.findByRole("heading", {
@@ -1027,9 +1023,7 @@ describe("OrdersPage quick customer switching", () => {
     await screen.findByText("No orders found.");
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /^NEW ORDER$/i,
-      }),
+      getNewOrderButton(),
     );
 
     expect(
@@ -1086,9 +1080,7 @@ describe("OrdersPage quick customer switching", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /NEW ORDER/i,
-      }),
+      getNewOrderButton(),
     );
 
     await waitFor(() =>
@@ -1150,9 +1142,7 @@ describe("OrdersPage quick customer switching", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: /NEW ORDER/i,
-      }),
+      getNewOrderButton(),
     );
 
     await waitFor(() => {
