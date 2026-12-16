@@ -28,6 +28,7 @@ export function DataManagementPage() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const { requestSensitiveAuthorization } = useSensitiveAuthorization();
   const user = useAuthStore((s) => s.user);
+  const activeBranchId = useAuthStore((s) => s.activeBranchId);
   const securityRole = user?.securityRole;
   const [migrationFile, setMigrationFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<MigrationAnalysisResponse | null>(null);
@@ -851,7 +852,7 @@ export function DataManagementPage() {
         </article>}
 
         {canExport && (
-          <LocalBackupManager key={user?.businessId ?? user?.id ?? "default"} />
+          <LocalBackupManager key={`${user?.businessId ?? user?.id ?? "default"}:${activeBranchId ?? "unselected"}`} />
         )}
 
         {canRestoreBackup && (
