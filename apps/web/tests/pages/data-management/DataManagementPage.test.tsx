@@ -551,7 +551,7 @@ describe("DataManagementPage authorization", () => {
     expect(screen.getByRole("heading", { name: "Data Management" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /backup & data migration/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /restore encrypted backup/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/ask a business manager to grant backup permissions/i)).toBeInTheDocument();
+    expect(screen.getByText(/available only to the Business Owner/i)).toBeInTheDocument();
   });
 
   it("restores a current LABK1 backup with the business password and no legacy password", async () => {
