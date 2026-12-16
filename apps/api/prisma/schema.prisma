@@ -52,10 +52,17 @@ enum Role {
 }
 
 enum SubscriptionPlan {
+  DAILY
   WEEKLY
   MONTHLY
   QUARTERLY
   YEARLY
+}
+
+enum FreeAccessDurationUnit {
+  WEEKS
+  MONTHS
+  YEARS
 }
 
 enum SubscriptionStatus {
@@ -450,6 +457,7 @@ model Subscription {
 
   plan     SubscriptionPlan
   status   SubscriptionStatus @default(ACTIVE)
+  isTrial  Boolean @default(false)
   startsAt DateTime
   endsAt   DateTime
   currentPeriodEndsAt DateTime?
@@ -474,6 +482,7 @@ model SubscriptionPeriod {
   subscription   Subscription             @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   plan           SubscriptionPlan
   status         SubscriptionPeriodStatus @default(QUEUED)
+  isTrial        Boolean @default(false)
   startsAt       DateTime
   endsAt         DateTime
   sourcePaymentId String?                 @unique
@@ -2436,6 +2445,8 @@ model PlatformConfig {
   whatsappMessagingEnabled      Boolean  @default(true)
   automatedNotificationsEnabled Boolean  @default(true)
   offlineSyncEnabled            Boolean  @default(true)
+  newBusinessFreeAccessValue    Int      @default(1)
+  newBusinessFreeAccessUnit     FreeAccessDurationUnit @default(MONTHS)
   version                       Int      @default(1)
   createdAt                     DateTime @default(now())
   updatedAt                     DateTime @updatedAt
