@@ -218,6 +218,51 @@ export async function createPayment(data: CreatePaymentData) {
  * the payment status to VOID automatically restores the amount to the
  * invoice's outstanding balance.
  */
+export async function resolveUniquePostedPaymentForBusinessReference(
+  reference: string,
+  businessId: string,
+  branchId: string,
+) {
+  const normalized = reference.trim();
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      businessId,
+      branchId,
+      OR: [
+        { invoiceNumber: { equals: normalized, mode: "insensitive" } },
+        { order: { is: { orderNumber: { equals: normalized, mode: "insensitive" } } } },
+      ],
+    },
+    select: {
+      id: true,
+      invoiceNumber: true,
+      order: { select: { orderNumber: true } },
+      payments: {
+        where: { status: "POSTED", type: "PAYMENT" },
+        select: { id: true },
+      },
+    },
+  });
+  if (invoices.length === 0) {
+    throw new AppError("No invoice or order matched that number in the active branch.", 404);
+  }
+  if (invoices.length > 1) {
+    throw new AppError("That number matches more than one invoice/order. Use the exact invoice number.", 422);
+  }
+  const invoice = invoices[0]!;
+  if (invoice.payments.length === 0) {
+    throw new AppError(`Invoice ${invoice.invoiceNumber} has no posted payment to void.`, 422);
+  }
+  if (invoice.payments.length > 1) {
+    throw new AppError(`Invoice ${invoice.invoiceNumber} has multiple posted payments. The void was stopped to prevent selecting the wrong payment.`, 422);
+  }
+  return {
+    paymentId: invoice.payments[0]!.id,
+    invoiceNumber: invoice.invoiceNumber,
+    orderNumber: invoice.order.orderNumber,
+  };
+}
+
 export async function voidPayment(
   id: string,
   businessId: string,

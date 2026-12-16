@@ -34,6 +34,7 @@ import {
 } from "../customers/customers.service.js";
 import {
   voidPayment,
+  resolveUniquePostedPaymentForBusinessReference,
   refundPayment,
 } from "../payments/payments.service.js";
 
@@ -291,9 +292,14 @@ export async function executeQuickOperation(
 
     case "VO": {
       const parsed = voidPaymentQuickOperationSchema.parse(input);
+      const resolved = await resolveUniquePostedPaymentForBusinessReference(
+        parsed.recordReference,
+        context.businessId,
+        context.branchId,
+      );
 
       const result = await voidPayment(
-        parsed.paymentId,
+        resolved.paymentId,
         context.businessId,
         context.branchId,
         reason,
@@ -312,6 +318,8 @@ export async function executeQuickOperation(
           operationName: definition.name,
           ...(reason !== undefined ? { reason } : {}),
           invoiceId: result.invoiceId,
+          invoiceNumber: resolved.invoiceNumber,
+          orderNumber: resolved.orderNumber,
           amount: result.amount,
           method: result.method,
           status: result.status,
@@ -567,9 +575,14 @@ export async function executeQuickOperation(
 
     case "RF": {
       const parsed = refundPaymentQuickOperationSchema.parse(input);
+      const resolved = await resolveUniquePostedPaymentForBusinessReference(
+        parsed.recordReference,
+        context.businessId,
+        context.branchId,
+      );
 
       const result = await refundPayment({
-        paymentId: parsed.paymentId,
+        paymentId: resolved.paymentId,
         businessId: context.businessId,
         branchId: context.branchId,
         amount: parsed.amount,

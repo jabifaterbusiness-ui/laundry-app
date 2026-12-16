@@ -13,6 +13,8 @@ const {
   listCustomersMock,
   getOrderMock,
   listAllOrdersMock,
+  listInvoicesMock,
+  listInventoryItemsMock,
   exportBackupMock,
   listCloudBackupConnectionsMock,
   getCloudBackupSettingsMock,
@@ -32,6 +34,8 @@ const {
   listCustomersMock: vi.fn(),
   getOrderMock: vi.fn(),
   listAllOrdersMock: vi.fn(),
+  listInvoicesMock: vi.fn(),
+  listInventoryItemsMock: vi.fn(),
   exportBackupMock: vi.fn(),
   listCloudBackupConnectionsMock: vi.fn(),
   getCloudBackupSettingsMock: vi.fn(),
@@ -74,6 +78,10 @@ vi.mock("../../../src/lib/customers-api.js", () => ({
   getCustomer: getCustomerMock,
   listCustomers: listCustomersMock,
 }));
+
+vi.mock("../../../src/lib/invoices-api.js", () => ({ listInvoices: listInvoicesMock }));
+
+vi.mock("../../../src/lib/inventory-api.js", () => ({ listInventoryItems: listInventoryItemsMock }));
 
 vi.mock("../../../src/lib/orders-api.js", () => ({
   getOrder: getOrderMock,
@@ -320,7 +328,11 @@ describe("QuickOperationLauncher", () => {
 
     getOrderMock.mockReset();
     listAllOrdersMock.mockReset();
-    listAllOrdersMock.mockResolvedValue([{ id: "order-1", orderNumber: "00001", status: "RECEIVED" }]);
+    listAllOrdersMock.mockResolvedValue([{ id: "order-1", orderNumber: "00001", status: "RECEIVED", customer: { name: "Source Customer" } }, { id: "order-2", orderNumber: "00002", status: "IN_PROGRESS", customer: { name: "Target Customer" } }]);
+    listInvoicesMock.mockReset();
+    listInvoicesMock.mockResolvedValue({ data: [{ id: "invoice-1", invoiceNumber: "INV-00001", order: { orderNumber: "00001" }, customerName: "Test Customer" }], pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1 } });
+    listInventoryItemsMock.mockReset();
+    listInventoryItemsMock.mockResolvedValue({ items: [{ id: "item-1", name: "Detergent", sku: "DET-001" }], pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1 } });
     exportBackupMock.mockReset();
     exportBackupMock.mockResolvedValue(new Blob(["backup"]));
     createManualLocalBackupMock.mockReset();
@@ -545,7 +557,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Order ID"), {
+    await screen.findByRole("option", { name: /#00001/ });
+    fireEvent.change(screen.getByLabelText("Order number"), {
       target: { value: "order-1" },
     });
     fireEvent.change(screen.getByLabelText("Drop-off / Received Order Status"), {
@@ -629,10 +642,12 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Customer ID"), {
+    await within(screen.getByLabelText("Source customer")).findByRole("option", { name: /Source Customer/ });
+    fireEvent.change(screen.getByLabelText("Source customer"), {
       target: { value: "customer-1" },
     });
-    fireEvent.change(screen.getByLabelText("Target Customer ID"), {
+    await within(screen.getByLabelText("Destination customer")).findByRole("option", { name: /Target Customer/ });
+    fireEvent.change(screen.getByLabelText("Destination customer"), {
       target: { value: "customer-2" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
@@ -725,8 +740,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Payment ID"), {
-      target: { value: "payment-1" },
+    fireEvent.change(screen.getByLabelText("Order number or invoice number"), {
+      target: { value: "INV-00001" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "Payment was entered incorrectly" },
@@ -739,7 +754,7 @@ describe("QuickOperationLauncher", () => {
         {
           code: "VO",
           input: {
-            paymentId: "payment-1",
+            recordReference: "INV-00001",
           },
           confirmed: true,
           reason: "Payment was entered incorrectly",
@@ -758,8 +773,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Payment ID"), {
-      target: { value: "payment-1" },
+    fireEvent.change(screen.getByLabelText("Order number or invoice number"), {
+      target: { value: "INV-00001" },
     });
     fireEvent.change(screen.getByLabelText("Refund Amount"), {
       target: { value: "2500" },
@@ -784,7 +799,7 @@ describe("QuickOperationLauncher", () => {
         {
           code: "RF",
           input: {
-            paymentId: "payment-1",
+            recordReference: "INV-00001",
             amount: 2500,
             method: "TRANSFER",
             reference: "REF-001",
@@ -814,7 +829,9 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Invoice ID"), {
+    await screen.findByRole("option", { name: /INV-00001/ });
+    await screen.findByRole("option", { name: /INV-00001/ });
+    fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
     fireEvent.change(screen.getByLabelText("Receipt Type"), {
@@ -846,7 +863,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Invoice ID"), {
+    await screen.findByRole("option", { name: /INV-00001/ });
+    fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
     fireEvent.change(screen.getByLabelText("Delivery Channel"), {
@@ -887,7 +905,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Invoice ID"), {
+    await screen.findByRole("option", { name: /INV-00001/ });
+    fireEvent.change(screen.getByLabelText("Invoice number"), {
       target: { value: "invoice-1" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
@@ -920,7 +939,9 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Inventory Item ID"), {
+    await screen.findByRole("option", { name: /Detergent/ });
+    await screen.findByRole("option", { name: /Detergent/ });
+    fireEvent.change(screen.getByLabelText("Inventory item"), {
       target: { value: "item-1" },
     });
     fireEvent.change(screen.getByLabelText("Quantity"), {
@@ -961,7 +982,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Inventory Item ID"), {
+    await screen.findByRole("option", { name: /Detergent/ });
+    fireEvent.change(screen.getByLabelText("Inventory item"), {
       target: { value: "item-1" },
     });
     fireEvent.change(screen.getByLabelText("Quantity"), {
@@ -1004,7 +1026,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Order ID"), {
+    await screen.findByRole("option", { name: /#00002/ });
+    fireEvent.change(screen.getByLabelText("Order number"), {
       target: { value: "order-2" },
     });
     fireEvent.click(screen.getByRole("button", { name: /execute/i }));
@@ -1032,7 +1055,7 @@ describe("QuickOperationLauncher", () => {
       "customer-2",
       { accessToken: "access-token" },
     );
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("executes SC and switches to the requested customer", async () => {
@@ -1045,7 +1068,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Customer ID"), {
+    await within(screen.getByLabelText("Customer to switch")).findByRole("option", { name: /Target Customer/ });
+    fireEvent.change(screen.getByLabelText("Customer to switch"), {
       target: { value: "customer-2" },
     });
     fireEvent.click(screen.getByRole("button", { name: /execute/i }));
@@ -1068,7 +1092,7 @@ describe("QuickOperationLauncher", () => {
       "customer-2",
       { accessToken: "access-token" },
     );
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   beforeEach(() => {
@@ -1179,7 +1203,8 @@ describe("QuickOperationLauncher", () => {
         "branch-1",
       );
       expect(clearWorkspacesMock).toHaveBeenCalledTimes(1);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toHaveTextContent("Safe stop completed.");
     });
   });
 
@@ -1291,8 +1316,8 @@ describe("QuickOperationLauncher", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Payment ID"), {
-      target: { value: "payment-1" },
+    fireEvent.change(screen.getByLabelText("Order number or invoice number"), {
+      target: { value: "INV-00001" },
     });
     fireEvent.change(screen.getByLabelText("Reason"), {
       target: { value: "Correcting a voided payment" },

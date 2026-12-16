@@ -164,6 +164,9 @@ export function FinancePage() {
     useState<ExpenseCategory | "">("");
   const [expenseFilterCategory, setExpenseFilterCategory] =
     useState<ExpenseCategory | "">("");
+  const [expenseMonth, setExpenseMonth] = useState("");
+  const [expenseFrom, setExpenseFrom] = useState("");
+  const [expenseTo, setExpenseTo] = useState("");
   const [status, setStatus] = useState<ExpenseStatus | "">("");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -257,13 +260,15 @@ enabled: Boolean(accessToken && businessId && userId && activeBranchId && canVie
   });
 
   const expensesQuery = useQuery({
-    queryKey: ["finance", "expenses", businessId, userId, activeBranchId, expenseFilterCategory, status],
+    queryKey: ["finance", "expenses", businessId, userId, activeBranchId, expenseFilterCategory, status, expenseFrom, expenseTo],
 enabled: Boolean(accessToken && businessId && userId && activeBranchId && canViewExpenses && !permissionsRefreshing),
     queryFn: () =>
       listExpenses(
         {
           category: expenseFilterCategory || undefined,
           status: status || undefined,
+          from: expenseFrom || undefined,
+          to: expenseTo || undefined,
         },
         { accessToken },
         activeBranchId,
@@ -599,6 +604,9 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
   useLayoutEffect(() => {
     setNewExpenseCategory("");
     setExpenseFilterCategory("");
+    setExpenseMonth("");
+    setExpenseFrom("");
+    setExpenseTo("");
     setStatus("");
     setDescription("");
     setAmount("");
@@ -1451,6 +1459,36 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
               </select>
             </label>{" "}
             <label>
+              Month{" "}
+              <input
+                type="month"
+                aria-label="Expense month"
+                value={expenseMonth}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setExpenseMonth(value);
+                  if (value) {
+                    const [year = 0, month = 0] = value.split("-").map(Number);
+                    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+                    setExpenseFrom(`${value}-01`);
+                    setExpenseTo(`${value}-${String(lastDay).padStart(2, "0")}`);
+                  } else {
+                    setExpenseFrom("");
+                    setExpenseTo("");
+                  }
+                }}
+              />
+            </label>{" "}
+            <label>
+              From{" "}
+              <input type="date" aria-label="Expense date from" value={expenseFrom} max={expenseTo || undefined} onChange={(event) => { setExpenseMonth(""); setExpenseFrom(event.target.value); }} />
+            </label>{" "}
+            <label>
+              To{" "}
+              <input type="date" aria-label="Expense date to" value={expenseTo} min={expenseFrom || undefined} onChange={(event) => { setExpenseMonth(""); setExpenseTo(event.target.value); }} />
+            </label>{" "}
+            {(expenseFrom || expenseTo) && <button type="button" onClick={() => { setExpenseMonth(""); setExpenseFrom(""); setExpenseTo(""); }}>Clear dates</button>}{" "}
+            <label>
               Status{" "}
               <select
                 value={status}
@@ -1467,6 +1505,11 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
             </label>
           </div>
 
+          {expensesQuery.isSuccess && (
+            <p role="status">
+              {expenses.length.toLocaleString()} expense(s) · Total: {formatMoney(expenses.reduce((sum, expense) => sum + expense.amount, 0))}
+            </p>
+          )}
           {expensesQuery.isLoading && <p>Loading expenses…</p>}
 
           {expensesQuery.error instanceof Error && (

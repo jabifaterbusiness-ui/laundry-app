@@ -193,7 +193,7 @@ useEffect(() => {
 
   // Keep page-level UI state synchronized with the selected
   // customer workspace. Workspace mode, rather than activeOrder
-  // being null, determines whether this workspace is in New Drop-off / Received Order
+  // being null, determines whether this workspace is in NEW ORDER
   // or Order Management mode.
   useEffect(() => {
     if (!activeWorkspace) {
@@ -286,6 +286,9 @@ useEffect(() => {
 
   const [page, setPage] = useState(1);
   const [orderSearch, setOrderSearch] = useState("");
+  const [orderMonth, setOrderMonth] = useState("");
+  const [orderFrom, setOrderFrom] = useState("");
+  const [orderTo, setOrderTo] = useState("");
   const [openFolder, setOpenFolder] = useState<
     | "received"
     | "outstanding"
@@ -346,6 +349,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
   );
   const [colorSelectorSearch, setColorSelectorSearch] = useState("");
   const [colorSelectorLineIndex, setColorSelectorLineIndex] = useState(0);
+  const orderSubmitRef = useRef<HTMLButtonElement | null>(null);
   const [newColorName, setNewColorName] = useState("");
   const [adjustmentSelections, setAdjustmentSelections] = useState<Record<string, { scope: "INVOICE" | "ITEMS"; itemIndexes: number[] }>>({});
   const [selectedTaxRuleIds, setSelectedTaxRuleIds] = useState<string[]>([]);
@@ -1257,10 +1261,15 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     });
   }
 
+  function closeColorSelector() {
+    setOpenColorSelector(null);
+    setColorSelectorSearch("");
+    window.setTimeout(() => orderSubmitRef.current?.focus(), 0);
+  }
+
   function toggleColorSelector(index: number) {
     if (openColorSelector === index) {
-      setOpenColorSelector(null);
-      setColorSelectorSearch("");
+      closeColorSelector();
       return;
     }
 
@@ -1300,6 +1309,11 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
   function submitOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (createMutation.isPending || editMutation.isPending) return;
+    if (openColorSelector !== null) {
+      closeColorSelector();
+      return;
+    }
     setFormError(null);
 
     if (!activeWorkspaceId || !formCustomerId) {
@@ -1512,7 +1526,14 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     });
   }, [allOrders, hasDailyReportFilter, reportFrom, reportTo, reportMetric]);
 
-  const folderOrders = hasDailyReportFilter ? reportScopedOrders : allOrders;
+  const folderOrders = useMemo(() => {
+    const source = hasDailyReportFilter ? reportScopedOrders : allOrders;
+    if (!orderFrom && !orderTo) return source;
+    return source.filter((order) => {
+      const date = order.createdAt.slice(0, 10);
+      return (!orderFrom || date >= orderFrom) && (!orderTo || date <= orderTo);
+    });
+  }, [hasDailyReportFilter, reportScopedOrders, allOrders, orderFrom, orderTo]);
 
   const receivedOrders = folderOrders.filter((order) => order.status === "RECEIVED");
   const outstandingOrders = folderOrders.filter((order) => order.status === "RECEIVED" || order.status === "IN_PROGRESS");
@@ -1562,7 +1583,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     const newOrderContent = showOrderForm ? (
 
         <section aria-labelledby="new-order-heading">
-          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "Drop-off / Received Order Details" : "Order Details"}</h2>
+          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "NEW ORDER" : "Order Details"}</h2>
           <form onSubmit={submitOrder} onChange={() => markOrderFormDirty(true)}>
             <div>
               <div>
@@ -1709,6 +1730,25 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                             <div
                               role="dialog"
                               aria-label={`Colour selector for item ${index + 1}`}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  closeColorSelector();
+                                  return;
+                                }
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                  const visible = colors.filter((color) => color.name.toLowerCase().includes(colorSelectorSearch.trim().toLowerCase()));
+                                  if (visible.length === 0) return;
+                                  event.preventDefault();
+                                  const currentValue = (event.target as HTMLElement).getAttribute("data-color-option-index");
+                                  const current = currentValue === null ? -1 : Number(currentValue);
+                                  const next = Number.isInteger(current) && current >= 0
+                                    ? (current + (event.key === "ArrowDown" ? 1 : visible.length - 1)) % visible.length
+                                    : event.key === "ArrowDown" ? 0 : visible.length - 1;
+                                  const option = event.currentTarget.querySelector<HTMLElement>(`[data-color-option-index="${next}"]`);
+                                  option?.focus();
+                                }
+                              }}
                               style={{
                                 position: "absolute",
                                 top: "calc(100% + 6px)",
@@ -1763,7 +1803,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                                           .toLowerCase(),
                                       ),
                                   )
-                                  .map((color) => {
+                                  .map((color, colorIndex) => {
                                     const checked = (
                                       line.colors ?? []
                                     ).includes(color.name);
@@ -1781,6 +1821,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                                       >
                                         <input
                                           type="checkbox"
+                                          data-color-option-index={colorIndex}
                                           checked={checked}
                                           onChange={() =>
                                             toggleColor(
@@ -1866,9 +1907,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  toggleColorSelector(index)
-                                }
+                                onClick={closeColorSelector}
                                 style={{
                                   width: "100%",
                                   marginTop: 10,
@@ -2101,6 +2140,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
 
             <button
               type="submit"
+              ref={orderSubmitRef}
               disabled={createMutation.isPending || editMutation.isPending || (activeWorkspace?.mode !== "edit" && !customerPricesReady)}
             >
               {editMutation.isPending
@@ -2109,7 +2149,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                   ? "Creating..."
                   : activeWorkspace?.mode === "edit"
                     ? "Save Invoice Changes"
-                    : "Record drop-off / received order"}
+                    : "NEW ORDER"}
             </button>
 
             <button type="button" onClick={closeForm}>
@@ -2191,7 +2231,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           ) : (
             <>
               <p>No customer or order is currently open in Order Management.</p>
-              {canCreateOrder ? <button type="button" onClick={openCreate}>New Drop-off / Received Order</button> : null}
+              {canCreateOrder ? <button type="button" onClick={openCreate}>NEW ORDER</button> : null}
             </>
           )}
         </section>
@@ -2213,10 +2253,37 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       {canCreateOrder ? (
         <div>
           <button type="button" onClick={openCreate}>
-            New Drop-off / Received Order
+            NEW ORDER
           </button>
         </div>
       ) : null}
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 10, margin: "12px 0" }} aria-label="Filter received orders by date">
+        <label>Month
+          <input type="month" aria-label="Orders month" value={orderMonth} onChange={(event) => {
+            const value = event.target.value;
+            setOrderMonth(value);
+            if (value) {
+              const [year = 0, month = 0] = value.split("-").map(Number);
+              const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+              setOrderFrom(`${value}-01`);
+              setOrderTo(`${value}-${String(lastDay).padStart(2, "0")}`);
+            } else { setOrderFrom(""); setOrderTo(""); }
+            setPage(1);
+          }} />
+        </label>
+        <label>From
+          <input type="date" aria-label="Orders date from" value={orderFrom} max={orderTo || undefined} onChange={(event) => { setOrderMonth(""); setOrderFrom(event.target.value); setPage(1); }} />
+        </label>
+        <label>To
+          <input type="date" aria-label="Orders date to" value={orderTo} min={orderFrom || undefined} onChange={(event) => { setOrderMonth(""); setOrderTo(event.target.value); setPage(1); }} />
+        </label>
+        {(orderFrom || orderTo) && <button type="button" onClick={() => { setOrderMonth(""); setOrderFrom(""); setOrderTo(""); setPage(1); }}>Clear dates</button>}
+      </div>
+      <p role="status" style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 10, margin: "14px 0" }}>
+        <span style={{ fontSize: 13, color: "var(--text-muted, #64748b)" }}>{receivedOrders.length.toLocaleString()} received order(s)</span>
+        <strong style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary, #111827)" }}>Total value {formatMoney(receivedOrders.reduce((sum, order) => sum + order.orderTotal, 0))}</strong>
+      </p>
 
       {hasDailyReportFilter && reportDate ? (
         <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "12px 0", padding: 12, borderRadius: 10, background: "#fdf2f8", color: "#831843" }}>

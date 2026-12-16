@@ -5131,3 +5131,26 @@ a {
     font-size: 13px;
   }
 }
+
+.dashboard-kpi-card--orders .dashboard-order-count {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--la-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dashboard-kpi-card--orders .dashboard-order-value {
+  color: var(--la-primary-dark);
+  font-size: clamp(28px, 3.2vw, 38px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.dashboard-kpi-card--orders .dashboard-kpi-note {
+  margin-top: 8px;
+  color: var(--la-supporting-text);
+  font-size: 12px;
+  font-weight: 600;
+}

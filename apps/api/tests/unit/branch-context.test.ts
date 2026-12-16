@@ -43,6 +43,12 @@ function makeReq(overrides: Partial<Request> = {}): Request {
 const res = {} as Response;
 const next = vi.fn();
 
+async function invokeBranchContext(req: Request): Promise<unknown> {
+  requireBranchContext(req, res, next);
+  await vi.waitFor(() => expect(next).toHaveBeenCalled());
+  return next.mock.calls[0]?.[0];
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   staffAccessDecisionMock.mockReturnValue({ allowed: true });
@@ -65,7 +71,7 @@ describe("requireBranchContext", () => {
     } as never);
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
-    await requireBranchContext(req, res, next);
+    await invokeBranchContext(req);
 
     expect(req.branchId).toBe("branch-1");
     expect(next).toHaveBeenCalledOnce();
@@ -91,7 +97,8 @@ describe("requireBranchContext", () => {
     });
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
-    await expect(requireBranchContext(req, res, next)).rejects.toMatchObject({
+    const error = await invokeBranchContext(req);
+    expect(error).toMatchObject({
       statusCode: 401,
       message: "Staff access is available between 08:00 and 20:00. Contact management.",
     });
@@ -120,12 +127,13 @@ describe("requireBranchContext", () => {
 
     const req = makeReq({ headers: { "x-branch-id": "branch-1" } });
 
-    await expect(requireBranchContext(req, res, next)).rejects.toMatchObject({
+    const error = await invokeBranchContext(req);
+    expect(error).toMatchObject({
       statusCode: 403,
       message: "You do not have access to this branch",
     });
     expect(req.branchId).toBeUndefined();
-    expect(next).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
   });
 
   it("denies unauthorized branch access (no membership row)", async () => {
@@ -133,9 +141,9 @@ describe("requireBranchContext", () => {
 
     const req = makeReq({ headers: { "x-branch-id": "branch-2" } });
 
-    await expect(requireBranchContext(req, res, next)).rejects.toThrow(AppError);
+    expect(await invokeBranchContext(req)).toBeInstanceOf(AppError);
     expect(req.branchId).toBeUndefined();
-    expect(next).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
   });
 
   it("denies cross-business branch access even with a membership row", async () => {
@@ -149,8 +157,8 @@ describe("requireBranchContext", () => {
 
     const req = makeReq({ headers: { "x-branch-id": "branch-3" } });
 
-    await expect(requireBranchContext(req, res, next)).rejects.toThrow(AppError);
-    expect(next).not.toHaveBeenCalled();
+    expect(await invokeBranchContext(req)).toBeInstanceOf(AppError);
+    expect(next).toHaveBeenCalledOnce();
   });
 
   it("rejects when the caller has no business context at all", async () => {
@@ -165,14 +173,14 @@ describe("requireBranchContext", () => {
       headers: { "x-branch-id": "branch-1" },
     });
 
-    await expect(requireBranchContext(req, res, next)).rejects.toThrow(AppError);
+    expect(await invokeBranchContext(req)).toBeInstanceOf(AppError);
     expect(findUnique).not.toHaveBeenCalled();
   });
 
   it("rejects when no X-Branch-Id header is sent", async () => {
     const req = makeReq({ headers: {} });
 
-    await expect(requireBranchContext(req, res, next)).rejects.toThrow(AppError);
+    expect(await invokeBranchContext(req)).toBeInstanceOf(AppError);
     expect(findUnique).not.toHaveBeenCalled();
   });
 });

@@ -48,7 +48,7 @@ export const mergeCustomerQuickOperationSchema = z
 
 export const voidPaymentQuickOperationSchema = z
   .object({
-    paymentId: uuidSchema,
+    recordReference: z.string().trim().min(1).max(120),
   })
   .strict();
 
@@ -86,7 +86,7 @@ export const switchCustomerQuickOperationSchema = z
 
 export const refundPaymentQuickOperationSchema = z
   .object({
-    paymentId: uuidSchema,
+    recordReference: z.string().trim().min(1).max(120),
     amount: z.coerce
       .number()
       .int()

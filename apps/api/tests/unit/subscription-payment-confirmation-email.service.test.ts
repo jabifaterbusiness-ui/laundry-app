@@ -69,6 +69,7 @@ describe("sendSubscriptionPaymentConfirmationEmail", () => {
       id: "business-1",
       name: "Test Laundry",
       email: "owner@example.com",
+      timezone: "Africa/Lagos",
       paymentIdentity: {
         businessCode: "LA-BIZ-AAAA1111",
         paymentCode: "LA-AAAA1111",
@@ -163,8 +164,8 @@ describe("sendSubscriptionPaymentConfirmationEmail", () => {
     const html = emailMock.sendEmail.mock.calls[0]?.[0]?.html ?? "";
     expect(html).toContain("Weekly");
     expect(html).toContain("queued and will start automatically");
-    expect(html).toMatch(/16 Dec 2026/);
-    expect(html).toMatch(/23 Dec 2026/);
+    expect(html).toMatch(/17 Dec 2026/);
+    expect(html).toMatch(/24 Dec 2026/);
   });
 
   it("does not send a duplicate confirmation email", async () => {

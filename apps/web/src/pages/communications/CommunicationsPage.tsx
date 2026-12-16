@@ -46,6 +46,11 @@ export function CommunicationsPage() {
   const [reminderTemplateLanguage, setReminderTemplateLanguage] = useState("");
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const [unpickedSearch, setUnpickedSearch] = useState("");
+  const [unpickedMonth, setUnpickedMonth] = useState("");
+  const [unpickedFrom, setUnpickedFrom] = useState("");
+  const [unpickedTo, setUnpickedTo] = useState("");
+  const [unpickedPage, setUnpickedPage] = useState(1);
   const [reminderMessage, setReminderMessage] = useState(DEFAULT_REMINDER);
   const [reminderChannels, setReminderChannels] = useState<CommunicationChannel[]>(["WHATSAPP"]);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -138,10 +143,15 @@ export function CommunicationsPage() {
   ]);
 
   const unpickedQuery = useQuery({
-    queryKey: ["communications", "unpicked-orders", businessId, activeBranchId],
-    queryFn: () => listUnpickedOrders({ accessToken, branchId: activeBranchId }),
+    queryKey: ["communications", "unpicked-orders", businessId, activeBranchId, unpickedSearch, unpickedFrom, unpickedTo],
+    queryFn: () => listUnpickedOrders({ search: unpickedSearch, from: unpickedFrom || undefined, to: unpickedTo || undefined }, { accessToken, branchId: activeBranchId }),
     enabled: Boolean(accessToken && businessId && activeBranchId),
   });
+
+  const unpickedOrders = unpickedQuery.data?.data ?? [];
+  const unpickedPageSize = 25;
+  const unpickedTotalPages = Math.max(1, Math.ceil(unpickedOrders.length / unpickedPageSize));
+  const visibleUnpickedOrders = unpickedOrders.slice((unpickedPage - 1) * unpickedPageSize, unpickedPage * unpickedPageSize);
 
   const announcementMutation = useMutation({
     mutationFn: () => createAnnouncement({
@@ -367,13 +377,39 @@ export function CommunicationsPage() {
           <button type="button" disabled={!activeBranchId || configMutation.isPending || thresholdMonths < 1 || thresholdMonths > 36} onClick={() => configMutation.mutate()}>Save reminder settings</button>
         </div>
         {reminderConfigQuery.data && <p>Current setting: {reminderConfigQuery.data.enabled ? "Enabled" : "Disabled"} · {reminderConfigQuery.data.thresholdMonths} months</p>}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "end", marginTop: 14 }}>
+          <label>Search orders<input type="search" placeholder="Order number, customer name or phone" value={unpickedSearch} onChange={(event) => { setUnpickedSearch(event.target.value); setUnpickedPage(1); setSelectedOrderIds([]); }} /></label>
+          <label>Month<input type="month" aria-label="Unpicked orders month" value={unpickedMonth} onChange={(event) => {
+            const value = event.target.value;
+            setUnpickedMonth(value);
+            setSelectedOrderIds([]);
+            setUnpickedPage(1);
+            if (value) {
+              const [year = 0, month = 0] = value.split("-").map(Number);
+              const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+              setUnpickedFrom(`${value}-01`);
+              setUnpickedTo(`${value}-${String(lastDay).padStart(2, "0")}`);
+            } else { setUnpickedFrom(""); setUnpickedTo(""); }
+          }} /></label>
+          <label>From<input type="date" aria-label="Unpicked orders date from" value={unpickedFrom} max={unpickedTo || undefined} onChange={(event) => { setUnpickedMonth(""); setUnpickedFrom(event.target.value); setUnpickedPage(1); setSelectedOrderIds([]); }} /></label>
+          <label>To<input type="date" aria-label="Unpicked orders date to" value={unpickedTo} min={unpickedFrom || undefined} onChange={(event) => { setUnpickedMonth(""); setUnpickedTo(event.target.value); setUnpickedPage(1); setSelectedOrderIds([]); }} /></label>
+          {(unpickedSearch || unpickedFrom || unpickedTo) && <button type="button" onClick={() => { setUnpickedSearch(""); setUnpickedMonth(""); setUnpickedFrom(""); setUnpickedTo(""); setUnpickedPage(1); setSelectedOrderIds([]); }}>Clear filters</button>}
+        </div>
+        <p role="status">{unpickedOrders.length.toLocaleString()} unpicked order(s) match the current filters.</p>
         <div style={{ maxHeight: 260, overflow: "auto", margin: "1rem 0" }}>
-          {(unpickedQuery.data?.data ?? []).map((order) => <label key={order.id} style={{ display: "block", padding: 8, borderBottom: "1px solid #e5e7eb" }}>
+          {visibleUnpickedOrders.map((order) => <label key={order.id} style={{ display: "block", padding: 8, borderBottom: "1px solid #e5e7eb" }}>
             <input type="checkbox" checked={selectedOrderIds.includes(order.id)} onChange={(event) => setSelectedOrderIds((current) => event.target.checked ? [...current, order.id] : current.filter((id) => id !== order.id))} />
             <strong>#{order.orderNumber}</strong> · {order.customer.name} · {order.branch.name} · {money(order.orderTotal)} · {new Date(order.readyAt ?? order.createdAt).toLocaleDateString("en-NG")}
           </label>)}
-          {(unpickedQuery.data?.data ?? []).length === 0 && <p>No unpicked orders match the current threshold.</p>}
+          {unpickedOrders.length === 0 && <p>No unpicked orders match the current filters and reminder threshold.</p>}
         </div>
+        {unpickedTotalPages > 1 && (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
+            <button type="button" disabled={unpickedPage <= 1} onClick={() => setUnpickedPage((current) => current - 1)}>Previous</button>
+            <span>Page {unpickedPage} of {unpickedTotalPages}</span>
+            <button type="button" disabled={unpickedPage >= unpickedTotalPages} onClick={() => setUnpickedPage((current) => current + 1)}>Next</button>
+          </div>
+        )}
         <label>Reminder message<textarea rows={3} value={reminderMessage} onChange={(event) => setReminderMessage(event.target.value)} /></label>
         <label>Approved WhatsApp template fallback (outside the 24-hour window)
           <select value={reminderTemplateName && reminderTemplateLanguage ? `${reminderTemplateName}|${reminderTemplateLanguage}` : ""} onChange={(event) => {

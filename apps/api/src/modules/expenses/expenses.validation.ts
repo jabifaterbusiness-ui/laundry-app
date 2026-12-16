@@ -15,3 +15,14 @@ export const rejectExpenseSchema = z.object({
 });
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
+
+export const listExpensesQuerySchema = z.object({
+  category: z.nativeEnum(ExpenseCategory).optional(),
+  status: z.enum(["DRAFT", "PENDING", "APPROVED", "REJECTED", "VOID"]).optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+}).superRefine((value, ctx) => {
+  if (value.from && value.to && value.from > value.to) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Start date must be on or before end date", path: ["to"] });
+  }
+});

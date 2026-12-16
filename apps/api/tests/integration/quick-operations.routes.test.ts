@@ -81,6 +81,7 @@ vi.mock("../../src/lib/prisma.js", () => ({
     customerAccountTransaction: {
       updateMany: vi.fn(),
     },
+    invoice: { findMany: vi.fn() },
     payment: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -151,6 +152,7 @@ const paymentFindFirst = vi.mocked(prisma.payment.findFirst);
 const paymentFindMany = vi.mocked(prisma.payment.findMany);
 const paymentCreate = vi.mocked(prisma.payment.create);
 const paymentUpdate = vi.mocked(prisma.payment.update);
+const invoiceFindMany = vi.mocked(prisma.invoice.findMany);
 const inventoryItemFindFirst = vi.mocked(prisma.inventoryItem.findFirst);
 const branchFindFirst = vi.mocked(prisma.branch.findFirst);
 const inventoryStockUpsert = vi.mocked(prisma.inventoryStock.upsert);
@@ -708,6 +710,8 @@ describe("Quick Operations routes - VO", () => {
       allowed: true,
     } as never);
 
+    invoiceFindMany.mockResolvedValue([{ id: "invoice-A", invoiceNumber: "INV-00042", order: { orderNumber: "00042" }, payments: [{ id: PAYMENT_A }] }] as never);
+
     paymentFindFirst.mockResolvedValue({
       id: PAYMENT_A,
       businessId: "biz-A",
@@ -733,7 +737,7 @@ describe("Quick Operations routes - VO", () => {
       .send({
         code: "VO",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
         },
         confirmed: true,
         reason: "Routine payment void test",
@@ -741,6 +745,7 @@ describe("Quick Operations routes - VO", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.code).toBe("VO");
+    expect(invoiceFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ businessId: "biz-A", branchId: BRANCH_A }) }));
     expect(paymentFindFirst).toHaveBeenCalledWith({
       where: {
         id: PAYMENT_A,
@@ -959,6 +964,8 @@ describe("Quick Operations routes - RF", () => {
       allowed: true,
     } as never);
 
+    invoiceFindMany.mockResolvedValue([{ id: "invoice-A", invoiceNumber: "INV-00042", order: { orderNumber: "00042" }, payments: [{ id: PAYMENT_A }] }] as never);
+
     paymentFindFirst.mockResolvedValue({
       id: PAYMENT_A,
       businessId: "biz-A",
@@ -997,7 +1004,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 2000,
           method: "TRANSFER",
           reference: "RF-001",
@@ -1009,6 +1016,7 @@ describe("Quick Operations routes - RF", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.code).toBe("RF");
+    expect(invoiceFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ businessId: "biz-A", branchId: BRANCH_A }) }));
     expect(paymentFindFirst).toHaveBeenCalledWith({
       where: {
         id: PAYMENT_A,
@@ -1046,7 +1054,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 2000,
           method: "TRANSFER",
         },
@@ -1076,7 +1084,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 2000,
           method: "TRANSFER",
         },
@@ -1107,7 +1115,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 0,
           method: "TRANSFER",
         },

@@ -130,8 +130,10 @@ export async function getExpense({
 export async function listExpenses(
   scope: ExpenseScope,
   input?: {
-    category?: ExpenseCategory;
-    status?: ExpenseStatus;
+    category?: ExpenseCategory | undefined;
+    status?: ExpenseStatus | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
   },
 ) {
   return prisma.expense.findMany({
@@ -140,6 +142,7 @@ export async function listExpenses(
       branchId: scope.branchId,
       ...(input?.category ? { category: input.category } : {}),
       ...(input?.status ? { status: input.status } : {}),
+      ...(input?.from || input?.to ? { incurredAt: { ...(input.from ? { gte: new Date(`${input.from}T00:00:00.000Z`) } : {}), ...(input.to ? { lt: new Date(new Date(`${input.to}T00:00:00.000Z`).getTime() + 86400000) } : {}) } } : {}),
     },
     include: {
       createdBy: {

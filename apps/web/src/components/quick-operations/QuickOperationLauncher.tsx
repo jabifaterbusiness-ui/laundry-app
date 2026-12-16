@@ -3,6 +3,8 @@ import { useIsMutating } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
 import { getCustomer, listCustomers } from "../../lib/customers-api.js";
 import { getOrder, listAllOrders } from "../../lib/orders-api.js";
+import { listInvoices } from "../../lib/invoices-api.js";
+import { listInventoryItems } from "../../lib/inventory-api.js";
 import { saveOrderWorkspaceState } from "../../lib/order-workspace-persistence.js";
 import { listOfflineSyncOperations } from "../../lib/offline-sync-queue.js";
 import {
@@ -58,22 +60,23 @@ function fieldLabel(code: string) {
     case "MU":
     case "TO":
     case "SO":
-      return "Order ID";
+      return "Order number";
     case "MC":
       return "Source customer";
     case "TC":
     case "SC":
       return "Customer ID";
     case "VO":
+      return "Order number or invoice number";
     case "RF":
-      return "Payment ID";
+      return "Order number or invoice number";
     case "RI":
     case "RS":
     case "RC":
-      return "Invoice ID";
+      return "Invoice number";
     case "SI":
     case "SR":
-      return "Inventory Item ID";
+      return "Inventory item";
     default:
       return "Record ID";
   }
@@ -175,6 +178,14 @@ export function QuickOperationLauncher({
   const [sourceOrders, setSourceOrders] = useState<Array<{ id: string; orderNumber: string; status: string }>>([]);
   const [sourceOrdersLoading, setSourceOrdersLoading] = useState(false);
   const [sourceOrdersError, setSourceOrdersError] = useState<string | null>(null);
+  const [referenceOrders, setReferenceOrders] = useState<Array<{ id: string; orderNumber: string; customerName: string; status: string }>>([]);
+  const [referenceOrdersLoading, setReferenceOrdersLoading] = useState(false);
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [referenceInvoices, setReferenceInvoices] = useState<Array<{ id: string; invoiceNumber: string; orderNumber: string; customerName: string }>>([]);
+  const [referenceInvoicesLoading, setReferenceInvoicesLoading] = useState(false);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [referenceInventoryItems, setReferenceInventoryItems] = useState<Array<{ id: string; name: string; sku: string | null }>>([]);
+  const [referenceInventoryLoading, setReferenceInventoryLoading] = useState(false);
   const [quantity, setQuantity] = useState("1");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -190,6 +201,15 @@ export function QuickOperationLauncher({
   const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!error && !success) return;
+    const timeout = window.setTimeout(() => {
+      setError(null);
+      setSuccess(null);
+    }, 3000);
+    return () => window.clearTimeout(timeout);
+  }, [error, success]);
+
+  useEffect(() => {
     setRecordId(initialRecordId);
     setCustomerId("");
     setTargetCustomerSearch("");
@@ -203,6 +223,14 @@ export function QuickOperationLauncher({
     setSourceOrders([]);
     setSourceOrdersLoading(false);
     setSourceOrdersError(null);
+    setReferenceOrders([]);
+    setReferenceOrdersLoading(false);
+    setInvoiceSearch("");
+    setReferenceInvoices([]);
+    setReferenceInvoicesLoading(false);
+    setInventorySearch("");
+    setReferenceInventoryItems([]);
+    setReferenceInventoryLoading(false);
     setQuantity("1");
     setAmount("");
     setReason("");
@@ -219,7 +247,7 @@ export function QuickOperationLauncher({
   }, [operation, initialRecordId]);
 
   useEffect(() => {
-    if (!operation || (operation.code !== "MC" && operation.code !== "TO") || !accessToken || !activeBranchId) {
+    if (!operation || (!["MC", "TO", "TC"].includes(operation.code)) || !accessToken || !activeBranchId) {
       setTargetCustomers([]);
       setTargetCustomersLoading(false);
       return;
@@ -236,7 +264,7 @@ export function QuickOperationLauncher({
     }, { accessToken })
       .then((response) => {
         if (!active) return;
-        const excludedSourceCustomerId = operation.code === "MC" ? recordId : sourceCustomerId;
+        const excludedSourceCustomerId = operation.code === "MC" || operation.code === "TC" ? recordId : sourceCustomerId;
         setTargetCustomers(response.data
           .filter((customer) => customer.lifecycleStatus !== "MERGED" && (operation.code !== "MC" || customer.ownerBranchId === activeBranchId) && customer.id !== excludedSourceCustomerId)
           .map((customer) => ({ id: customer.id, name: customer.name, phone: customer.phone, email: customer.email ?? null })));
@@ -253,7 +281,7 @@ export function QuickOperationLauncher({
   }, [operation?.code, accessToken, activeBranchId, targetCustomerSearch, recordId, sourceCustomerId]);
 
   useEffect(() => {
-    if (!operation || (operation.code !== "MC" && operation.code !== "TO") || !accessToken || !activeBranchId) {
+    if (!operation || (!["MC", "TO", "TC", "SC"].includes(operation.code)) || !accessToken || !activeBranchId) {
       setSourceCustomers([]);
       setSourceCustomersLoading(false);
       return;
@@ -274,6 +302,75 @@ export function QuickOperationLauncher({
       .finally(() => { if (active) setSourceCustomersLoading(false); });
     return () => { active = false; };
   }, [operation?.code, accessToken, activeBranchId, sourceCustomerSearch]);
+
+  useEffect(() => {
+    if (!operation || (operation.code !== "MU" && operation.code !== "SO") || !accessToken || !activeBranchId) {
+      setReferenceOrders([]);
+      setReferenceOrdersLoading(false);
+      return;
+    }
+    let active = true;
+    setReferenceOrdersLoading(true);
+    listAllOrders({}, { accessToken }, activeBranchId)
+      .then((orders) => {
+        if (!active) return;
+        setReferenceOrders(orders.map((order) => ({
+          id: order.id,
+          orderNumber: order.orderNumber,
+          customerName: order.customer?.name ?? "Customer unavailable",
+          status: order.status,
+        })));
+      })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : "Unable to load branch orders.");
+      })
+      .finally(() => { if (active) setReferenceOrdersLoading(false); });
+    return () => { active = false; };
+  }, [operation?.code, accessToken, activeBranchId]);
+
+  useEffect(() => {
+    if (!operation || !["RI", "RS", "RC"].includes(operation.code) || !accessToken || !activeBranchId) {
+      setReferenceInvoices([]);
+      setReferenceInvoicesLoading(false);
+      return;
+    }
+    let active = true;
+    setReferenceInvoicesLoading(true);
+    listInvoices({ page: 1, pageSize: 100, search: invoiceSearch.trim() || undefined }, { accessToken }, activeBranchId)
+      .then((response) => {
+        if (!active) return;
+        setReferenceInvoices(response.data.map((invoice) => ({
+          id: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          orderNumber: invoice.order.orderNumber,
+          customerName: invoice.customerName,
+        })));
+      })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : "Unable to load branch invoices.");
+      })
+      .finally(() => { if (active) setReferenceInvoicesLoading(false); });
+    return () => { active = false; };
+  }, [operation?.code, accessToken, activeBranchId, invoiceSearch]);
+
+  useEffect(() => {
+    if (!operation || !["SI", "SR"].includes(operation.code) || !accessToken || !activeBranchId) {
+      setReferenceInventoryItems([]);
+      setReferenceInventoryLoading(false);
+      return;
+    }
+    let active = true;
+    setReferenceInventoryLoading(true);
+    listInventoryItems({ isActive: true, search: inventorySearch.trim() || undefined, page: 1, pageSize: 100 }, { accessToken })
+      .then((response) => {
+        if (active) setReferenceInventoryItems(response.items.map((item) => ({ id: item.id, name: item.name, sku: item.sku })));
+      })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : "Unable to load inventory items.");
+      })
+      .finally(() => { if (active) setReferenceInventoryLoading(false); });
+    return () => { active = false; };
+  }, [operation?.code, accessToken, activeBranchId, inventorySearch]);
 
   useEffect(() => {
     if (operation?.code !== "TO" || !sourceCustomerId || !accessToken || !activeBranchId) {
@@ -367,7 +464,7 @@ export function QuickOperationLauncher({
 
       case "VO":
         return {
-          paymentId: recordId.trim(),
+          recordReference: recordId.trim(),
         };
 
       case "RF": {
@@ -382,7 +479,7 @@ export function QuickOperationLauncher({
         }
 
         return {
-          paymentId: recordId.trim(),
+          recordReference: recordId.trim(),
           amount: parsedAmount,
           method,
           ...(reference.trim()
@@ -648,8 +745,6 @@ export function QuickOperationLauncher({
         setSuccess(
           "Safe stop completed. Your active order workspace has been safely saved.",
         );
-
-        onClose();
         return;
       }
 
@@ -667,7 +762,6 @@ export function QuickOperationLauncher({
         await switchToOrder(recordId.trim());
 
         setSuccess("Order workspace switched successfully.");
-        onClose();
         return;
       }
 
@@ -685,7 +779,6 @@ export function QuickOperationLauncher({
         await switchToCustomer(recordId.trim());
 
         setSuccess("Customer workspace switched successfully.");
-        onClose();
         return;
       }
 
@@ -751,7 +844,7 @@ export function QuickOperationLauncher({
     }
   }
 
-  const showRecordId = activeOperation.code !== "SOS" && activeOperation.code !== "MCB" && activeOperation.code !== "MLB" && activeOperation.code !== "MC" && activeOperation.code !== "TO";
+  const showRecordId = activeOperation.code !== "SOS" && activeOperation.code !== "MCB" && activeOperation.code !== "MLB" && !["MC", "TO", "TC", "SC"].includes(activeOperation.code);
 
   return (
     <div
@@ -859,14 +952,48 @@ export function QuickOperationLauncher({
       ) : null}
 
       {showRecordId ? (
-                <Field
-                  label={fieldLabel(activeOperation.code)}
-                  value={recordId}
-                  onChange={setRecordId}
-                  placeholder="Enter ID"
-                  disabled={isSubmitting}
-                />
-              ) : null}
+        activeOperation.code === "MU" || activeOperation.code === "SO" ? (
+          <div style={{ marginTop: 14 }}>
+            <label style={labelStyle}>{fieldLabel(activeOperation.code)}</label>
+            <select aria-label={fieldLabel(activeOperation.code)} value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || referenceOrdersLoading} style={inputStyle}>
+              <option value="">Select an order</option>
+              {referenceOrders.map((order) => <option key={order.id} value={order.id}>#{order.orderNumber} · {order.customerName} · {order.status.replaceAll("_", " ")}</option>)}
+            </select>
+            {referenceOrdersLoading ? <p role="status">Loading branch orders…</p> : null}
+            {!referenceOrdersLoading && referenceOrders.length === 0 ? <p>No orders are available in this branch.</p> : null}
+          </div>
+        ) : ["SI", "SR"].includes(activeOperation.code) ? (
+          <div style={{ marginTop: 14 }}>
+            <label style={labelStyle}>{fieldLabel(activeOperation.code)}</label>
+            <input type="search" aria-label="Search inventory items" value={inventorySearch} onChange={(event) => setInventorySearch(event.target.value)} placeholder="Search item name or SKU" disabled={isSubmitting} style={inputStyle} />
+            <select aria-label={fieldLabel(activeOperation.code)} value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || referenceInventoryLoading} style={{ ...inputStyle, marginTop: 8 }}>
+              <option value="">Select an inventory item</option>
+              {referenceInventoryItems.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sku ? ` · SKU ${item.sku}` : ""}</option>)}
+            </select>
+            {referenceInventoryLoading ? <p role="status">Searching inventory…</p> : null}
+            {!referenceInventoryLoading && referenceInventoryItems.length === 0 ? <p>No matching active inventory items found.</p> : null}
+          </div>
+        ) : ["RI", "RS", "RC"].includes(activeOperation.code) ? (
+          <div style={{ marginTop: 14 }}>
+            <label style={labelStyle}>{fieldLabel(activeOperation.code)}</label>
+            <input type="search" aria-label="Search invoices by number or order number" value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice or order number" disabled={isSubmitting} style={inputStyle} />
+            <select aria-label={fieldLabel(activeOperation.code)} value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || referenceInvoicesLoading} style={{ ...inputStyle, marginTop: 8 }}>
+              <option value="">Select an invoice</option>
+              {referenceInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · Order #{invoice.orderNumber} · {invoice.customerName}</option>)}
+            </select>
+            {referenceInvoicesLoading ? <p role="status">Searching invoices…</p> : null}
+            {!referenceInvoicesLoading && referenceInvoices.length === 0 ? <p>No matching invoices found.</p> : null}
+          </div>
+        ) : (
+          <Field
+            label={fieldLabel(activeOperation.code)}
+            value={recordId}
+            onChange={setRecordId}
+            placeholder={["VO", "RF"].includes(activeOperation.code) ? "Enter order or invoice number" : "Enter record reference"}
+            disabled={isSubmitting}
+          />
+        )
+      ) : null}
 
               {activeOperation.code === "MU" ? (
                 <div style={{ marginTop: 14 }}>
@@ -888,12 +1015,12 @@ export function QuickOperationLauncher({
                 </div>
               ) : null}
 
-              {activeOperation.code === "MC" || activeOperation.code === "TO" ? (
+              {["MC", "TO", "TC", "SC"].includes(activeOperation.code) ? (
                 <div style={{ marginTop: 14 }}>
                   <label style={labelStyle}>Find source customer</label>
                   <input aria-label="Find source customer" value={sourceCustomerSearch} onChange={(event) => { setSourceCustomerSearch(event.target.value); setRecordId(""); setSourceCustomerId(""); setCustomerId(""); }} placeholder="Search by name, phone, email or order number" disabled={isSubmitting} style={inputStyle} />
-                  <label style={{ ...labelStyle, marginTop: 12 }}>{activeOperation.code === "MC" ? "Customer to merge from" : "Source customer"}</label>
-                  <select aria-label="Source customer" value={activeOperation.code === "MC" ? recordId : sourceCustomerId} onChange={(event) => { if (activeOperation.code === "MC") setRecordId(event.target.value); else { setSourceCustomerId(event.target.value); setRecordId(""); } setCustomerId(""); }} disabled={isSubmitting || sourceCustomersLoading} style={inputStyle}>
+                  <label style={{ ...labelStyle, marginTop: 12 }}>{activeOperation.code === "MC" ? "Customer to merge from" : activeOperation.code === "SC" ? "Customer to switch" : "Source customer"}</label>
+                  <select aria-label={activeOperation.code === "SC" ? "Customer to switch" : "Source customer"} value={activeOperation.code === "TO" ? sourceCustomerId : recordId} onChange={(event) => { if (activeOperation.code === "TO") { setSourceCustomerId(event.target.value); setRecordId(""); } else { setRecordId(event.target.value); setSourceCustomerId(""); } setCustomerId(""); }} disabled={isSubmitting || sourceCustomersLoading} style={inputStyle}>
                     <option value="">Select source customer</option>
                     {sourceCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ` — ${customer.phone}` : ""}{customer.email ? ` · ${customer.email}` : ""}</option>)}
                   </select>
@@ -914,7 +1041,7 @@ export function QuickOperationLauncher({
                 </div>
               ) : null}
 
-              {activeOperation.code === "TO" || activeOperation.code === "MC" ? (
+              {activeOperation.code === "TO" || activeOperation.code === "MC" || activeOperation.code === "TC" ? (
                 <div style={{ marginTop: 14 }}>
                   <label style={labelStyle}>Find destination customer</label>
                   <input
@@ -1105,8 +1232,16 @@ export function QuickOperationLauncher({
                     fontSize: 13,
                     lineHeight: 1.4,
                   }}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      setError(null);
+                    }
+                  }}
                 >
-                  {error}
+                  <span>{error}</span>
+                  <button type="button" onClick={() => setError(null)} style={{ marginLeft: 10 }}>Dismiss</button>
                 </div>
               ) : null}
 
@@ -1122,8 +1257,16 @@ export function QuickOperationLauncher({
                     fontSize: 13,
                     lineHeight: 1.4,
                   }}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      setSuccess(null);
+                    }
+                  }}
                 >
-                  {success}
+                  <span>{success}</span>
+                  <button type="button" onClick={() => setSuccess(null)} style={{ marginLeft: 10 }}>Dismiss</button>
                 </div>
               ) : null}
 

@@ -511,7 +511,7 @@ describe("invoices.service", () => {
 
   describe("listInvoices", () => {
     it("lists invoices only from the authenticated business and branch", async () => {
-      const invoices = [{ id: "invoice-1" }];
+      const invoices = [{ id: "invoice-1", status: "ISSUED", totalAmount: 5000, payments: [] }];
 
       prismaMock.invoice.findMany.mockResolvedValue(invoices);
       prismaMock.invoice.count.mockResolvedValue(1);
@@ -525,7 +525,7 @@ describe("invoices.service", () => {
       });
 
       expect(result).toEqual({
-        data: invoices,
+        data: [{ id: "invoice-1", status: "ISSUED", totalAmount: 5000, amountPaid: 0, paymentStatus: "UNPAID" }],
         pagination: {
           page: 1,
           pageSize: 20,

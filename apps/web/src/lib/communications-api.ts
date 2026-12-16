@@ -78,8 +78,13 @@ export async function saveReminderConfig(input: {
 }, auth: { accessToken: string | null; branchId?: string | null }) {
   return apiFetch<ReminderConfig>("/communications/unpicked-orders/config", { method: "PUT", accessToken: auth.accessToken, branchId: auth.branchId, body: JSON.stringify(input) });
 }
-export async function listUnpickedOrders(auth: { accessToken: string | null; branchId?: string | null }) {
-  return apiFetch<{ data: UnpickedOrder[] }>("/communications/unpicked-orders", { accessToken: auth.accessToken, branchId: auth.branchId });
+export async function listUnpickedOrders(filters: { from?: string; to?: string; search?: string }, auth: { accessToken: string | null; branchId?: string | null }) {
+  const params = new URLSearchParams();
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.search?.trim()) params.set("search", filters.search.trim());
+  const query = params.toString();
+  return apiFetch<{ data: UnpickedOrder[] }>(`/communications/unpicked-orders${query ? `?${query}` : ""}`, { accessToken: auth.accessToken, branchId: auth.branchId });
 }
 export async function sendUnpickedReminders(input: { orderIds: string[]; channels: CommunicationChannel[]; message: string }, auth: { accessToken: string | null; branchId?: string | null }) {
   return apiFetch<{ orderCount: number; results: Array<{ status: string; orderId?: string; channel: string; error?: string }> }>("/communications/unpicked-orders/remind", { method: "POST", accessToken: auth.accessToken, branchId: auth.branchId, body: JSON.stringify(input) });

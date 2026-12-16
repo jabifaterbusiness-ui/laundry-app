@@ -16,6 +16,7 @@ import {
 
 import {
   createExpenseSchema,
+  listExpensesQuerySchema,
   rejectExpenseSchema,
 } from "./expenses.validation.js";
 
@@ -65,31 +66,15 @@ export async function createExpenseController(req: Request, res: Response) {
 }
 
 export async function listExpensesController(req: Request, res: Response) {
-  const category =
-    typeof req.query.category === "string" &&
-    Object.values(ExpenseCategory).includes(
-      req.query.category as ExpenseCategory,
-    )
-      ? (req.query.category as ExpenseCategory)
-      : undefined;
-
-  const status =
-    typeof req.query.status === "string" &&
-    Object.values(ExpenseStatus).includes(req.query.status as ExpenseStatus)
-      ? (req.query.status as ExpenseStatus)
-      : undefined;
-
+  const parsed = listExpensesQuerySchema.safeParse(req.query);
+  if (!parsed.success) throw new AppError("Invalid expense filters", 400);
   const result = await listExpenses(
     {
       businessId: businessId(req),
       branchId: branchId(req),
     },
-    {
-      ...(category !== undefined ? { category } : {}),
-      ...(status !== undefined ? { status } : {}),
-    },
+    parsed.data,
   );
-
   res.json(result);
 }
 

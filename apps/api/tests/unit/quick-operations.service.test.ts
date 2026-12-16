@@ -9,6 +9,7 @@ const {
   transferCustomerMock,
   mergeCustomerMock,
   voidPaymentMock,
+  resolvePaymentReferenceMock,
   refundPaymentMock,
   createInventoryMovementMock,
   getCustomerReceiptMock,
@@ -25,6 +26,7 @@ const {
   transferCustomerMock: vi.fn(),
   mergeCustomerMock: vi.fn(),
   voidPaymentMock: vi.fn(),
+  resolvePaymentReferenceMock: vi.fn(),
   refundPaymentMock: vi.fn(),
   createInventoryMovementMock: vi.fn(),
   getCustomerReceiptMock: vi.fn(),
@@ -56,6 +58,7 @@ vi.mock("../../src/modules/customers/customers.service.js", () => ({
 
 vi.mock("../../src/modules/payments/payments.service.js", () => ({
   voidPayment: voidPaymentMock,
+  resolveUniquePostedPaymentForBusinessReference: resolvePaymentReferenceMock,
   refundPayment: refundPaymentMock,
 }));
 
@@ -89,6 +92,7 @@ const CONTEXT = {
 beforeEach(() => {
   vi.clearAllMocks();
   hasPermissionMock.mockResolvedValue(true);
+  resolvePaymentReferenceMock.mockResolvedValue({ paymentId: "33333333-3333-4333-8333-333333333333", invoiceNumber: "INV-00001", orderNumber: "10001" });
   recordAuditEventMock.mockResolvedValue(undefined);
   resendDigitalReceiptMock.mockReset();
 });
@@ -103,7 +107,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "VO",
           {
-            paymentId: "33333333-3333-4333-8333-333333333333",
+            recordReference: "INV-00001",
             confirmed: true,
           },
         ),
@@ -145,7 +149,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "VO",
           {
-            paymentId: "33333333-3333-4333-8333-333333333333",
+            recordReference: "INV-00001",
           },
         ),
       ).rejects.toMatchObject({
@@ -172,7 +176,7 @@ describe("quick-operations.service", () => {
         CONTEXT,
         "VO",
         {
-          paymentId: "33333333-3333-4333-8333-333333333333",
+          recordReference: "INV-00001",
         },
         true,
         "test quick operation reason",
@@ -838,7 +842,7 @@ describe("quick-operations.service", () => {
         CONTEXT,
         "VO",
         {
-          paymentId: "33333333-3333-4333-8333-333333333333",
+          recordReference: "INV-00001",
         },
         true,
         "test quick operation reason",
@@ -900,7 +904,7 @@ describe("quick-operations.service", () => {
         CONTEXT,
         "RF",
         {
-          paymentId: PAYMENT_ID,
+          recordReference: "INV-00001",
           amount: 2000,
           method: "TRANSFER",
           reference: "REF-001",
@@ -911,7 +915,7 @@ describe("quick-operations.service", () => {
       );
 
       expect(refundPaymentMock).toHaveBeenCalledWith({
-        paymentId: PAYMENT_ID,
+        paymentId: "33333333-3333-4333-8333-333333333333",
         businessId: "biz-A",
         branchId: "branch-A",
         amount: 2000,
@@ -962,7 +966,7 @@ describe("quick-operations.service", () => {
         CONTEXT,
         "RF",
         {
-          paymentId: PAYMENT_ID,
+          recordReference: "INV-00001",
           amount: 1000,
           method: "CASH",
         },
@@ -971,7 +975,7 @@ describe("quick-operations.service", () => {
       );
 
       expect(refundPaymentMock).toHaveBeenCalledWith({
-        paymentId: PAYMENT_ID,
+        paymentId: "33333333-3333-4333-8333-333333333333",
         businessId: "biz-A",
         branchId: "branch-A",
         amount: 1000,
@@ -987,7 +991,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "RF",
           {
-            paymentId: PAYMENT_ID,
+            recordReference: "INV-00001",
             amount: 1000,
             method: "CASH",
           },
@@ -1015,7 +1019,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "RF",
           {
-            paymentId: PAYMENT_ID,
+            recordReference: "INV-00001",
             amount: 1000,
             method: "CASH",
           },
@@ -1035,7 +1039,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "RF",
           {
-            paymentId: PAYMENT_ID,
+            recordReference: "INV-00001",
             amount: 0,
             method: "CASH",
           },
@@ -1054,7 +1058,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "RF",
           {
-            paymentId: PAYMENT_ID,
+            recordReference: "INV-00001",
             amount: 1000,
             method: "CARD",
           },
@@ -1073,7 +1077,7 @@ describe("quick-operations.service", () => {
           CONTEXT,
           "RF",
           {
-            paymentId: PAYMENT_ID,
+            recordReference: "INV-00001",
             amount: 1000,
             method: "CASH",
             customerPhone: "08000000000",

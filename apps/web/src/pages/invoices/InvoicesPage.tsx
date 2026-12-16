@@ -65,6 +65,9 @@ export function InvoicesPage() {
   const [page, setPage] = useState(1);
   const [invoiceListExpanded, setInvoiceListExpanded] = useState(true);
   const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [dateMonth, setDateMonth] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [status, setStatus] = useState<InvoiceStatus | "">("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(
     null,
@@ -115,6 +118,8 @@ export function InvoicesPage() {
         page,
         status,
         search: invoiceSearch,
+        from: dateFrom,
+        to: dateTo,
         branchId: activeBranchId,
       },
     ],
@@ -125,6 +130,8 @@ export function InvoicesPage() {
           pageSize: PAGE_SIZE,
           status: status || undefined,
           search: invoiceSearch.trim() || undefined,
+          from: dateFrom || undefined,
+          to: dateTo || undefined,
         },
         { accessToken },
         activeBranchId,
@@ -602,83 +609,31 @@ export function InvoicesPage() {
         </select>
       </div>
 
-      <details className="invoice-list-disclosure" open={invoiceListExpanded} onToggle={(event) => setInvoiceListExpanded(event.currentTarget.open)}>
-        <summary>Invoice list ({pagination?.total ?? invoices.length})</summary>
-
-      {invoicesQuery.isLoading && <p>Loading invoices...</p>}
-
-      {invoicesQuery.isError && (
-        <p role="alert">
-          {invoicesQuery.error instanceof ApiError
-            ? invoicesQuery.error.message
-            : "Failed to load invoices. Please try again."}
-        </p>
-      )}
-
-      {invoicesQuery.isSuccess && invoices.length === 0 && (
-        <p>No invoices found.</p>
-      )}
-
-      {invoices.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Invoice</th>
-              <th>Customer</th>
-              <th>Order</th>
-              <th>Status</th>
-              <th>Total</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {invoices.map((invoice) => (
-              <tr key={invoice.id}>
-                <td>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedInvoiceId(invoice.id)}
-                  >
-                    {invoice.invoiceNumber}
-                  </button>
-                </td>
-                <td>{invoice.customerName}</td>
-                <td>{invoice.orderId}</td>
-                <td>{statusLabel(invoice.status)}</td>
-                <td>{formatMoney(invoice.totalAmount)}</td>
-                <td>{formatDate(invoice.createdAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {pagination && pagination.totalPages > 1 && (
-        <div>
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Previous
-          </button>
-
-          <span>
-            Page {pagination.page} of {pagination.totalPages}
-          </span>
-
-          <button
-            type="button"
-            disabled={page >= pagination.totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Next
-          </button>
-        </div>
-      )}
-
-      </details>
+      <div className="invoice-date-filters" aria-label="Filter invoices by date">
+        <label>
+          Month
+          <input type="month" aria-label="Invoice month" value={dateMonth} onChange={(event) => {
+            const value = event.target.value;
+            setDateMonth(value);
+            if (value) {
+              const [year = 0, month = 0] = value.split("-").map(Number);
+              const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+              setDateFrom(`${value}-01`);
+              setDateTo(`${value}-${String(lastDay).padStart(2, "0")}`);
+            } else { setDateFrom(""); setDateTo(""); }
+            setPage(1);
+          }} />
+        </label>
+        <label>
+          From
+          <input type="date" aria-label="Invoice date from" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateMonth(""); setDateFrom(event.target.value); setPage(1); }} />
+        </label>
+        <label>
+          To
+          <input type="date" aria-label="Invoice date to" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateMonth(""); setDateTo(event.target.value); setPage(1); }} />
+        </label>
+        {(dateFrom || dateTo) && <button type="button" onClick={() => { setDateMonth(""); setDateFrom(""); setDateTo(""); setPage(1); }}>Clear dates</button>}
+      </div>
 
       {selectedInvoice && (
         <section aria-label="Invoice details">
@@ -936,6 +891,90 @@ export function InvoicesPage() {
           </div>
         </section>
       )}
+
+
+
+      <details className="invoice-list-disclosure" open={invoiceListExpanded} onToggle={(event) => setInvoiceListExpanded(event.currentTarget.open)}>
+        <summary>Invoice list ({pagination?.total ?? invoices.length})</summary>
+
+      {invoicesQuery.isLoading && <p>Loading invoices...</p>}
+
+      {invoicesQuery.isError && (
+        <p role="alert">
+          {invoicesQuery.error instanceof ApiError
+            ? invoicesQuery.error.message
+            : "Failed to load invoices. Please try again."}
+        </p>
+      )}
+
+      {invoicesQuery.isSuccess && invoices.length === 0 && (
+        <p>No invoices found.</p>
+      )}
+
+      {invoices.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th>Customer</th>
+              <th>Order</th>
+              <th>Status</th>
+              <th>Payment Status</th>
+              <th>Amount Paid</th>
+              <th>Total</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {invoices.map((invoice) => (
+              <tr key={invoice.id}>
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInvoiceId(invoice.id)}
+                  >
+                    {invoice.invoiceNumber}
+                  </button>
+                </td>
+                <td>{invoice.customerName}</td>
+                <td>{invoice.orderId}</td>
+                <td>{statusLabel(invoice.status)}</td>
+                <td>{invoice.paymentStatus === "VOID" || invoice.status === "VOID" ? "Voided" : invoice.paymentStatus === "PAID" ? "Paid" : invoice.paymentStatus === "PARTIALLY_PAID" ? "Partially Paid" : "Unpaid"}</td>
+                <td>{formatMoney(invoice.amountPaid ?? 0)}</td>
+                <td>{formatMoney(invoice.totalAmount)}</td>
+                <td>{formatDate(invoice.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {pagination && pagination.totalPages > 1 && (
+        <div>
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Previous
+          </button>
+
+          <span>
+            Page {pagination.page} of {pagination.totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      </details>
 
       {selectedInvoice && correctionMode && correctionMode !== "history" ? (
         <section
