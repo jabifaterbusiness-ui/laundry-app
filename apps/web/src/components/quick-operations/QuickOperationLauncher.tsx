@@ -657,8 +657,6 @@ export function QuickOperationLauncher({
         setSuccess(
           "Safe stop completed. Your active order workspace has been safely saved.",
         );
-
-        onClose();
         return;
       }
 
@@ -676,7 +674,6 @@ export function QuickOperationLauncher({
         await switchToOrder(recordId.trim());
 
         setSuccess("Order workspace switched successfully.");
-        onClose();
         return;
       }
 
@@ -694,7 +691,6 @@ export function QuickOperationLauncher({
         await switchToCustomer(recordId.trim());
 
         setSuccess("Customer workspace switched successfully.");
-        onClose();
         return;
       }
 
