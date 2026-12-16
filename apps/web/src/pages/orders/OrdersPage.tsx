@@ -2280,7 +2280,10 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
         </label>
         {(orderFrom || orderTo) && <button type="button" onClick={() => { setOrderMonth(""); setOrderFrom(""); setOrderTo(""); setPage(1); }}>Clear dates</button>}
       </div>
-      <p role="status">{receivedOrders.length.toLocaleString()} received order(s) · Total value {formatMoney(receivedOrders.reduce((sum, order) => sum + order.orderTotal, 0))}</p>
+      <p role="status" style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 10, margin: "14px 0" }}>
+        <span style={{ fontSize: 13, color: "var(--text-muted, #64748b)" }}>{receivedOrders.length.toLocaleString()} received order(s)</span>
+        <strong style={{ fontSize: 22, fontWeight: 800, color: "var(--text-primary, #111827)" }}>Total value {formatMoney(receivedOrders.reduce((sum, order) => sum + order.orderTotal, 0))}</strong>
+      </p>
 
       {hasDailyReportFilter && reportDate ? (
         <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", margin: "12px 0", padding: 12, borderRadius: 10, background: "#fdf2f8", color: "#831843" }}>
