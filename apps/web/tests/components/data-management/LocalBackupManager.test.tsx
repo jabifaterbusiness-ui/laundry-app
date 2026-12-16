@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { exportBranchBackupMock } = vi.hoisted(() => ({
-  exportBranchBackupMock: vi.fn(),
+const { exportBackupMock } = vi.hoisted(() => ({
+  exportBackupMock: vi.fn(),
 }));
 
 vi.mock("../../../src/lib/data-management-api.js", () => ({
-  exportBranchBackup: exportBranchBackupMock,
+  exportBackup: exportBackupMock,
 }));
 
 vi.mock("../../../src/state/auth-store.js", () => ({
@@ -20,7 +20,7 @@ describe("LocalBackupManager instant backup feedback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    exportBranchBackupMock.mockResolvedValue(new Blob(["encrypted-backup"]));
+    exportBackupMock.mockResolvedValue(new Blob(["encrypted-backup"]));
     Object.defineProperty(URL, "createObjectURL", {
       configurable: true,
       value: vi.fn(() => "blob:laundryangel-backup"),
@@ -40,7 +40,7 @@ describe("LocalBackupManager instant backup feedback", () => {
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toContain("Encrypted backup download started.");
     });
-    expect(exportBranchBackupMock).toHaveBeenCalledWith("branch-main", { accessToken: "test-token" });
+    expect(exportBackupMock).toHaveBeenCalledWith({ accessToken: "test-token" });
   });
 
   it("stores local backup history under the active branch scope", async () => {
@@ -55,7 +55,7 @@ describe("LocalBackupManager instant backup feedback", () => {
   });
 
   it("shows an error message when instant local backup creation fails", async () => {
-    exportBranchBackupMock.mockRejectedValueOnce(new Error("Backup export failed."));
+    exportBackupMock.mockRejectedValueOnce(new Error("Backup export failed."));
     render(<LocalBackupManager />);
 
     fireEvent.click(screen.getByRole("button", { name: "↓ Create local backup" }));
