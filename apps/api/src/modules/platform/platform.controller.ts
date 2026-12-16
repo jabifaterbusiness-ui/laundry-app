@@ -20,7 +20,6 @@ import {
   createPlatformAnnouncement,
   listPlatformAnnouncements,
 } from "./platform.service.js";
-import { createSubscriptionSchema } from "../subscriptions/subscriptions.validation.js";
 import { updatePlatformConfigSchema } from "./platform-config.validation.js";
 import {
   getPlatformConfig,
