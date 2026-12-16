@@ -953,7 +953,7 @@ function OrderManagementContent({
           <p style={{ margin: 0, fontSize: 13 }}>ORDER MANAGEMENT</p>
           <h2 style={{ margin: "4px 0 8px" }}>
             {mode === "new"
-              ? "NEW ORDER"
+              ? "Order workspace"
               : mode === "edit"
                 ? "Edit Invoice"
                 : `#${order!.orderNumber}`}
