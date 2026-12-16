@@ -22,7 +22,7 @@ export interface PlatformBusiness {
   updatedAt: string;
   subscription: {
     id: string;
-    plan: "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
+    plan: "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
     status: "ACTIVE" | "EXPIRED" | "CANCELLED";
     cancelAtPeriodEnd?: boolean;
     cancelledAt?: string | null;
