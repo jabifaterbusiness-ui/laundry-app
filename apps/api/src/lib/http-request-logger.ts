@@ -141,7 +141,7 @@ const JSON_BODY_PARSER_EXCLUDED_PATHS = new Set([
 
 export function shouldParseJsonBodyForUrl(url: string | undefined) {
   const pathname = requestPathname(url) ?? "";
-  const isBranchBackupRestore = /^\\/api\\/v1\\/branches\\/[^/]+\\/backup\\/restore$/.test(pathname);
+  const isBranchBackupRestore = /^\/api\/v1\/branches\/[^/]+\/backup\/restore$/.test(pathname);
   return !JSON_BODY_PARSER_EXCLUDED_PATHS.has(pathname) && !isBranchBackupRestore;
 }
 
