@@ -2264,7 +2264,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
             const value = event.target.value;
             setOrderMonth(value);
             if (value) {
-              const [year, month] = value.split("-").map(Number);
+              const [year = 0, month = 0] = value.split("-").map(Number);
               const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
               setOrderFrom(`${value}-01`);
               setOrderTo(`${value}-${String(lastDay).padStart(2, "0")}`);
