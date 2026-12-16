@@ -190,6 +190,15 @@ export function QuickOperationLauncher({
   const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!error && !success) return;
+    const timeout = window.setTimeout(() => {
+      setError(null);
+      setSuccess(null);
+    }, 3000);
+    return () => window.clearTimeout(timeout);
+  }, [error, success]);
+
+  useEffect(() => {
     setRecordId(initialRecordId);
     setCustomerId("");
     setTargetCustomerSearch("");
@@ -1105,8 +1114,16 @@ export function QuickOperationLauncher({
                     fontSize: 13,
                     lineHeight: 1.4,
                   }}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      setError(null);
+                    }
+                  }}
                 >
-                  {error}
+                  <span>{error}</span>
+                  <button type="button" onClick={() => setError(null)} style={{ marginLeft: 10 }}>Dismiss</button>
                 </div>
               ) : null}
 
@@ -1122,8 +1139,16 @@ export function QuickOperationLauncher({
                     fontSize: 13,
                     lineHeight: 1.4,
                   }}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      setSuccess(null);
+                    }
+                  }}
                 >
-                  {success}
+                  <span>{success}</span>
+                  <button type="button" onClick={() => setSuccess(null)} style={{ marginLeft: 10 }}>Dismiss</button>
                 </div>
               ) : null}
 
