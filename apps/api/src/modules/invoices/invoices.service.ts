@@ -733,6 +733,13 @@ export async function listInvoices(params: ListInvoicesParams) {
             branch: true,
           },
         },
+        payments: {
+          select: {
+            amount: true,
+            type: true,
+            status: true,
+          },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -743,8 +750,24 @@ export async function listInvoices(params: ListInvoicesParams) {
     prisma.invoice.count({ where }),
   ]);
 
+  const invoicesWithPaymentStatus = data.map((invoice) => {
+    const amountPaid = invoice.payments
+      .filter((payment) => payment.status === "POSTED")
+      .reduce((sum, payment) => sum + (payment.type === "REFUND" ? -payment.amount : payment.amount), 0);
+    const balance = Math.max(0, invoice.totalAmount - amountPaid);
+    const paymentStatus = invoice.status === "VOID"
+      ? "VOID" as const
+      : balance === 0
+        ? "PAID" as const
+        : amountPaid > 0
+          ? "PARTIALLY_PAID" as const
+          : "UNPAID" as const;
+    const { payments: _payments, ...invoiceData } = invoice;
+    return { ...invoiceData, amountPaid, paymentStatus };
+  });
+
   return {
-    data,
+    data: invoicesWithPaymentStatus,
     pagination: {
       page,
       pageSize,
