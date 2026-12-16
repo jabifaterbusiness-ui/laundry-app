@@ -43,15 +43,15 @@ function backupFilename(branchId: string) {
 }
 
 function scheduleStorageKey(businessId: string, branchId: string) {
-  return `laundryangel.localBackupSchedules.${businessId}.${branchId}`;
+  return `laundryangel.localBranchBackupSchedules.${businessId}.${branchId}`;
 }
 
 function folderStorageKey(businessId: string, branchId: string) {
-  return `laundryangel.localBackupFolder.${businessId}.${branchId}`;
+  return `laundryangel.localBranchBackupFolder.${businessId}.${branchId}`;
 }
 
 function historyStorageKey(businessId: string, branchId: string) {
-  return `laundryangel.localBackupHistory.${businessId}.${branchId}`;
+  return `laundryangel.localBranchBackupHistory.${businessId}.${branchId}`;
 }
 
 function openFolderDatabase(): Promise<IDBDatabase> {
