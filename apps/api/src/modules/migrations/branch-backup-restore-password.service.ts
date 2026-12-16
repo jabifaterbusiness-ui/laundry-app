@@ -66,6 +66,7 @@ export async function changeBranchRestorePassword(
   password: string,
 ) {
   await assertBranch(businessId, branchId);
+  await getCredential(businessId, branchId);
   await prisma.branchBackupCredential.upsert({
     where: { branchId },
     create: {

@@ -36,10 +36,10 @@ type WindowWithDirectoryPicker = Window & {
   showDirectoryPicker?: (options?: { mode?: "read" | "readwrite" }) => Promise<LocalDirectoryHandle>;
 };
 
-function backupFilename() {
+function backupFilename(branchId: string) {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `LaundryAngel_Backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-${Date.now()}.laundry-branch-backup`;
+  return `LaundryAngel_Branch_${branchId}_Backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-${Date.now()}.laundry-branch-backup`;
 }
 
 function scheduleStorageKey(businessId: string, branchId: string) {
@@ -93,7 +93,7 @@ async function readFolderHandle(key: string): Promise<LocalDirectoryHandle | nul
 }
 
 async function writeBackupToFolder(handle: LocalDirectoryHandle, blob: Blob) {
-  const filename = backupFilename();
+  const filename = backupFilename(activeBranchId ?? "unselected");
   const file = await handle.getFileHandle(filename, { create: true });
   const writable = await file.createWritable();
   await writable.write(blob);
@@ -105,7 +105,7 @@ function downloadBackup(blob: Blob) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = backupFilename();
+  anchor.download = backupFilename(activeBranchId ?? "unselected");
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -391,7 +391,7 @@ export function BranchLocalBackupManager() {
 
       <div className="data-management-local-schedules">
         <div className="data-management-subsection-heading">
-          <div><h3>Local backup schedules <span className="data-management-count">{schedules.length}/10</span></h3><p>{schedules.filter((schedule) => schedule.enabled).length} active · runs while this page is open and the folder is accessible</p></div>
+          <div><h3>Branch backup schedules <span className="data-management-count">{schedules.length}/10</span></h3><p>{schedules.filter((schedule) => schedule.enabled).length} active · runs while this page is open and the folder is accessible</p></div>
           <button className="data-management-button data-management-button-secondary" type="button" disabled={schedules.length >= 10 || !folderPickerAvailable} onClick={() => { if (scheduleDraft) { setScheduleDraft(false); setEditingScheduleId(null); } else { startScheduleEdit(); } }}>{scheduleDraft ? "Cancel" : "＋ Add local schedule"}</button>
         </div>
         {schedules.length > 0 && <div className="data-management-local-schedule-list">
@@ -401,7 +401,7 @@ export function BranchLocalBackupManager() {
           </article>)}
         </div>}
         {scheduleDraft && <form className="data-management-schedule-editor" onSubmit={addSchedule}>
-          <h4>{editingScheduleId ? "Edit local backup schedule" : "New local backup schedule"}</h4>
+          <h4>{editingScheduleId ? "Edit branch backup schedule" : "New branch backup schedule"}</h4>
           <div className="data-management-settings-grid">
             <label>Schedule name<input value={draftName} onChange={(event) => setDraftName(event.target.value)} maxLength={80} placeholder="e.g. Daily office backup" required /></label>
             <label>Frequency<select value={draftFrequency} onChange={(event) => setDraftFrequency(event.target.value as Frequency)}><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label>
@@ -412,7 +412,7 @@ export function BranchLocalBackupManager() {
           <div className="data-management-inline-actions"><button className="data-management-button data-management-button-primary" type="submit">{editingScheduleId ? "Save changes" : "Save local schedule"}</button><button type="button" onClick={() => { setScheduleDraft(false); setEditingScheduleId(null); }}>Cancel</button></div>
         </form>}
         <div className="data-management-local-history">
-          <div className="data-management-local-history-heading"><h4>Recent local backup activity</h4><span>{history.length} recent entries</span></div>
+          <div className="data-management-local-history-heading"><h4>Recent branch backup activity</h4><span>{history.length} recent entries</span></div>
           {history.length ? <ul>{history.slice(0, 6).map((item) => <li key={item.id}>
             <div><strong>{item.trigger === "SCHEDULED" ? item.scheduleName ?? "Scheduled backup" : "Manual backup / download"}</strong><span>{new Date(item.savedAt).toLocaleString()}</span></div>
             <small>{item.fileName}</small>

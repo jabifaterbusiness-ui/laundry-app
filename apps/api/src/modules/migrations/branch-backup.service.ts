@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
@@ -308,7 +309,7 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
         staffAccessWindowEnabled: branchData.staffAccessWindowEnabled,
         staffAccessStartTime: branchData.staffAccessStartTime,
         staffAccessEndTime: branchData.staffAccessEndTime,
-      },
+      } as Prisma.BranchUncheckedUpdateInput,
     });
     const apply = async (model: string, key: string, scopeField = "branchId") => {
       const outcome = await upsertDirect(tx, model, get(key), businessId, branchId, scopeField);
