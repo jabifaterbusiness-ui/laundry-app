@@ -490,7 +490,7 @@ describe("DataManagementPage authorization", () => {
     render(<MemoryRouter><DataManagementPage /></MemoryRouter>);
 
     expect(
-      screen.getByText(/ask a business manager to grant backup permissions/i),
+      screen.getByText(/available only to the Business Owner/i),
     ).toBeInTheDocument();
   });
 
