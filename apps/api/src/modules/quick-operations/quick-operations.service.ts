@@ -575,9 +575,14 @@ export async function executeQuickOperation(
 
     case "RF": {
       const parsed = refundPaymentQuickOperationSchema.parse(input);
+      const resolved = await resolveUniquePostedPaymentForBusinessReference(
+        parsed.recordReference,
+        context.businessId,
+        context.branchId,
+      );
 
       const result = await refundPayment({
-        paymentId: parsed.paymentId,
+        paymentId: resolved.paymentId,
         businessId: context.businessId,
         branchId: context.branchId,
         amount: parsed.amount,
