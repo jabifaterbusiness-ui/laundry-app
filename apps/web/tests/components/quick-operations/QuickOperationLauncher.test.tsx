@@ -380,6 +380,7 @@ describe("QuickOperationLauncher", () => {
     await waitFor(() => {
       expect(createManualLocalBackupMock).toHaveBeenCalledWith(
         "business-1",
+        "branch-1",
         { accessToken: "access-token" },
       );
     });
@@ -396,6 +397,7 @@ describe("QuickOperationLauncher", () => {
     await waitFor(() => {
       expect(createManualLocalBackupMock).toHaveBeenCalledWith(
         "business-1",
+        "branch-1",
         { accessToken: "access-token" },
       );
     });
