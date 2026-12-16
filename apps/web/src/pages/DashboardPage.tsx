@@ -322,11 +322,12 @@ export function DashboardPage() {
       {report && (
         <>
           <section className="dashboard-kpi-grid" aria-label="Business performance">
-            <Link className="dashboard-kpi-card" to="/orders" aria-label="View drop-offs / received orders">
+            <Link className="dashboard-kpi-card dashboard-kpi-card--orders" to="/orders" aria-label={`View drop-offs / received orders: ${formatNumber(report.orders.total)} orders, total value ${formatMoney(report.orders.orderValue)}`}>
               <div className="dashboard-kpi-icon">↗</div>
               <p>Drop-offs / Received Orders</p>
-              <strong>{formatNumber(report.orders.total)}</strong>
-              <span>Total received-order value: {formatMoney(report.orders.orderValue)}</span>
+              <span className="dashboard-order-count">{formatNumber(report.orders.total)} orders received</span>
+              <strong className="dashboard-order-value">{formatMoney(report.orders.orderValue)}</strong>
+              <span className="dashboard-kpi-note">Total value of received orders</span>
             </Link>
 
             <Link className="dashboard-kpi-card" to="/invoices" aria-label="View invoices">
