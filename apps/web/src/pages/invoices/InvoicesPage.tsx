@@ -65,6 +65,8 @@ export function InvoicesPage() {
   const [page, setPage] = useState(1);
   const [invoiceListExpanded, setInvoiceListExpanded] = useState(true);
   const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [status, setStatus] = useState<InvoiceStatus | "">("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(
     null,
@@ -115,6 +117,8 @@ export function InvoicesPage() {
         page,
         status,
         search: invoiceSearch,
+        from: dateFrom,
+        to: dateTo,
         branchId: activeBranchId,
       },
     ],
@@ -125,6 +129,8 @@ export function InvoicesPage() {
           pageSize: PAGE_SIZE,
           status: status || undefined,
           search: invoiceSearch.trim() || undefined,
+          from: dateFrom || undefined,
+          to: dateTo || undefined,
         },
         { accessToken },
         activeBranchId,
@@ -600,6 +606,18 @@ export function InvoicesPage() {
           <option value="ISSUED">Issued</option>
           <option value="VOID">Void</option>
         </select>
+      </div>
+
+      <div className="invoice-date-filters" aria-label="Filter invoices by date">
+        <label>
+          From
+          <input type="date" aria-label="Invoice date from" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} />
+        </label>
+        <label>
+          To
+          <input type="date" aria-label="Invoice date to" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} />
+        </label>
+        {(dateFrom || dateTo) && <button type="button" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }}>Clear dates</button>}
       </div>
 
       <details className="invoice-list-disclosure" open={invoiceListExpanded} onToggle={(event) => setInvoiceListExpanded(event.currentTarget.open)}>
