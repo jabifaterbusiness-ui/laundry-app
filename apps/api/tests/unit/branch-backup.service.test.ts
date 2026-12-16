@@ -56,6 +56,23 @@ describe("branch backup scope guards", () => {
     expect(tx.orderItem.findUnique).not.toHaveBeenCalled();
   });
 
+  it("restores branch membership by the user-and-branch unique key", async () => {
+    const tx = { userBranch: {
+      findUnique: vi.fn().mockResolvedValue({ id: "existing-membership" }),
+      update: vi.fn(),
+      create: vi.fn(),
+    } };
+    const result = await __branchBackupTestHooks.upsertUserBranches(tx, [{
+      id: "backup-membership-id", userId: "user-1", branchId: "branch-a",
+      staffAccessWindowEnabled: true, staffAccessStartTime: "08:00", staffAccessEndTime: "18:00",
+    }], "branch-a");
+    expect(result).toEqual({ created: 0, updated: 1 });
+    expect(tx.userBranch.create).not.toHaveBeenCalled();
+    expect(tx.userBranch.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId_branchId: { userId: "user-1", branchId: "branch-a" } },
+    }));
+  });
+
   it("refuses child rows that reference a parent outside the branch payload", async () => {
     const tx = { orderItem: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() } };
     await expect(__branchBackupTestHooks.upsertChild(

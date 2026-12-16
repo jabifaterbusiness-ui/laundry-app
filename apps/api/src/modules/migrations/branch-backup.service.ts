@@ -175,9 +175,33 @@ async function upsertDirect(
   return { created, updated };
 }
 
+async function upsertUserBranches(tx: unknown, records: JsonRecord[], branchId: string) {
+  let created = 0, updated = 0;
+  for (const record of records) {
+    if (typeof record.userId !== "string" || record.branchId !== branchId) {
+      throw new AppError("Branch backup contains an invalid user-to-branch assignment.", 409);
+    }
+    const userBranch = delegate(tx, "userBranch");
+    const existing = await userBranch.findUnique({ where: { userId_branchId: { userId: record.userId, branchId } } }) as JsonRecord | null;
+    const data = {
+      staffAccessWindowEnabled: record.staffAccessWindowEnabled,
+      staffAccessStartTime: record.staffAccessStartTime,
+      staffAccessEndTime: record.staffAccessEndTime,
+    };
+    if (existing) {
+      await userBranch.update({ where: { userId_branchId: { userId: record.userId, branchId } }, data });
+      updated += 1;
+    } else {
+      await userBranch.create({ data: { userId: record.userId, branchId, ...data } });
+      created += 1;
+    }
+  }
+  return { created, updated };
+}
+
 async function upsertChild(
   tx: unknown, model: string, records: JsonRecord[], parentField: string, allowedParents: Set<string>, businessId: string,
-) {
+){
   let created = 0, updated = 0;
   for (const record of records) {
     const id = record.id, parentId = record[parentField];
@@ -329,7 +353,8 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
     await apply("customer", "customers", "ownerBranchId");
     await apply("service", "services", "ownerBranchId");
     await apply("inventoryItem", "inventoryItems", "ownerBranchId");
-    await apply("userBranch", "userBranches");
+    const membershipOutcome = await upsertUserBranches(tx, get("userBranches"), branchId);
+    summary.created += membershipOutcome.created; summary.updated += membershipOutcome.updated;
     await applyChild("customerStatusHistory", "customerStatusHistory", "customerId", "customers");
     await apply("order", "orders");
     await applyChild("orderItem", "orderItems", "orderId", "orders");
@@ -374,4 +399,4 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
   };
 }
 
-export const __branchBackupTestHooks = { buildBranchPayload, upsertDirect, upsertChild, hydrateWhere };
+export const __branchBackupTestHooks = { buildBranchPayload, upsertDirect, upsertChild, upsertUserBranches, hydrateWhere };
