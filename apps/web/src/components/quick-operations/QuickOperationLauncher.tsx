@@ -927,14 +927,37 @@ export function QuickOperationLauncher({
       ) : null}
 
       {showRecordId ? (
-                <Field
-                  label={fieldLabel(activeOperation.code)}
-                  value={recordId}
-                  onChange={setRecordId}
-                  placeholder={["VO", "RF"].includes(activeOperation.code) ? "Enter order or invoice number" : "Enter record reference"}
-                  disabled={isSubmitting}
-                />
-              ) : null}
+        activeOperation.code === "MU" || activeOperation.code === "SO" ? (
+          <div style={{ marginTop: 14 }}>
+            <label style={labelStyle}>{fieldLabel(activeOperation.code)}</label>
+            <select aria-label={fieldLabel(activeOperation.code)} value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || referenceOrdersLoading} style={inputStyle}>
+              <option value="">Select an order</option>
+              {referenceOrders.map((order) => <option key={order.id} value={order.id}>#{order.orderNumber} · {order.customerName} · {order.status.replaceAll("_", " ")}</option>)}
+            </select>
+            {referenceOrdersLoading ? <p role="status">Loading branch orders…</p> : null}
+            {!referenceOrdersLoading && referenceOrders.length === 0 ? <p>No orders are available in this branch.</p> : null}
+          </div>
+        ) : ["RI", "RS", "RC"].includes(activeOperation.code) ? (
+          <div style={{ marginTop: 14 }}>
+            <label style={labelStyle}>{fieldLabel(activeOperation.code)}</label>
+            <input type="search" aria-label="Search invoices by number or order number" value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)} placeholder="Search invoice or order number" disabled={isSubmitting} style={inputStyle} />
+            <select aria-label={fieldLabel(activeOperation.code)} value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || referenceInvoicesLoading} style={{ ...inputStyle, marginTop: 8 }}>
+              <option value="">Select an invoice</option>
+              {referenceInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNumber} · Order #{invoice.orderNumber} · {invoice.customerName}</option>)}
+            </select>
+            {referenceInvoicesLoading ? <p role="status">Searching invoices…</p> : null}
+            {!referenceInvoicesLoading && referenceInvoices.length === 0 ? <p>No matching invoices found.</p> : null}
+          </div>
+        ) : (
+          <Field
+            label={fieldLabel(activeOperation.code)}
+            value={recordId}
+            onChange={setRecordId}
+            placeholder={["VO", "RF"].includes(activeOperation.code) ? "Enter order or invoice number" : "Enter record reference"}
+            disabled={isSubmitting}
+          />
+        )
+      ) : null}
 
               {activeOperation.code === "MU" ? (
                 <div style={{ marginTop: 14 }}>
