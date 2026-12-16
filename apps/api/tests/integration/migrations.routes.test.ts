@@ -601,7 +601,7 @@ describe("Migrations routes - existing role boundaries", () => {
     expect(analyzeMigrationSource).not.toHaveBeenCalled();
   });
 
-  it("allows a branch manager with backups.connections.view to list cloud backup connections", async () => {
+  it("denies branch managers access to business-wide cloud backup connections", async () => {
     authAs("BRANCH_MANAGER");
     hasPermission.mockImplementation(async (_user, _business, _role, code) => code === "backups.connections.view");
 
@@ -609,8 +609,8 @@ describe("Migrations routes - existing role boundaries", () => {
       .get("/api/v1/migrations/backup/cloud/connections")
       .set("Authorization", "Bearer test-token");
 
-    expect(response.status).toBe(200);
-    expect(listCloudConnectionsController).toHaveBeenCalled();
+    expect(response.status).toBe(403);
+    expect(listCloudConnectionsController).not.toHaveBeenCalled();
   });
 
   it("denies cloud connection creation when backups.connections.manage is explicitly denied", async () => {
@@ -639,7 +639,7 @@ describe("Migrations routes - existing role boundaries", () => {
     expect(createCloudConnectionController).not.toHaveBeenCalled();
   });
 
-  it("allows a branch manager with backups.schedules.view to list cloud backup schedules", async () => {
+  it("denies branch managers access to business-wide cloud backup schedules", async () => {
     authAs("BRANCH_MANAGER");
     hasPermission.mockImplementation(async (_user, _business, _role, code) => code === "backups.schedules.view");
 
@@ -647,8 +647,8 @@ describe("Migrations routes - existing role boundaries", () => {
       .get("/api/v1/migrations/backup/cloud/schedules")
       .set("Authorization", "Bearer test-token");
 
-    expect(response.status).toBe(200);
-    expect(listCloudBackupSchedulesController).toHaveBeenCalled();
+    expect(response.status).toBe(403);
+    expect(listCloudBackupSchedulesController).not.toHaveBeenCalled();
   });
 
   it("denies schedule creation when backups.schedules.manage is explicitly denied", async () => {
@@ -776,7 +776,7 @@ describe("Migrations routes - existing role boundaries", () => {
   });
 
 
-  it("allows a branch manager with migrations.manage permission to restore a LABK1 backup", async () => {
+  it("denies branch managers from restoring a business-wide LABK1 backup", async () => {
     authAs("BRANCH_MANAGER");
 
     const response = await request(createApp())
@@ -786,15 +786,8 @@ describe("Migrations routes - existing role boundaries", () => {
       .set("Content-Type", "application/octet-stream")
       .send(Buffer.from("LABK1mock-backup"));
 
-    expect(response.status).toBe(200);
-    expect(restoreBusinessBackup).toHaveBeenCalledOnce();
-    expect(restoreBusinessBackup).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.any(String),
-      expect.any(Buffer),
-      undefined,
-      "Approved business backup recovery",
-    );
+    expect(response.status).toBe(403);
+    expect(restoreBusinessBackup).not.toHaveBeenCalled();
   });
 });
 
