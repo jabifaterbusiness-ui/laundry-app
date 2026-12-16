@@ -181,6 +181,7 @@ beforeEach(() => {
         cancelAtPeriodEnd: false,
         cancelledAt: null,
         cancellationReason: null,
+    isTrial: false,
   });
 
   businessFindFirst.mockResolvedValue({
