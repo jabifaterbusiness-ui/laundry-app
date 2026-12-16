@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/app.js";
 import { prisma } from "../../src/lib/prisma.js";
+import { getBusinessSubscription } from "../../src/modules/subscriptions/subscriptions.service.js";
+
+vi.mock("../../src/modules/subscriptions/subscriptions.service.js", () => ({
+  getBusinessSubscription: vi.fn(),
+}));
 
 vi.mock("../../src/lib/prisma.js", () => ({
   prisma: {
@@ -66,6 +71,7 @@ vi.mock("../../src/modules/auth/auth.middleware.js", () => ({
 }));
 
 const app = createApp();
+const getBusinessSubscriptionMock = vi.mocked(getBusinessSubscription);
 
 const findUnique = vi.mocked(prisma.subscription.findUnique);
 const update = vi.mocked(prisma.subscription.update);
@@ -108,18 +114,7 @@ beforeEach(() => {
 
 describe("subscriptions routes", () => {
   it("returns the authenticated business subscription", async () => {
-    subscriptionPeriodFindMany.mockResolvedValue([{
-      id: "period-1",
-      businessId: "biz-A",
-      subscriptionId: "sub-1",
-      plan: "MONTHLY",
-      status: "ACTIVE",
-      startsAt: new Date("2026-09-01T00:00:00.000Z"),
-      endsAt: new Date("2027-10-01T00:00:00.000Z"),
-      createdAt: new Date("2026-09-01T00:00:00.000Z"),
-      updatedAt: new Date("2026-09-01T00:00:00.000Z"),
-    }] as never);
-    findUnique.mockResolvedValue({
+    getBusinessSubscriptionMock.mockResolvedValue({
       id: "sub-1",
       businessId: "biz-A",
       plan: "MONTHLY",
@@ -127,6 +122,7 @@ describe("subscriptions routes", () => {
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
       endsAt: new Date("2027-10-01T00:00:00.000Z"),
       currentPeriodEndsAt: new Date("2027-10-01T00:00:00.000Z"),
+      queuedPeriods: [],
     } as never);
     businessFindUnique.mockResolvedValue({ timezone: "Africa/Lagos" } as never);
 
@@ -137,7 +133,7 @@ describe("subscriptions routes", () => {
     expect(response.status).toBe(200);
     expect(response.body.businessId).toBe("biz-A");
     expect(response.body.businessTimezone).toBe("Africa/Lagos");
-    expect(findUnique).toHaveBeenCalledWith({ where: { businessId: "biz-A" } });
+    expect(getBusinessSubscriptionMock).toHaveBeenCalledWith("biz-A");
   });
 
   it("returns subscription prices for the authenticated business owner", async () => {
