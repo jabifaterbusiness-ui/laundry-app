@@ -958,11 +958,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                 </p>
 
                 <p>
-                  The statement is generated for the previous month and
-                  delivered to enabled recipients on the scheduled day.
-                </p>
-
-                <p>
                   <label>
                     Day of month{" "}
                     <input
@@ -1060,10 +1055,6 @@ enabled: Boolean(accessToken && businessId && userId && canManageReports && !per
                     />{" "}
                     Automatically send the previous calendar year’s financial statement
                   </label>
-                </p>
-                <p>
-                  Choose the local business date and time for annual delivery.
-                  The report covers the previous calendar year across all branches.
                 </p>
                 <p>
                   <label>
