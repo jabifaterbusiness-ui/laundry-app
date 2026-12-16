@@ -647,11 +647,12 @@ export function QuickOperationLauncher({
       }
 
       if (activeOperation.code === "MLB") {
-        if (!user?.businessId) {
-          throw new Error("A business account is required to create a local backup.");
+        if (!user?.businessId || !activeBranchId) {
+          throw new Error("A business account and active branch are required to create a local backup.");
         }
         const backup = await createManualLocalBackup(
           user.businessId,
+          activeBranchId,
           { accessToken },
         );
         setSuccess(`Encrypted local backup saved as ${backup.fileName} in ${backup.destination}.`);
