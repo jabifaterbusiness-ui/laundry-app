@@ -605,22 +605,24 @@ export async function listUnpickedOrders(
       businessId,
       branchId,
       status: "READY_FOR_PICKUP",
-      AND: [
-        { OR: [{ readyAt: { lte: cutoff } }, { readyAt: null, createdAt: { lte: cutoff } }] },
-        ...(start || end ? [{
-          OR: [
-            { readyAt: { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) } },
-            { readyAt: null, createdAt: { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) } },
-          ],
-        }] : []),
-        ...(search ? [{
-          OR: [
-            { orderNumber: { contains: search, mode: "insensitive" as const } },
-            { customer: { is: { name: { contains: search, mode: "insensitive" as const } } } },
-            { customer: { is: { phone: { contains: search } } } },
-          ],
-        }] : []),
-      ],
+      OR: [{ readyAt: { lte: cutoff } }, { readyAt: null, createdAt: { lte: cutoff } }],
+      ...((start || end || search) ? {
+        AND: [
+          ...(start || end ? [{
+            OR: [
+              { readyAt: { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) } },
+              { readyAt: null, createdAt: { ...(start ? { gte: start } : {}), ...(end ? { lt: end } : {}) } },
+            ],
+          }] : []),
+          ...(search ? [{
+            OR: [
+              { orderNumber: { contains: search, mode: "insensitive" as const } },
+              { customer: { is: { name: { contains: search, mode: "insensitive" as const } } } },
+              { customer: { is: { phone: { contains: search } } } },
+            ],
+          }] : []),
+        ],
+      } : {}),
     },
     include: { customer: true, branch: true, items: true, invoice: true },
     orderBy: { createdAt: "asc" },
