@@ -108,7 +108,18 @@ beforeEach(() => {
 
 describe("subscriptions routes", () => {
   it("returns the authenticated business subscription", async () => {
-    const subscription = {
+    subscriptionPeriodFindMany.mockResolvedValue([{
+      id: "period-1",
+      businessId: "biz-A",
+      subscriptionId: "sub-1",
+      plan: "MONTHLY",
+      status: "ACTIVE",
+      startsAt: new Date("2026-09-01T00:00:00.000Z"),
+      endsAt: new Date("2027-10-01T00:00:00.000Z"),
+      createdAt: new Date("2026-09-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-09-01T00:00:00.000Z"),
+    }] as never);
+    findUnique.mockResolvedValue({
       id: "sub-1",
       businessId: "biz-A",
       plan: "MONTHLY",
@@ -116,12 +127,8 @@ describe("subscriptions routes", () => {
       startsAt: new Date("2026-09-01T00:00:00.000Z"),
       endsAt: new Date("2027-10-01T00:00:00.000Z"),
       currentPeriodEndsAt: new Date("2027-10-01T00:00:00.000Z"),
-    };
-
-    findUnique.mockResolvedValue(subscription as never);
-    businessFindUnique.mockResolvedValue({
-      timezone: "Africa/Lagos",
     } as never);
+    businessFindUnique.mockResolvedValue({ timezone: "Africa/Lagos" } as never);
 
     const response = await request(app)
       .get("/api/v1/subscriptions")
@@ -129,9 +136,8 @@ describe("subscriptions routes", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.businessId).toBe("biz-A");
-    expect(findUnique).toHaveBeenCalledWith({
-      where: { businessId: "biz-A" },
-    });
+    expect(response.body.businessTimezone).toBe("Africa/Lagos");
+    expect(findUnique).toHaveBeenCalledWith({ where: { businessId: "biz-A" } });
   });
 
   it("returns subscription prices for the authenticated business owner", async () => {
