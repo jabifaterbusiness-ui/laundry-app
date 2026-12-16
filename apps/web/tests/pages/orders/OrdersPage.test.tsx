@@ -541,6 +541,16 @@ describe("OrdersPage colour selector", () => {
 });
 
 describe("OrdersPage quick customer switching", () => {
+  function getNewOrderButton() {
+    const buttons = screen.getAllByRole("button", { name: /NEW ORDER/i });
+    return buttons[buttons.length - 1]!;
+  }
+
+  async function findNewOrderButton() {
+    const buttons = await screen.findAllByRole("button", { name: /NEW ORDER/i });
+    return buttons[buttons.length - 1]!;
+  }
+
   async function selectCustomerFromPicker(customer: Customer) {
     const pickerHeading = await screen.findByRole("heading", {
       name: /find customer/i,
@@ -932,7 +942,7 @@ describe("OrdersPage quick customer switching", () => {
     expect(await screen.findByRole("heading", { name: /Edit Invoice/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
 
-    fireEvent.click(await screen.findByRole("button", { name: /^NEW ORDER$/i }));
+    fireEvent.click(await findNewOrderButton());
     expect(await screen.findByRole("heading", { name: /^NEW ORDER$/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
 
@@ -1193,7 +1203,7 @@ describe("OrdersPage quick customer switching", () => {
 
 describe("OrdersPage customer-specific pricing", () => {
   async function openNewOrderForCustomer(customer: Customer) {
-    fireEvent.click(screen.getByRole("button", { name: /^NEW ORDER$/i }));
+    fireEvent.click(getNewOrderButton());
     await screen.findByRole("heading", { name: /find customer/i });
     const picker = screen.getByRole("region", { name: /find customer/i });
     fireEvent.click(within(picker).getByRole("button", {
@@ -1215,7 +1225,7 @@ describe("OrdersPage customer-specific pricing", () => {
     expect(await screen.findByText(
       "Loading this customer's agreed service prices before calculating the order…",
     )).toHaveAttribute("role", "status");
-    expect(screen.getByRole("button", { name: /NEW ORDER/i })).toBeDisabled();
+    expect(getNewOrderButton()).toBeDisabled();
 
     const serviceSelect = screen.getAllByRole("combobox").find((element) =>
       Array.from((element as HTMLSelectElement).options).some(
