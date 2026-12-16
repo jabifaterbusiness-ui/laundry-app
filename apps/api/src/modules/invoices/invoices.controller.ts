@@ -108,6 +108,8 @@ export async function list(req: Request, res: Response) {
       customerId: query.customerId,
     }),
     ...(query.search !== undefined && { search: query.search }),
+    ...(query.from !== undefined && { from: query.from }),
+    ...(query.to !== undefined && { to: query.to }),
   });
 
   res.status(200).json(result);
