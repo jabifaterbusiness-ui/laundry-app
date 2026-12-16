@@ -10,6 +10,7 @@ import {
   updateCloudBackupSchedule, deleteCloudBackupSchedule,
   getCloudBackupIdempotencyKey, clearCloudBackupIdempotencyKey,
   getBusinessRestorePassword, setBusinessRestorePassword,
+  exportBranchBackup, getBranchRestorePassword, setBranchRestorePassword, restoreBranchBackup,
   type CloudBackupConnection, type CloudBackupRun, type CloudBackupSettings,
   type CloudBackupSchedule, type CloudBackupScheduleInput,
   type MigrationAnalysisResponse,
@@ -38,6 +39,14 @@ export function DataManagementPage() {
   const [organizationRestorePassword, setOrganizationRestorePassword] = useState("");
   const [restorePasswordDraft, setRestorePasswordDraft] = useState("");
   const [revealedRestorePassword, setRevealedRestorePassword] = useState("");
+  const [branchRestorePassword, setBranchRestorePassword] = useState("");
+  const [branchRestorePasswordDraft, setBranchRestorePasswordDraft] = useState("");
+  const [revealedBranchRestorePassword, setRevealedBranchRestorePassword] = useState("");
+  const [branchRestoreFile, setBranchRestoreFile] = useState<File | null>(null);
+  const [branchRestoreReason, setBranchRestoreReason] = useState("");
+  const [branchBackupBusy, setBranchBackupBusy] = useState(false);
+  const [branchBackupMessage, setBranchBackupMessage] = useState<string | null>(null);
+  const [branchBackupError, setBranchBackupError] = useState<string | null>(null);
   const [restoreFormat, setRestoreFormat] = useState<"LABK1" | "LAUNDRYBK" | "UNKNOWN" | null>(null);
   const restoreFileReadId = useRef(0);
   const [restoreReason, setRestoreReason] = useState("");
@@ -177,6 +186,11 @@ export function DataManagementPage() {
   const canRestoreBackup = isBusinessOwner && hasPermission(user, "backups.restore");
   const canReviewRestorePassword = isBusinessOwner && hasPermission(user, "backups.restore_password.view");
   const canChangeRestorePassword = isBusinessOwner && hasPermission(user, "backups.restore_password.manage");
+  const canRunBranchBackup = Boolean(activeBranchId && hasPermission(user, "backups.run"));
+  const canRestoreBranchBackup = Boolean(activeBranchId && hasPermission(user, "backups.restore"));
+  const canReviewBranchRestorePassword = Boolean(activeBranchId && hasPermission(user, "backups.restore_password.view"));
+  const canChangeBranchRestorePassword = Boolean(activeBranchId && hasPermission(user, "backups.restore_password.manage"));
+  const activeBranchName = user?.branches?.find((branch) => branch.id === activeBranchId)?.name ?? "selected branch";
 
   async function refreshCloudData() {
     if (!accessToken) return;
@@ -672,7 +686,7 @@ export function DataManagementPage() {
       return;
     }
     if (organizationRestorePassword.length < 12) {
-      setMessage("Enter the business restoration password. Ask a manager if you do not have it.");
+      setMessage("Enter the restoration password. Contact management if you do not have it.");
       return;
     }
     if (restoreFormat === "LAUNDRYBK" && restorePassword.length < 5) {
@@ -761,7 +775,81 @@ export function DataManagementPage() {
     }
   }
 
-  if (!canManage && !canReadCloudData && !canRestoreBackup && !canReviewRestorePassword && !canChangeRestorePassword) return <main><h1>Data Management</h1><section className="data-management-cloud" aria-labelledby="cloud-backup-heading"><h2 id="cloud-backup-heading">Cloud backups</h2><p>Business-wide backup files and history are available only to the Business Owner. Branch-specific backup access is not enabled.</p></section></main>;
+  async function reviewBranchRestorePassword() {
+    if (!canReviewBranchRestorePassword || !activeBranchId || !accessToken) return;
+    setBranchBackupBusy(true);
+    setBranchBackupError(null);
+    try {
+      const result = await getBranchRestorePassword(activeBranchId, { accessToken });
+      setRevealedBranchRestorePassword(result.password);
+      setBranchBackupMessage("Branch restoration password retrieved securely.");
+    } catch (error) {
+      setBranchBackupError(error instanceof Error ? error.message : "Could not retrieve the branch restoration password.");
+    } finally {
+      setBranchBackupBusy(false);
+    }
+  }
+
+  async function saveBranchRestorePassword() {
+    if (!canChangeBranchRestorePassword || !activeBranchId || !accessToken) return;
+    if (branchRestorePasswordDraft.length < 12) {
+      setBranchBackupError("The branch restoration password must be at least 12 characters.");
+      return;
+    }
+    setBranchBackupBusy(true);
+    setBranchBackupError(null);
+    try {
+      await setBranchRestorePassword(activeBranchId, branchRestorePasswordDraft, { accessToken });
+      setBranchRestorePasswordDraft("");
+      setRevealedBranchRestorePassword("");
+      setBranchBackupMessage("Branch restoration password saved. It applies only to this branch.");
+    } catch (error) {
+      setBranchBackupError(error instanceof Error ? error.message : "Could not change the branch restoration password.");
+    } finally {
+      setBranchBackupBusy(false);
+    }
+  }
+
+  async function handleBranchRestore() {
+    if (!canRestoreBranchBackup || !activeBranchId || !accessToken) return;
+    if (!branchRestoreFile) {
+      setBranchBackupError("Choose a branch backup file to restore.");
+      return;
+    }
+    if (branchRestorePassword.length < 12) {
+      setBranchBackupError("Enter the branch restoration password. Contact management if you do not have it.");
+      return;
+    }
+    if (branchRestoreReason.trim().length < 10 || branchRestoreReason.trim().length > 500) {
+      setBranchBackupError("Restore reason must be between 10 and 500 characters.");
+      return;
+    }
+    if (!window.confirm(`Restore this backup into ${activeBranchName} only? Other branches and business-wide settings will not be changed.`)) return;
+    const sensitiveAuthorization = await requestSensitiveAuthorization();
+    if (!sensitiveAuthorization) return;
+    setBranchBackupBusy(true);
+    setBranchBackupError(null);
+    setBranchBackupMessage(null);
+    try {
+      const result = await restoreBranchBackup(
+        branchRestoreFile,
+        activeBranchId,
+        branchRestorePassword,
+        branchRestoreReason,
+        { accessToken, sensitiveAuthorization },
+      );
+      setBranchBackupMessage(`Branch restore completed. ${result.created} records created and ${result.updated} records updated in ${activeBranchName} only.`);
+      setBranchRestoreFile(null);
+      setBranchRestorePassword("");
+      setBranchRestoreReason("");
+    } catch (error) {
+      setBranchBackupError(error instanceof Error ? error.message : "Branch backup restoration failed.");
+    } finally {
+      setBranchBackupBusy(false);
+    }
+  }
+
+  if (!canManage && !canReadCloudData && !canRestoreBackup && !canReviewRestorePassword && !canChangeRestorePassword && !canRunBranchBackup && !canRestoreBranchBackup && !canReviewBranchRestorePassword && !canChangeBranchRestorePassword) return <main><h1>Data Management</h1><section className="data-management-cloud" aria-labelledby="cloud-backup-heading"><h2 id="cloud-backup-heading">Cloud backups</h2><p>Business-wide backup files and history are available only to the Business Owner. Select an active branch and use the branch backup permissions granted to your account.</p></section></main>;
 
   return (
     <main className="data-management">
@@ -855,9 +943,35 @@ export function DataManagementPage() {
           </div>
         </article>}
 
-        {canExport && (
+        {canRunBranchBackup && (
           <LocalBackupManager key={`${user?.businessId ?? user?.id ?? "default"}:${activeBranchId ?? "unselected"}`} />
         )}
+
+        {(canReviewBranchRestorePassword || canChangeBranchRestorePassword) && (
+          <article className="data-management-tool-card data-management-tool-restore">
+            <div className="data-management-tool-heading"><div><h3>Branch restoration password</h3><p>Applies only to {activeBranchName}. It is separate from the business restoration password and staff login passwords.</p></div></div>
+            {canReviewBranchRestorePassword && <div className="data-management-inline-actions">
+              <button type="button" disabled={branchBackupBusy || !accessToken} onClick={() => void reviewBranchRestorePassword()}>View branch password</button>
+              {revealedBranchRestorePassword && <><code>{revealedBranchRestorePassword}</code><button type="button" onClick={() => void navigator.clipboard.writeText(revealedBranchRestorePassword).then(() => setBranchBackupMessage("Branch restoration password copied."))}>Copy password</button></>}
+            </div>}
+            {canChangeBranchRestorePassword && <div className="data-management-inline-actions">
+              <label>Set a new branch password (at least 12 characters)<input type="password" autoComplete="off" minLength={12} maxLength={256} value={branchRestorePasswordDraft} onChange={(event) => setBranchRestorePasswordDraft(event.target.value)} /></label>
+              <button type="button" disabled={branchBackupBusy || branchRestorePasswordDraft.length < 12} onClick={() => void saveBranchRestorePassword()}>Save branch password</button>
+            </div>}
+          </article>
+        )}
+
+        {canRestoreBranchBackup && (
+          <article className="data-management-tool-card data-management-tool-restore">
+            <div className="data-management-tool-heading"><div><h3>Restore branch backup</h3><p>Merge-only restore for {activeBranchName}. It cannot restore another branch or change business-wide settings, user accounts or passwords.</p></div></div>
+            <label>Choose encrypted branch backup<input type="file" accept=".laundry-branch-backup" onChange={(event) => setBranchRestoreFile(event.target.files?.[0] ?? null)} /></label>
+            {branchRestoreFile && <p className="data-management-selected-file">Selected: {branchRestoreFile.name}</p>}
+            <label>Branch restoration password<input type="password" autoComplete="off" value={branchRestorePassword} onChange={(event) => setBranchRestorePassword(event.target.value)} /></label>
+            <label>Reason for restoring (required, 10–500 characters)<textarea rows={3} maxLength={500} value={branchRestoreReason} onChange={(event) => setBranchRestoreReason(event.target.value)} placeholder="Explain why this branch backup is being restored..." /></label>
+            <button type="button" className="data-management-button data-management-button-warning" disabled={branchBackupBusy || !branchRestoreFile || branchRestorePassword.length < 12 || branchRestoreReason.trim().length < 10 || branchRestoreReason.trim().length > 500} onClick={() => void handleBranchRestore()}>{branchBackupBusy ? "Processing branch backup…" : "Restore selected branch"}</button>
+          </article>
+        )}
+        {(branchBackupMessage || branchBackupError) && <p className={`data-management-feedback ${branchBackupError ? "data-management-feedback-error" : ""}`} role={branchBackupError ? "alert" : "status"}>{branchBackupError ?? branchBackupMessage}</p> }
 
         {canRestoreBackup && (
             <article className="data-management-tool-card data-management-tool-restore">

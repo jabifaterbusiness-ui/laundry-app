@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { exportBackup } from "../../lib/data-management-api.js";
+import { exportBranchBackup } from "../../lib/data-management-api.js";
 import { useAuthStore } from "../../state/auth-store.js";
 
 type Frequency = "DAILY" | "WEEKLY" | "MONTHLY";
@@ -118,7 +118,7 @@ export async function createManualLocalBackup(
   branchId: string,
   auth: { accessToken: string | null },
 ): Promise<{ fileName: string; destination: string }> {
-  const blob = await exportBackup(auth);
+  const blob = await exportBranchBackup(branchId, auth);
   let fileName = "";
   let destination = "your browser's default Downloads folder";
 
@@ -259,12 +259,12 @@ export function LocalBackupManager() {
   }
 
   async function runManualBackup() {
-    if (!accessToken) return;
+    if (!accessToken || !activeBranchId) return;
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      const blob = await exportBackup({ accessToken });
+      const blob = await exportBranchBackup(activeBranchId, { accessToken });
       let fileName: string;
       if (folderHandle) {
         const permission = await folderHandle.requestPermission?.({ mode: "readwrite" });
@@ -284,7 +284,7 @@ export function LocalBackupManager() {
   }
 
   useEffect(() => {
-    if (!accessToken || !folderHandle || !schedules.some((schedule) => schedule.enabled)) return;
+    if (!accessToken || !activeBranchId || !folderHandle || !schedules.some((schedule) => schedule.enabled)) return;
     let cancelled = false;
     const runDueSchedules = async () => {
       if (schedulerBusy.current || cancelled) return;
@@ -300,7 +300,7 @@ export function LocalBackupManager() {
         }
         for (const schedule of due) {
           if (cancelled) break;
-          const blob = await exportBackup({ accessToken });
+          const blob = await exportBranchBackup(activeBranchId, { accessToken });
           const fileName = await writeBackupToFolder(folderHandle, blob);
           setHistory((current) => [{ id: `local-history-${Date.now()}-${schedule.id}`, fileName, savedAt: now.toISOString(), trigger: "SCHEDULED" as const, scheduleName: schedule.name }, ...current].slice(0, 20));
           const key = dateKey(now);
@@ -316,7 +316,7 @@ export function LocalBackupManager() {
     void runDueSchedules();
     const interval = window.setInterval(() => { void runDueSchedules(); }, 30_000);
     return () => { cancelled = true; window.clearInterval(interval); };
-  }, [accessToken, folderHandle, schedules]);
+  }, [accessToken, activeBranchId, folderHandle, schedules]);
 
   function startScheduleEdit(schedule?: LocalBackupSchedule) {
     setEditingScheduleId(schedule?.id ?? null);
@@ -367,10 +367,10 @@ export function LocalBackupManager() {
       <div className="data-management-local-header">
         <div>
           <span className="data-management-eyebrow">ON-DEVICE PROTECTION</span>
-          <h2 id="local-backup-heading">Instant Local Backup</h2>
-          <p>Create an encrypted backup on this device, then schedule repeat local saves.</p>
+          <h2 id="local-backup-heading">Instant Branch Backup</h2>
+          <p>Create an encrypted backup of the selected branch only. Other branches and business-wide settings are excluded.</p>
         </div>
-        <span className="data-management-local-lock">⌑ Device storage</span>
+        <span className="data-management-local-lock">⌑ Branch-only encrypted</span>
       </div>
 
       <div className="data-management-local-destination">
@@ -382,9 +382,10 @@ export function LocalBackupManager() {
       </div>
 
       <div className="data-management-local-manual">
-        <button className="data-management-button data-management-button-manual" type="button" disabled={busy || !accessToken} onClick={() => void runManualBackup()}>{busy ? "Creating backup…" : "↓ Create local backup"}</button>
+        <button className="data-management-button data-management-button-manual" type="button" disabled={busy || !accessToken || !activeBranchId} onClick={() => void runManualBackup()}>{busy ? "Creating backup…" : "↓ Create local backup"}</button>
       </div>
 
+      {!activeBranchId && <p className="data-management-feedback" role="status">Select an active branch before creating or scheduling a branch backup.</p>}
       {message && <p className="data-management-feedback" role="status">{message}</p>}
       {error && <p className="data-management-feedback data-management-feedback-error" role="alert">{error}</p>}
 
