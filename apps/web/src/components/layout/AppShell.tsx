@@ -156,14 +156,14 @@ export function AppShell({ children }: PropsWithChildren) {
   const inboxQuery = useQuery({
     queryKey: ["business-inbox"],
     queryFn: () => getBusinessInbox(accessToken),
-    enabled: Boolean(accessToken && user?.businessId),
+    enabled: Boolean(accessToken && user?.businessId && !isPlatformAdmin),
     refetchInterval: 60_000,
   });
   const inboxUnreadCount = inboxQuery.data?.unreadCount ?? 0;
   const chatUnreadQuery = useQuery({
     queryKey: ["chat-conversations", activeBranchId],
     queryFn: getChatConversations,
-    enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view")),
+    enabled: Boolean(accessToken && activeBranchId && hasPermission(user, "chat.view") && !isPlatformAdmin),
     // ChatAlertManager receives new messages over SSE and invalidates this
     // branch-scoped query. Keep a slower foreground fallback for reconnects;
     // do not repeatedly fetch every conversation while the app is backgrounded.
@@ -602,7 +602,7 @@ export function AppShell({ children }: PropsWithChildren) {
           ) : null}
 
           <div className="topbar-user">
-            {activeBranches.length > 0 ? (
+            {!isPlatformAdmin && activeBranches.length > 0 ? (
               <label className="branch-context-switcher">
                 <span>Branch</span>
                 <select
@@ -967,7 +967,7 @@ export function AppShell({ children }: PropsWithChildren) {
         </aside>
 
         <main className="main-content">
-          {cloudBackupNotification && (
+          {!isPlatformAdmin && cloudBackupNotification && (
             <section
               className={`cloud-backup-progress-banner cloud-backup-progress-banner--${cloudBackupNotification.status}`}
               role={cloudBackupNotification.status === "error" ? "alert" : "status"}
@@ -986,7 +986,7 @@ export function AppShell({ children }: PropsWithChildren) {
               </button>
             </section>
           )}
-          {!isWorkstationMode && activeInboxPopup ? (
+          {!isPlatformAdmin && !isWorkstationMode && activeInboxPopup ? (
             <div className="global-inbox-popup-backdrop" role="presentation">
               <section className="global-inbox-popup" role="dialog" aria-modal="true" aria-labelledby="global-inbox-popup-title">
                 <span className="global-inbox-popup-eyebrow">LAUNDRYANGEL ANNOUNCEMENT</span>
@@ -1004,7 +1004,7 @@ export function AppShell({ children }: PropsWithChildren) {
         </main>
       </div>
 
-      {!isWorkstationMode ? <QuickOperationLauncher
+      {!isPlatformAdmin && !isWorkstationMode ? <QuickOperationLauncher
         operation={quickOperation}
         initialRecordId={quickOperationRecordId}
         onClose={() => {

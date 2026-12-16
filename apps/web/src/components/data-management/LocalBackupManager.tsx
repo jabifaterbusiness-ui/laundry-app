@@ -39,7 +39,7 @@ type WindowWithDirectoryPicker = Window & {
 function backupFilename() {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `LaundryAngel_Backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-${Date.now()}.laundry-backup`;
+  return `LaundryAngel_Backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-${Date.now()}.laundry-branch-backup`;
 }
 
 function scheduleStorageKey(businessId: string, branchId: string) {

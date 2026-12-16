@@ -10,7 +10,7 @@ import {
   updateCloudBackupSchedule, deleteCloudBackupSchedule,
   getCloudBackupIdempotencyKey, clearCloudBackupIdempotencyKey,
   getBusinessRestorePassword, setBusinessRestorePassword,
-  exportBranchBackup, getBranchRestorePassword, setBranchRestorePassword, restoreBranchBackup,
+  getBranchRestorePassword, setBranchRestorePassword, restoreBranchBackup,
   type CloudBackupConnection, type CloudBackupRun, type CloudBackupSettings,
   type CloudBackupSchedule, type CloudBackupScheduleInput,
   type MigrationAnalysisResponse,
@@ -47,6 +47,16 @@ export function DataManagementPage() {
   const [branchBackupBusy, setBranchBackupBusy] = useState(false);
   const [branchBackupMessage, setBranchBackupMessage] = useState<string | null>(null);
   const [branchBackupError, setBranchBackupError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBranchRestorePassword("");
+    setBranchRestorePasswordDraft("");
+    setRevealedBranchRestorePassword("");
+    setBranchRestoreFile(null);
+    setBranchRestoreReason("");
+    setBranchBackupMessage(null);
+    setBranchBackupError(null);
+  }, [activeBranchId]);
   const [restoreFormat, setRestoreFormat] = useState<"LABK1" | "LAUNDRYBK" | "UNKNOWN" | null>(null);
   const restoreFileReadId = useRef(0);
   const [restoreReason, setRestoreReason] = useState("");
