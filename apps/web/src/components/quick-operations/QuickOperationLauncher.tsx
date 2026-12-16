@@ -3,6 +3,7 @@ import { useIsMutating } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api-client.js";
 import { getCustomer, listCustomers } from "../../lib/customers-api.js";
 import { getOrder, listAllOrders } from "../../lib/orders-api.js";
+import { listInvoices } from "../../lib/invoices-api.js";
 import { saveOrderWorkspaceState } from "../../lib/order-workspace-persistence.js";
 import { listOfflineSyncOperations } from "../../lib/offline-sync-queue.js";
 import {
@@ -58,7 +59,7 @@ function fieldLabel(code: string) {
     case "MU":
     case "TO":
     case "SO":
-      return "Order ID";
+      return "Order number";
     case "MC":
       return "Source customer";
     case "TC":
@@ -67,11 +68,11 @@ function fieldLabel(code: string) {
     case "VO":
       return "Order number or invoice number";
     case "RF":
-      return "Payment ID";
+      return "Order number or invoice number";
     case "RI":
     case "RS":
     case "RC":
-      return "Invoice ID";
+      return "Invoice number";
     case "SI":
     case "SR":
       return "Inventory Item ID";
@@ -176,6 +177,11 @@ export function QuickOperationLauncher({
   const [sourceOrders, setSourceOrders] = useState<Array<{ id: string; orderNumber: string; status: string }>>([]);
   const [sourceOrdersLoading, setSourceOrdersLoading] = useState(false);
   const [sourceOrdersError, setSourceOrdersError] = useState<string | null>(null);
+  const [referenceOrders, setReferenceOrders] = useState<Array<{ id: string; orderNumber: string; customerName: string; status: string }>>([]);
+  const [referenceOrdersLoading, setReferenceOrdersLoading] = useState(false);
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [referenceInvoices, setReferenceInvoices] = useState<Array<{ id: string; invoiceNumber: string; orderNumber: string; customerName: string }>>([]);
+  const [referenceInvoicesLoading, setReferenceInvoicesLoading] = useState(false);
   const [quantity, setQuantity] = useState("1");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -213,6 +219,11 @@ export function QuickOperationLauncher({
     setSourceOrders([]);
     setSourceOrdersLoading(false);
     setSourceOrdersError(null);
+    setReferenceOrders([]);
+    setReferenceOrdersLoading(false);
+    setInvoiceSearch("");
+    setReferenceInvoices([]);
+    setReferenceInvoicesLoading(false);
     setQuantity("1");
     setAmount("");
     setReason("");
@@ -284,6 +295,56 @@ export function QuickOperationLauncher({
       .finally(() => { if (active) setSourceCustomersLoading(false); });
     return () => { active = false; };
   }, [operation?.code, accessToken, activeBranchId, sourceCustomerSearch]);
+
+  useEffect(() => {
+    if (!operation || (operation.code !== "MU" && operation.code !== "SO") || !accessToken || !activeBranchId) {
+      setReferenceOrders([]);
+      setReferenceOrdersLoading(false);
+      return;
+    }
+    let active = true;
+    setReferenceOrdersLoading(true);
+    listAllOrders({}, { accessToken }, activeBranchId)
+      .then((orders) => {
+        if (!active) return;
+        setReferenceOrders(orders.map((order) => ({
+          id: order.id,
+          orderNumber: order.orderNumber,
+          customerName: order.customer?.name ?? "Customer unavailable",
+          status: order.status,
+        })));
+      })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : "Unable to load branch orders.");
+      })
+      .finally(() => { if (active) setReferenceOrdersLoading(false); });
+    return () => { active = false; };
+  }, [operation?.code, accessToken, activeBranchId]);
+
+  useEffect(() => {
+    if (!operation || !["RI", "RS", "RC"].includes(operation.code) || !accessToken || !activeBranchId) {
+      setReferenceInvoices([]);
+      setReferenceInvoicesLoading(false);
+      return;
+    }
+    let active = true;
+    setReferenceInvoicesLoading(true);
+    listInvoices({ page: 1, pageSize: 100, search: invoiceSearch.trim() || undefined }, { accessToken }, activeBranchId)
+      .then((response) => {
+        if (!active) return;
+        setReferenceInvoices(response.data.map((invoice) => ({
+          id: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          orderNumber: invoice.order.orderNumber,
+          customerName: invoice.customerName,
+        })));
+      })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : "Unable to load branch invoices.");
+      })
+      .finally(() => { if (active) setReferenceInvoicesLoading(false); });
+    return () => { active = false; };
+  }, [operation?.code, accessToken, activeBranchId, invoiceSearch]);
 
   useEffect(() => {
     if (operation?.code !== "TO" || !sourceCustomerId || !accessToken || !activeBranchId) {
@@ -376,6 +437,7 @@ export function QuickOperationLauncher({
         };
 
       case "VO":
+      case "RF":
         return {
           recordReference: recordId.trim(),
         };
@@ -869,7 +931,7 @@ export function QuickOperationLauncher({
                   label={fieldLabel(activeOperation.code)}
                   value={recordId}
                   onChange={setRecordId}
-                  placeholder={activeOperation.code === "VO" ? "Enter order or invoice number" : "Enter record reference"}
+                  placeholder={["VO", "RF"].includes(activeOperation.code) ? "Enter order or invoice number" : "Enter record reference"}
                   disabled={isSubmitting}
                 />
               ) : null}
