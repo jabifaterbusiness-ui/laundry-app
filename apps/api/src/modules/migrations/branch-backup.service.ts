@@ -356,4 +356,4 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
   };
 }
 
-export const __branchBackupTestHooks = { buildBranchPayload, upsertDirect, upsertChild };
+export const __branchBackupTestHooks = { buildBranchPayload, upsertDirect, upsertChild, hydrateWhere };

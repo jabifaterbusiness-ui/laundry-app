@@ -2,6 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { __branchBackupTestHooks } from "../../src/modules/migrations/branch-backup.service.js";
 
 describe("branch backup scope guards", () => {
+  it("binds every branch query to the selected business and branch", () => {
+    expect(__branchBackupTestHooks.hydrateWhere({
+      businessId: "__BUSINESS__",
+      branchId: "__BRANCH__",
+      customer: { ownerBranchId: "__BRANCH__" },
+    }, "business-a", "branch-a")).toEqual({
+      businessId: "business-a",
+      branchId: "branch-a",
+      customer: { ownerBranchId: "branch-a" },
+    });
+  });
   it("refuses to update an existing record owned by another branch", async () => {
     const tx = {
       order: {

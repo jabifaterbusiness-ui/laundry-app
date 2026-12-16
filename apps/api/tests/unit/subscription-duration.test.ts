@@ -12,6 +12,12 @@ describe("addCalendarDuration for first-use free access", () => {
     }
   });
 
+  it("adds one day exactly for a one-day new-business free-access period", () => {
+    const start = new Date("2026-12-16T08:15:30.000Z");
+    expect(addCalendarDuration(start, 1, "DAYS")).toEqual(new Date("2026-12-17T08:15:30.000Z"));
+    expect(addCalendarDuration(start, 7, "DAYS")).toEqual(new Date("2026-12-23T08:15:30.000Z"));
+  });
+
   it("adds calendar months without converting months to a fixed number of days", () => {
     const start = new Date("2027-01-31T10:00:00.000Z");
     expect(addCalendarDuration(start, 1, "MONTHS")).toEqual(new Date("2027-02-28T10:00:00.000Z"));
