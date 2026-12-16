@@ -73,3 +73,13 @@ export const reminderSendSchema = z.object({
   channels: z.array(channelSchema).min(1).max(2),
   message: z.string().trim().min(1).max(4000),
 }).strict();
+
+export const unpickedOrdersQuerySchema = z.object({
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+  search: z.string().trim().max(120).optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.from && value.to && value.from > value.to) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Start date must be on or before end date", path: ["to"] });
+  }
+});
