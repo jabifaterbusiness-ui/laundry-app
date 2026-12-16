@@ -617,10 +617,11 @@ export function AppShell({ children }: PropsWithChildren) {
                 </select>
               </label>
             ) : null}
-            <div
-              className="app-mode-switch"
-              aria-label="Application mode"
-            >
+            {!isPlatformAdmin ? (
+              <div
+                className="app-mode-switch"
+                aria-label="Application mode"
+              >
               <span className="app-mode-label">Mode</span>
 
               <button
@@ -654,7 +655,8 @@ export function AppShell({ children }: PropsWithChildren) {
               >
                 Customer Workstation Mode
               </button>
-            </div>
+              </div>
+            ) : null}
 
             <details ref={accountMenuRef} className="account-menu">
               <summary className="account-trigger" aria-label="Open account details">

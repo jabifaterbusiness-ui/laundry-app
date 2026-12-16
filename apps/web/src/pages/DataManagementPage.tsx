@@ -39,7 +39,7 @@ export function DataManagementPage() {
   const [organizationRestorePassword, setOrganizationRestorePassword] = useState("");
   const [restorePasswordDraft, setRestorePasswordDraft] = useState("");
   const [revealedRestorePassword, setRevealedRestorePassword] = useState("");
-  const [branchRestorePassword, setBranchRestorePassword] = useState("");
+  const [branchRestorePassword, setBranchRestorePasswordInput] = useState("");
   const [branchRestorePasswordDraft, setBranchRestorePasswordDraft] = useState("");
   const [revealedBranchRestorePassword, setRevealedBranchRestorePassword] = useState("");
   const [branchRestoreFile, setBranchRestoreFile] = useState<File | null>(null);
@@ -49,7 +49,7 @@ export function DataManagementPage() {
   const [branchBackupError, setBranchBackupError] = useState<string | null>(null);
 
   useEffect(() => {
-    setBranchRestorePassword("");
+    setBranchRestorePasswordInput("");
     setBranchRestorePasswordDraft("");
     setRevealedBranchRestorePassword("");
     setBranchRestoreFile(null);
@@ -850,7 +850,7 @@ export function DataManagementPage() {
       );
       setBranchBackupMessage(`Branch restore completed. ${result.created} records created and ${result.updated} records updated in ${activeBranchName} only.`);
       setBranchRestoreFile(null);
-      setBranchRestorePassword("");
+      setBranchRestorePasswordInput("");
       setBranchRestoreReason("");
     } catch (error) {
       setBranchBackupError(error instanceof Error ? error.message : "Branch backup restoration failed.");
@@ -976,7 +976,7 @@ export function DataManagementPage() {
             <div className="data-management-tool-heading"><div><h3>Restore branch backup</h3><p>Merge-only restore for {activeBranchName}. It cannot restore another branch or change business-wide settings, user accounts or passwords.</p></div></div>
             <label>Choose encrypted branch backup<input type="file" accept=".laundry-branch-backup" onChange={(event) => setBranchRestoreFile(event.target.files?.[0] ?? null)} /></label>
             {branchRestoreFile && <p className="data-management-selected-file">Selected: {branchRestoreFile.name}</p>}
-            <label>Branch restoration password<input type="password" autoComplete="off" value={branchRestorePassword} onChange={(event) => setBranchRestorePassword(event.target.value)} /></label>
+            <label>Branch restoration password<input type="password" autoComplete="off" value={branchRestorePassword} onChange={(event) => setBranchRestorePasswordInput(event.target.value)} /></label>
             <label>Reason for restoring (required, 10–500 characters)<textarea rows={3} maxLength={500} value={branchRestoreReason} onChange={(event) => setBranchRestoreReason(event.target.value)} placeholder="Explain why this branch backup is being restored..." /></label>
             <button type="button" className="data-management-button data-management-button-warning" disabled={branchBackupBusy || !branchRestoreFile || branchRestorePassword.length < 12 || branchRestoreReason.trim().length < 10 || branchRestoreReason.trim().length > 500} onClick={() => void handleBranchRestore()}>{branchBackupBusy ? "Processing branch backup…" : "Restore selected branch"}</button>
           </article>
