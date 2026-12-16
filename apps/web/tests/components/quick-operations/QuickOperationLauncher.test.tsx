@@ -1197,7 +1197,8 @@ describe("QuickOperationLauncher", () => {
         "branch-1",
       );
       expect(clearWorkspacesMock).toHaveBeenCalledTimes(1);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toHaveTextContent("Safe stop completed.");
     });
   });
 
