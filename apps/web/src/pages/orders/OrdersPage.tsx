@@ -193,7 +193,7 @@ useEffect(() => {
 
   // Keep page-level UI state synchronized with the selected
   // customer workspace. Workspace mode, rather than activeOrder
-  // being null, determines whether this workspace is in New Drop-off / Received Order
+  // being null, determines whether this workspace is in NEW ORDER
   // or Order Management mode.
   useEffect(() => {
     if (!activeWorkspace) {
@@ -1562,7 +1562,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
     const newOrderContent = showOrderForm ? (
 
         <section aria-labelledby="new-order-heading">
-          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "Drop-off / Received Order Details" : "Order Details"}</h2>
+          <h2 id="new-order-heading">{activeWorkspace?.mode === "new" ? "NEW ORDER" : "Order Details"}</h2>
           <form onSubmit={submitOrder} onChange={() => markOrderFormDirty(true)}>
             <div>
               <div>
@@ -2109,7 +2109,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
                   ? "Creating..."
                   : activeWorkspace?.mode === "edit"
                     ? "Save Invoice Changes"
-                    : "Record drop-off / received order"}
+                    : "NEW ORDER"}
             </button>
 
             <button type="button" onClick={closeForm}>
@@ -2191,7 +2191,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
           ) : (
             <>
               <p>No customer or order is currently open in Order Management.</p>
-              {canCreateOrder ? <button type="button" onClick={openCreate}>New Drop-off / Received Order</button> : null}
+              {canCreateOrder ? <button type="button" onClick={openCreate}>NEW ORDER</button> : null}
             </>
           )}
         </section>
@@ -2213,7 +2213,7 @@ const [orderNotice, setOrderNotice] = useState<string | null>(null);
       {canCreateOrder ? (
         <div>
           <button type="button" onClick={openCreate}>
-            New Drop-off / Received Order
+            NEW ORDER
           </button>
         </div>
       ) : null}
