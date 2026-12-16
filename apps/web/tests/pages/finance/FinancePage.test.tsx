@@ -594,7 +594,7 @@ describe("FinancePage", () => {
     expect(monthlyWhatsApp).toBeEnabled();
     expect(within(section).queryByRole("checkbox", { name: "Daily WhatsApp" })).not.toBeInTheDocument();
     expect(within(section).getByRole("checkbox", { name: "Annual WhatsApp" })).toBeEnabled();
-    expect(within(section).getByRole("note")).toHaveTextContent(/connect the business WhatsApp number/i);
+    expect(section.querySelector(".finance-delivery-guidance")).toHaveTextContent(/connect the business WhatsApp number/i);
     await user.click(monthlyWhatsApp);
 
     await user.click(
