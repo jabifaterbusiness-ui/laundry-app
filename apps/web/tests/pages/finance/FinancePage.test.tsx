@@ -492,6 +492,10 @@ describe("FinancePage", () => {
       }),
     ).toBeInTheDocument();
 
+    expect(await screen.findByRole("heading", { name: "Monthly statement" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Annual statement" })).toBeInTheDocument();
+    expect(document.querySelector(".finance-delivery-schedule-grid")).toBeInTheDocument();
+
     expect(
       await screen.findByRole("checkbox", {
       name: "Automatically send the monthly financial statement",
