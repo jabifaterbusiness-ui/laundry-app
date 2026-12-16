@@ -65,6 +65,7 @@ export function InvoicesPage() {
   const [page, setPage] = useState(1);
   const [invoiceListExpanded, setInvoiceListExpanded] = useState(true);
   const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [dateMonth, setDateMonth] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [status, setStatus] = useState<InvoiceStatus | "">("");
@@ -610,14 +611,28 @@ export function InvoicesPage() {
 
       <div className="invoice-date-filters" aria-label="Filter invoices by date">
         <label>
+          Month
+          <input type="month" aria-label="Invoice month" value={dateMonth} onChange={(event) => {
+            const value = event.target.value;
+            setDateMonth(value);
+            if (value) {
+              const [year, month] = value.split("-").map(Number);
+              const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+              setDateFrom(`${value}-01`);
+              setDateTo(`${value}-${String(lastDay).padStart(2, "0")}`);
+            } else { setDateFrom(""); setDateTo(""); }
+            setPage(1);
+          }} />
+        </label>
+        <label>
           From
-          <input type="date" aria-label="Invoice date from" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} />
+          <input type="date" aria-label="Invoice date from" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateMonth(""); setDateFrom(event.target.value); setPage(1); }} />
         </label>
         <label>
           To
-          <input type="date" aria-label="Invoice date to" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} />
+          <input type="date" aria-label="Invoice date to" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateMonth(""); setDateTo(event.target.value); setPage(1); }} />
         </label>
-        {(dateFrom || dateTo) && <button type="button" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }}>Clear dates</button>}
+        {(dateFrom || dateTo) && <button type="button" onClick={() => { setDateMonth(""); setDateFrom(""); setDateTo(""); setPage(1); }}>Clear dates</button>}
       </div>
 
       {selectedInvoice && (
