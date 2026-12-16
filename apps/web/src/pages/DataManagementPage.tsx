@@ -21,6 +21,7 @@ import { useAuthStore } from "../state/auth-store.js";
 import { useSearchParams } from "react-router-dom";
 import "./DataManagementPage.css";
 import { LocalBackupManager } from "../components/data-management/LocalBackupManager.js";
+import { BranchLocalBackupManager } from "../components/data-management/BranchLocalBackupManager.js";
 import { getMeridiem, to12HourClock, to24HourClock } from "../lib/cloud-backup-time.js";
 
 export function DataManagementPage() {
@@ -953,8 +954,12 @@ export function DataManagementPage() {
           </div>
         </article>}
 
-        {canRunBranchBackup && (
+        {canExport && (
           <LocalBackupManager key={`${user?.businessId ?? user?.id ?? "default"}:${activeBranchId ?? "unselected"}`} />
+        )}
+
+        {canRunBranchBackup && (
+          <BranchLocalBackupManager key={`${user?.businessId ?? user?.id ?? "default"}:${activeBranchId ?? "unselected"}`} />
         )}
 
         {(canReviewBranchRestorePassword || canChangeBranchRestorePassword) && (

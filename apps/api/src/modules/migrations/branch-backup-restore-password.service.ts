@@ -3,16 +3,16 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../middleware/error-handler.js";
 import { decryptBackupData, encryptBackupData } from "./backup-crypto.service.js";
 
-function encryptPassword(password: string, branchId: string): string {
+function encryptPassword(password: string, businessId: string, branchId: string): string {
   return encryptBackupData(Buffer.from(password, "utf8"), {
-    businessId: branchId,
+    businessId: `${businessId}:branch:${branchId}`,
     purpose: "restore-password",
   }).toString("base64");
 }
 
-function decryptPassword(ciphertext: string, branchId: string): string {
+function decryptPassword(ciphertext: string, businessId: string, branchId: string): string {
   return decryptBackupData(Buffer.from(ciphertext, "base64"), {
-    businessId: branchId,
+    businessId: `${businessId}:branch:${branchId}`,
     purpose: "restore-password",
   }).toString("utf8");
 }
@@ -46,7 +46,7 @@ export async function getBranchRestorePassword(businessId: string, branchId: str
       create: {
         businessId,
         branchId,
-        passwordCiphertext: encryptPassword(generated, branchId),
+        passwordCiphertext: encryptPassword(generated, businessId, branchId),
       },
       update: {},
     });
@@ -54,7 +54,7 @@ export async function getBranchRestorePassword(businessId: string, branchId: str
     if (!credential) throw new AppError("Could not initialize the branch restoration password.", 503);
   }
   try {
-    return decryptPassword(credential.passwordCiphertext, branchId);
+    return decryptPassword(credential.passwordCiphertext, businessId, branchId);
   } catch {
     throw new AppError("The branch restoration password cannot be decrypted. Contact management.", 503);
   }
@@ -71,9 +71,9 @@ export async function changeBranchRestorePassword(
     create: {
       businessId,
       branchId,
-      passwordCiphertext: encryptPassword(password, branchId),
+      passwordCiphertext: encryptPassword(password, businessId, branchId),
     },
-    update: { passwordCiphertext: encryptPassword(password, branchId) },
+    update: { passwordCiphertext: encryptPassword(password, businessId, branchId) },
   });
 }
 
@@ -92,7 +92,7 @@ export async function verifyBranchRestorePassword(
   }
   let expected: Buffer;
   try {
-    expected = Buffer.from(decryptPassword(credential.passwordCiphertext, branchId), "utf8");
+    expected = Buffer.from(decryptPassword(credential.passwordCiphertext, businessId, branchId), "utf8");
   } catch {
     throw new AppError("The branch restoration password cannot be verified. Contact management.", 503);
   }

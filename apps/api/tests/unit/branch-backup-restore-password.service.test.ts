@@ -85,6 +85,12 @@ describe("branch restore password service", () => {
       .rejects.toMatchObject({ statusCode: 409 });
   });
 
+  it("uses a distinct authenticated encryption context for each branch", async () => {
+    await changeBranchRestorePassword("business-a", "branch-a", "branch-secret-a-123");
+    await expect(verifyBranchRestorePassword("business-a", "branch-a", "branch-secret-a-123")).resolves.toBeUndefined();
+    await expect(verifyBranchRestorePassword("business-b", "branch-a", "branch-secret-a-123")).rejects.toMatchObject({ statusCode: 404 });
+  });
+
   it("does not expose credentials for branches outside the business", async () => {
     await expect(getBranchRestorePassword("business-b", "branch-a")).rejects.toMatchObject({ statusCode: 404 });
   });

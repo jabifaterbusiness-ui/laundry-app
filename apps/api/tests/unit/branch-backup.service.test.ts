@@ -43,6 +43,19 @@ describe("branch backup scope guards", () => {
     expect(tx.order.findUnique).not.toHaveBeenCalled();
   });
 
+  it("refuses child rows that carry another business identifier", async () => {
+    const tx = { orderItem: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() } };
+    await expect(__branchBackupTestHooks.upsertChild(
+      tx,
+      "orderItem",
+      [{ id: "item-1", businessId: "business-b", orderId: "branch-a-order" }],
+      "orderId",
+      new Set(["branch-a-order"]),
+      "business-a",
+    )).rejects.toMatchObject({ statusCode: 409 });
+    expect(tx.orderItem.findUnique).not.toHaveBeenCalled();
+  });
+
   it("refuses child rows that reference a parent outside the branch payload", async () => {
     const tx = { orderItem: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() } };
     await expect(__branchBackupTestHooks.upsertChild(

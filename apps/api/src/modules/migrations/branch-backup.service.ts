@@ -107,7 +107,7 @@ async function buildBranchPayload(businessId: string, branchId: string): Promise
 export async function exportBranchBackup(businessId: string, branchId: string) {
   const payload = await buildBranchPayload(businessId, branchId);
   const compressed = gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 9 });
-  const encrypted = encryptBackupData(compressed, { businessId: branchId, purpose: "artifact" });
+  const encrypted = encryptBackupData(compressed, { businessId: `${businessId}:branch:${branchId}`, purpose: "artifact" });
   return {
     encrypted,
     checksumSha256: createHash("sha256").update(encrypted).digest("hex"),
@@ -180,6 +180,9 @@ async function upsertChild(
   let created = 0, updated = 0;
   for (const record of records) {
     const id = record.id, parentId = record[parentField];
+    if (record.businessId !== undefined && record.businessId !== businessId) {
+      throw new AppError("Branch backup contains a child record outside this business.", 409);
+    }
     if (typeof id !== "string" || !id || typeof parentId !== "string" || !allowedParents.has(parentId)) {
       throw new AppError("Branch backup contains a child record outside the selected branch.", 409);
     }
@@ -205,7 +208,7 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
   if (!Buffer.isBuffer(buffer) || buffer.length < 40) throw new AppError("Invalid or unsupported branch backup file.", 422);
   let payload: BranchBackupPayload;
   try {
-    const compressed = decryptBackupData(buffer, { businessId: branchId, purpose: "artifact" });
+    const compressed = decryptBackupData(buffer, { businessId: `${businessId}:branch:${branchId}`, purpose: "artifact" });
     payload = JSON.parse(gunzipSync(compressed).toString("utf8")) as BranchBackupPayload;
   } catch {
     throw new AppError("This branch backup cannot be opened for the selected branch. Check the file and branch.", 422);
@@ -293,6 +296,20 @@ export async function restoreBranchBackup(businessId: string, branchId: string, 
 
   const result = await prisma.$transaction(async (tx) => {
     const summary = { created: 0, updated: 0 };
+    const branchData = payload.branch;
+    await tx.branch.update({
+      where: { id: branchId },
+      data: {
+        name: branchData.name,
+        address: branchData.address,
+        orderReadyTimeFormat: branchData.orderReadyTimeFormat,
+        defaultOrderReadyTime: branchData.defaultOrderReadyTime,
+        isActive: branchData.isActive,
+        staffAccessWindowEnabled: branchData.staffAccessWindowEnabled,
+        staffAccessStartTime: branchData.staffAccessStartTime,
+        staffAccessEndTime: branchData.staffAccessEndTime,
+      },
+    });
     const apply = async (model: string, key: string, scopeField = "branchId") => {
       const outcome = await upsertDirect(tx, model, get(key), businessId, branchId, scopeField);
       summary.created += outcome.created; summary.updated += outcome.updated;
