@@ -327,7 +327,7 @@ export function DashboardPage() {
               <p>Drop-offs / Received Orders</p>
               <span className="dashboard-order-count">{formatNumber(report.orders.total)} orders received</span>
               <strong className="dashboard-order-value">{formatMoney(report.orders.orderValue)}</strong>
-              <span className="dashboard-kpi-note">Total value of received orders</span>
+              <span className="dashboard-kpi-note">Total received-order value</span>
             </Link>
 
             <Link className="dashboard-kpi-card" to="/invoices" aria-label="View invoices">
