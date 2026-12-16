@@ -385,7 +385,7 @@ export function CommunicationsPage() {
             setSelectedOrderIds([]);
             setUnpickedPage(1);
             if (value) {
-              const [year, month] = value.split("-").map(Number);
+              const [year = 0, month = 0] = value.split("-").map(Number);
               const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
               setUnpickedFrom(`${value}-01`);
               setUnpickedTo(`${value}-${String(lastDay).padStart(2, "0")}`);
