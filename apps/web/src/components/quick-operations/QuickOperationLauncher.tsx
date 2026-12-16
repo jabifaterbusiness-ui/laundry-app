@@ -463,7 +463,6 @@ export function QuickOperationLauncher({
         };
 
       case "VO":
-      case "RF":
         return {
           recordReference: recordId.trim(),
         };
@@ -480,7 +479,7 @@ export function QuickOperationLauncher({
         }
 
         return {
-          paymentId: recordId.trim(),
+          recordReference: recordId.trim(),
           amount: parsedAmount,
           method,
           ...(reference.trim()
