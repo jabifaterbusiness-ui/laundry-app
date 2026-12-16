@@ -13,6 +13,8 @@ const {
   listCustomersMock,
   getOrderMock,
   listAllOrdersMock,
+  listInvoicesMock,
+  listInventoryItemsMock,
   exportBackupMock,
   listCloudBackupConnectionsMock,
   getCloudBackupSettingsMock,
@@ -32,6 +34,8 @@ const {
   listCustomersMock: vi.fn(),
   getOrderMock: vi.fn(),
   listAllOrdersMock: vi.fn(),
+  listInvoicesMock: vi.fn(),
+  listInventoryItemsMock: vi.fn(),
   exportBackupMock: vi.fn(),
   listCloudBackupConnectionsMock: vi.fn(),
   getCloudBackupSettingsMock: vi.fn(),
@@ -74,6 +78,10 @@ vi.mock("../../../src/lib/customers-api.js", () => ({
   getCustomer: getCustomerMock,
   listCustomers: listCustomersMock,
 }));
+
+vi.mock("../../../src/lib/invoices-api.js", () => ({ listInvoices: listInvoicesMock }));
+
+vi.mock("../../../src/lib/inventory-api.js", () => ({ listInventoryItems: listInventoryItemsMock }));
 
 vi.mock("../../../src/lib/orders-api.js", () => ({
   getOrder: getOrderMock,
@@ -320,7 +328,11 @@ describe("QuickOperationLauncher", () => {
 
     getOrderMock.mockReset();
     listAllOrdersMock.mockReset();
-    listAllOrdersMock.mockResolvedValue([{ id: "order-1", orderNumber: "00001", status: "RECEIVED" }]);
+    listAllOrdersMock.mockResolvedValue([{ id: "order-1", orderNumber: "00001", status: "RECEIVED", customer: { name: "Source Customer" } }]);
+    listInvoicesMock.mockReset();
+    listInvoicesMock.mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 100, total: 0, totalPages: 1 } });
+    listInventoryItemsMock.mockReset();
+    listInventoryItemsMock.mockResolvedValue({ items: [], pagination: { page: 1, pageSize: 100, total: 0, totalPages: 1 } });
     exportBackupMock.mockReset();
     exportBackupMock.mockResolvedValue(new Blob(["backup"]));
     createManualLocalBackupMock.mockReset();
