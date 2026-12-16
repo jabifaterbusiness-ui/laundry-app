@@ -1054,7 +1054,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 2000,
           method: "TRANSFER",
         },
@@ -1084,7 +1084,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 2000,
           method: "TRANSFER",
         },
@@ -1115,7 +1115,7 @@ describe("Quick Operations routes - RF", () => {
       .send({
         code: "RF",
         input: {
-          paymentId: PAYMENT_A,
+          recordReference: "INV-00042",
           amount: 0,
           method: "TRANSFER",
         },
