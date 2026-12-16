@@ -751,7 +751,7 @@ export async function listInvoices(params: ListInvoicesParams) {
   ]);
 
   const invoicesWithPaymentStatus = data.map((invoice) => {
-    const amountPaid = invoice.payments
+    const amountPaid = (invoice.payments ?? [])
       .filter((payment) => payment.status === "POSTED")
       .reduce((sum, payment) => sum + (payment.type === "REFUND" ? -payment.amount : payment.amount), 0);
     const balance = Math.max(0, invoice.totalAmount - amountPaid);
