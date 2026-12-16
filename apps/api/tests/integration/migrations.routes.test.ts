@@ -870,7 +870,7 @@ describe("business restore password authorization", () => {
     expect(JSON.stringify(recordAuditEvent.mock.calls)).not.toContain("replacement-secret-123");
   });
 
-  it("passes the authenticated tenant to restore-password lookup", async () => {
+  it("denies staff access to business-wide restore-password lookup", async () => {
     verifyAccessToken.mockReturnValue({
       userId: "user-2", email: "staff@other.example", role: "STAFF", businessId: "business-2",
     });
@@ -881,7 +881,7 @@ describe("business restore password authorization", () => {
       .get("/api/v1/migrations/backup/restore-password")
       .set("Authorization", "Bearer test-token");
 
-    expect(response.status).toBe(200);
-    expect(getBusinessRestorePassword).toHaveBeenCalledWith("business-2");
+    expect(response.status).toBe(403);
+    expect(getBusinessRestorePassword).not.toHaveBeenCalled();
   });
 });
