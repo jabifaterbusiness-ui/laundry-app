@@ -108,6 +108,7 @@ migrationsRouter.patch(
 );
 migrationsRouter.delete(
   "/backup/cloud/schedules/:id",
+  requireRole("BUSINESS_OWNER"),
   requirePermission("backups.schedules.manage"),
   asyncHandler(requireSensitiveAuthorization),
   asyncHandler(deleteCloudBackupScheduleController),
