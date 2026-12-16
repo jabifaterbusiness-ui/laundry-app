@@ -92,8 +92,8 @@ async function readFolderHandle(key: string): Promise<LocalDirectoryHandle | nul
   return handle;
 }
 
-async function writeBackupToFolder(handle: LocalDirectoryHandle, blob: Blob) {
-  const filename = backupFilename(activeBranchId ?? "unselected");
+async function writeBackupToFolder(handle: LocalDirectoryHandle, blob: Blob, branchId: string) {
+  const filename = backupFilename(branchId);
   const file = await handle.getFileHandle(filename, { create: true });
   const writable = await file.createWritable();
   await writable.write(blob);
@@ -101,11 +101,11 @@ async function writeBackupToFolder(handle: LocalDirectoryHandle, blob: Blob) {
   return filename;
 }
 
-function downloadBackup(blob: Blob) {
+function downloadBackup(blob: Blob, branchId: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = backupFilename(activeBranchId ?? "unselected");
+  anchor.download = backupFilename(branchId);
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -126,7 +126,7 @@ export async function createManualLocalBackup(
     const handle = await readFolderHandle(folderStorageKey(businessId, branchId));
     const permission = await handle?.queryPermission?.({ mode: "readwrite" });
     if (handle && permission === "granted") {
-      fileName = await writeBackupToFolder(handle, blob);
+      fileName = await writeBackupToFolder(handle, blob, branchId);
       destination = handle.name;
     }
   } catch {
@@ -134,7 +134,7 @@ export async function createManualLocalBackup(
   }
 
   if (!fileName) {
-    fileName = downloadBackup(blob);
+    fileName = downloadBackup(blob, branchId);
   }
 
   try {
@@ -269,10 +269,10 @@ export function BranchLocalBackupManager() {
       if (folderHandle) {
         const permission = await folderHandle.requestPermission?.({ mode: "readwrite" });
         if (permission === "denied") throw new Error("Folder access was denied. Choose the folder again and grant permission.");
-        fileName = await writeBackupToFolder(folderHandle, blob);
+        fileName = await writeBackupToFolder(folderHandle, blob, activeBranchId);
         setMessage(`Encrypted local backup saved to “${folderHandle.name}”.`);
       } else {
-        fileName = downloadBackup(blob);
+        fileName = downloadBackup(blob, activeBranchId);
         setMessage("Encrypted backup download started. Choose a folder on supported browsers to remember a local destination.");
       }
       setHistory((current) => [{ id: `local-history-${Date.now()}`, fileName, savedAt: new Date().toISOString(), trigger: "MANUAL" as const }, ...current].slice(0, 20));
@@ -301,7 +301,7 @@ export function BranchLocalBackupManager() {
         for (const schedule of due) {
           if (cancelled) break;
           const blob = await exportBranchBackup(activeBranchId, { accessToken });
-          const fileName = await writeBackupToFolder(folderHandle, blob);
+          const fileName = await writeBackupToFolder(folderHandle, blob, activeBranchId);
           setHistory((current) => [{ id: `local-history-${Date.now()}-${schedule.id}`, fileName, savedAt: now.toISOString(), trigger: "SCHEDULED" as const, scheduleName: schedule.name }, ...current].slice(0, 20));
           const key = dateKey(now);
           setSchedules((current) => current.map((item) => item.id === schedule.id ? { ...item, lastRunKey: key } : item));
