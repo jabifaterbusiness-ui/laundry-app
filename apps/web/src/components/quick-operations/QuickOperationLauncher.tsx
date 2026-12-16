@@ -4,6 +4,7 @@ import { ApiError } from "../../lib/api-client.js";
 import { getCustomer, listCustomers } from "../../lib/customers-api.js";
 import { getOrder, listAllOrders } from "../../lib/orders-api.js";
 import { listInvoices } from "../../lib/invoices-api.js";
+import { listInventoryItems } from "../../lib/inventory-api.js";
 import { saveOrderWorkspaceState } from "../../lib/order-workspace-persistence.js";
 import { listOfflineSyncOperations } from "../../lib/offline-sync-queue.js";
 import {
@@ -75,7 +76,7 @@ function fieldLabel(code: string) {
       return "Invoice number";
     case "SI":
     case "SR":
-      return "Inventory Item ID";
+      return "Inventory item";
     default:
       return "Record ID";
   }
@@ -182,6 +183,9 @@ export function QuickOperationLauncher({
   const [invoiceSearch, setInvoiceSearch] = useState("");
   const [referenceInvoices, setReferenceInvoices] = useState<Array<{ id: string; invoiceNumber: string; orderNumber: string; customerName: string }>>([]);
   const [referenceInvoicesLoading, setReferenceInvoicesLoading] = useState(false);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [referenceInventoryItems, setReferenceInventoryItems] = useState<Array<{ id: string; name: string; sku: string | null }>>([]);
+  const [referenceInventoryLoading, setReferenceInventoryLoading] = useState(false);
   const [quantity, setQuantity] = useState("1");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -224,6 +228,9 @@ export function QuickOperationLauncher({
     setInvoiceSearch("");
     setReferenceInvoices([]);
     setReferenceInvoicesLoading(false);
+    setInventorySearch("");
+    setReferenceInventoryItems([]);
+    setReferenceInventoryLoading(false);
     setQuantity("1");
     setAmount("");
     setReason("");
@@ -345,6 +352,25 @@ export function QuickOperationLauncher({
       .finally(() => { if (active) setReferenceInvoicesLoading(false); });
     return () => { active = false; };
   }, [operation?.code, accessToken, activeBranchId, invoiceSearch]);
+
+  useEffect(() => {
+    if (!operation || !["SI", "SR"].includes(operation.code) || !accessToken || !activeBranchId) {
+      setReferenceInventoryItems([]);
+      setReferenceInventoryLoading(false);
+      return;
+    }
+    let active = true;
+    setReferenceInventoryLoading(true);
+    listInventoryItems({ isActive: true, search: inventorySearch.trim() || undefined, page: 1, pageSize: 100 }, { accessToken })
+      .then((response) => {
+        if (active) setReferenceInventoryItems(response.items.map((item) => ({ id: item.id, name: item.name, sku: item.sku })));
+      })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : "Unable to load inventory items.");
+      })
+      .finally(() => { if (active) setReferenceInventoryLoading(false); });
+    return () => { active = false; };
+  }, [operation?.code, accessToken, activeBranchId, inventorySearch]);
 
   useEffect(() => {
     if (operation?.code !== "TO" || !sourceCustomerId || !accessToken || !activeBranchId) {
@@ -936,6 +962,17 @@ export function QuickOperationLauncher({
             </select>
             {referenceOrdersLoading ? <p role="status">Loading branch orders…</p> : null}
             {!referenceOrdersLoading && referenceOrders.length === 0 ? <p>No orders are available in this branch.</p> : null}
+          </div>
+        ) : ["SI", "SR"].includes(activeOperation.code) ? (
+          <div style={{ marginTop: 14 }}>
+            <label style={labelStyle}>{fieldLabel(activeOperation.code)}</label>
+            <input type="search" aria-label="Search inventory items" value={inventorySearch} onChange={(event) => setInventorySearch(event.target.value)} placeholder="Search item name or SKU" disabled={isSubmitting} style={inputStyle} />
+            <select aria-label={fieldLabel(activeOperation.code)} value={recordId} onChange={(event) => setRecordId(event.target.value)} disabled={isSubmitting || referenceInventoryLoading} style={{ ...inputStyle, marginTop: 8 }}>
+              <option value="">Select an inventory item</option>
+              {referenceInventoryItems.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sku ? ` · SKU ${item.sku}` : ""}</option>)}
+            </select>
+            {referenceInventoryLoading ? <p role="status">Searching inventory…</p> : null}
+            {!referenceInventoryLoading && referenceInventoryItems.length === 0 ? <p>No matching active inventory items found.</p> : null}
           </div>
         ) : ["RI", "RS", "RC"].includes(activeOperation.code) ? (
           <div style={{ marginTop: 14 }}>
