@@ -139,6 +139,31 @@ export function PublicHomePage() {
         </div>
       </section>
 
+      <section className="public-solutions" aria-labelledby="public-solutions-title">
+        <div className="public-section-heading">
+          <span className="public-eyebrow">EXPLORE LAUNDRYANGEL</span>
+          <h2 id="public-solutions-title">Tools for the way your laundry business works.</h2>
+          <p>Explore how LaundryAngel supports business management, order organisation and laundry operations in Nigeria.</p>
+        </div>
+        <div className="public-solution-grid">
+          <a className="public-solution-card" href="/laundry-management-software/">
+            <h3>Laundry management software</h3>
+            <p>Bring customers, orders, payments, staff and reporting together.</p>
+            <span>Explore management software →</span>
+          </a>
+          <a className="public-solution-card" href="/laundry-order-management/">
+            <h3>Laundry order management</h3>
+            <p>Organise customer jobs, order progress, collections and payment records.</p>
+            <span>Explore order management →</span>
+          </a>
+          <a className="public-solution-card" href="/laundry-business-software-nigeria/">
+            <h3>Laundry business software in Nigeria</h3>
+            <p>Explore connected workflows for running and reviewing your laundry operation.</p>
+            <span>Explore the Nigeria solution →</span>
+          </a>
+        </div>
+      </section>
+
       <section className="public-about" id="about">
         <div>
           <span className="public-eyebrow">ABOUT LAUNDRYANGEL</span>
