@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { RequireAuth } from "./routes/RequireAuth.js";
 import { ChatAlertManager } from "./components/chat/ChatAlertManager.js";
 import { AppShell } from "./components/layout/AppShell.js";
@@ -32,6 +32,10 @@ const SetupPage = lazy(() =>
 
 const DashboardPage = lazy(() =>
   import("./pages/DashboardPage.js").then((module) => ({ default: module.DashboardPage })),
+);
+
+const PublicHomePage = lazy(() =>
+  import("./pages/PublicHomePage.js").then((module) => ({ default: module.PublicHomePage })),
 );
 
 const CustomersPage = lazy(() =>
@@ -146,6 +150,37 @@ const ChatPage = lazy(() =>
   import("./pages/chat/ChatPage.js").then((module) => ({ default: module.ChatPage })),
 );
 
+function RouteMetadata() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const isPublicHome = pathname === "/";
+    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.name = "robots";
+      document.head.appendChild(robots);
+    }
+
+    robots.content = isPublicHome ? "index, follow" : "noindex, nofollow";
+
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (isPublicHome) {
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.rel = "canonical";
+        document.head.appendChild(canonical);
+      }
+      canonical.href = "https://www.laundryangelweb.com/";
+    } else {
+      canonical?.remove();
+    }
+  }, [pathname]);
+
+  return null;
+}
+
 function RouteLoading() {
   return (
     <div className="app-route-loading" role="status">
@@ -161,7 +196,7 @@ function BusinessUserRoute() {
 
 function PlatformAdminRoute() {
   const user = useAuthStore((state) => state.user);
-  return user?.securityRole === "PLATFORM_ADMIN" ? <PlatformOwnerPage /> : <Navigate to="/" replace />;
+  return user?.securityRole === "PLATFORM_ADMIN" ? <PlatformOwnerPage /> : <Navigate to="/dashboard" replace />;
 }
 
 function AuthenticatedLayout() {
@@ -182,7 +217,7 @@ function AuthenticatedLayout() {
               <Route path="/account" element={<AccountPage />} />
               <Route path="/help" element={<HelpCentrePage />} />
               <Route element={<BusinessUserRoute />}>
-                <Route path="/" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/data-management" element={<DataManagementPage />} />
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/customers/groups" element={<CustomerGroupsPage />} />
@@ -210,7 +245,7 @@ function AuthenticatedLayout() {
                 <Route path="/branches/sharing" element={<BranchSharingPage />} />
                 <Route path="/inbox" element={<InboxPage />} />
               </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </Suspense>
         </AppShell>
@@ -222,7 +257,9 @@ function AuthenticatedLayout() {
 export function App() {
   return (
     <Suspense fallback={<RouteLoading />}>
+      <RouteMetadata />
       <Routes>
+        <Route path="/" element={<PublicHomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register-business" element={<BusinessRegistrationPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

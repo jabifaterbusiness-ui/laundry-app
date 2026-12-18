@@ -30,7 +30,7 @@ interface NavItem {
 }
 
 const OPERATIONS: NavItem[] = [
-  { label: "Dashboard", href: "/", icon: "⌂" },
+  { label: "Dashboard", href: "/dashboard", icon: "⌂" },
   {
     label: "Customers",
     href: "/customers",
@@ -573,7 +573,7 @@ export function AppShell({ children }: PropsWithChildren) {
             ☰
           </button>
 
-          <Link to="/" className="brand" onClick={closeMobileNav}>
+          <Link to="/dashboard" className="brand" onClick={closeMobileNav}>
             <img
               src="/brand/laundryangel-logo.jpg"
               alt="Laundry Angel"
@@ -634,7 +634,7 @@ export function AppShell({ children }: PropsWithChildren) {
                   setAppMode("NORMAL");
                   setSidebarCollapsed(false);
                   if (location.pathname === "/customer-workstation") {
-                    navigate("/");
+                    navigate("/dashboard");
                   }
                 }}
               >

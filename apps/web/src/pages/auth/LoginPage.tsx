@@ -83,7 +83,7 @@ export function LoginPage() {
         }
       }
       setSession({ ...result, offlineEncryptionKey: offlineMaterial?.encryptionKey ?? null, offlineExpiresAt: offlineMaterial?.expiresAt ?? null });
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch {
       setError("Unable to sign in. Please try again.");
     } finally {
