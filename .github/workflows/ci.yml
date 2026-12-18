@@ -171,6 +171,21 @@ jobs:
       - name: Build production applications
         timeout-minutes: 15
         run: npm run build
+      - name: Verify crawlable SEO landing-page output
+        shell: bash
+        run: |
+          set -euo pipefail
+          for route in laundry-management-software laundry-order-management laundry-business-software-nigeria; do
+            page="apps/web/dist/$route/index.html"
+            test -s "$page"
+            grep -Fq '<meta name="robots" content="index,follow">' "$page"
+            grep -Fq "https://www.laundryangelweb.com/$route/" "$page"
+            grep -Eq '<h1[^>]*>[^<]+' "$page"
+          done
+          test -s apps/web/dist/sitemap.xml
+          for route in laundry-management-software laundry-order-management laundry-business-software-nigeria; do
+            grep -Fq "https://www.laundryangelweb.com/$route/" apps/web/dist/sitemap.xml
+          done
 
 
   deploy-staging:
