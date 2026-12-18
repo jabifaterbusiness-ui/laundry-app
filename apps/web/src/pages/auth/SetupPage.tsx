@@ -93,7 +93,7 @@ export function SetupPage() {
     try {
       const result = await request;
       setSession(result);
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch {
       setError("Unable to create your Laundry Angel organisation.");
     } finally {

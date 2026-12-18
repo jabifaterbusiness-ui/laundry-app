@@ -179,7 +179,7 @@ describe("DashboardPage", () => {
 
     renderDashboard();
 
-    expect(await screen.findByText("120")).toBeInTheDocument();
+    expect(await screen.findByText(/120 orders received/)).toBeInTheDocument();
     expect(screen.getByText("₦1,000,000")).toBeInTheDocument();
     expect(screen.getAllByText("₦350,000")).toHaveLength(2);
     expect(screen.getAllByText("₦650,000")).toHaveLength(2);
@@ -284,10 +284,10 @@ describe("DashboardPage", () => {
 
     renderDashboard();
 
-    await screen.findByText("120");
-    expect(await screen.findByText("Total received-order value: ₦538,156")).toBeInTheDocument();
+    await screen.findByText(/120 orders received/);
+    expect(await screen.findByText("Total received-order value")).toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: "View drop-offs / received orders" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /View drop-offs \/ received orders/i })).toHaveAttribute(
       "href",
       "/orders",
     );
@@ -315,7 +315,7 @@ describe("DashboardPage", () => {
 
     renderDashboard();
 
-    await screen.findByText("120");
+    await screen.findByText(/120 orders received/);
 
     expect(
       screen.queryByRole("link", { name: /Subscription.*Open subscription/i }),
@@ -337,7 +337,7 @@ describe("DashboardPage", () => {
 
     renderDashboard();
 
-    await screen.findByText("120");
+    await screen.findByText(/120 orders received/);
 
     expect(screen.getByRole("heading", { name: "Business areas" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Orders.*Open workspace/i })).toHaveAttribute(

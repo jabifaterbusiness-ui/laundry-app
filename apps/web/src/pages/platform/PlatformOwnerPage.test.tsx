@@ -497,7 +497,7 @@ describe("PlatformOwnerPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Platform Owner Control Center",
+        name: "Platform Administration Control Center",
       }),
     ).toBeInTheDocument();
 
@@ -588,7 +588,7 @@ describe("PlatformOwnerPage", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: "Platform Owner Control Center",
+        name: "Platform Administration Control Center",
       }),
     ).toBeInTheDocument();
   });
@@ -598,7 +598,7 @@ describe("PlatformOwnerPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Platform Owner Control Center",
+        name: "Platform Administration Control Center",
       }),
     ).toBeInTheDocument();
 
@@ -744,7 +744,7 @@ describe("PlatformOwnerPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Platform Owner Control Center",
+        name: "Platform Administration Control Center",
       }),
     ).toBeInTheDocument();
 
@@ -886,7 +886,7 @@ describe("PlatformOwnerPage", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Platform Owner Control Center",
+        name: "Platform Administration Control Center",
       }),
     ).toBeInTheDocument();
 

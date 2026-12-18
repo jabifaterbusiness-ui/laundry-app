@@ -4,14 +4,22 @@ import { MemoryRouter } from "react-router-dom";
 import { App } from "../src/App.js";
 
 describe("App routing", () => {
-  it("redirects an unauthenticated user from / to /login", async () => {
+  it("renders the public homepage at /", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: /run your laundry business with clarity and control/i,
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getAllByRole("link", { name: /get started/i }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("renders the login form at /login", async () => {

@@ -179,7 +179,7 @@ describe("BusinessRegistrationPage", () => {
         refreshToken: "refresh-token",
       }),
     );
-    expect(navigateMock).toHaveBeenCalledWith("/", { replace: true });
+    expect(navigateMock).toHaveBeenCalledWith("/dashboard", { replace: true });
     expect(screen.getByLabelText("Password")).toHaveValue("");
     expect(screen.getByLabelText("Confirm password")).toHaveValue("");
   });

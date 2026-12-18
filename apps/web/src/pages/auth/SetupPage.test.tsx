@@ -126,7 +126,7 @@ describe("SetupPage credential lifecycle", () => {
       expect(setSessionMock).toHaveBeenCalledWith(
         expect.objectContaining({ accessToken: "access-token" }),
       );
-      expect(navigateMock).toHaveBeenCalledWith("/", { replace: true });
+      expect(navigateMock).toHaveBeenCalledWith("/dashboard", { replace: true });
     });
     expect(passwordInput).toHaveValue("");
   });
