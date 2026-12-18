@@ -169,12 +169,19 @@ export function PublicHomePage() {
           <span className="public-eyebrow">ABOUT LAUNDRYANGEL</span>
           <h2>Modern technology for the laundry industry.</h2>
         </div>
-        <p>
-          LaundryAngel helps laundry operators modernise daily business
-          operations through accessible, reliable, and practical technology.
-          From receiving an order to recording payment and reviewing business
-          performance, the platform brings essential workflows together.
-        </p>
+        <div>
+          <p>
+            LaundryAngel helps laundry operators modernise daily business
+            operations through accessible, reliable, and practical technology.
+            From receiving an order to recording payment and reviewing business
+            performance, the platform brings essential workflows together.
+          </p>
+          <p>
+            Meet <a href="/founder/">Jabi Fater Peter, Founder &amp; Owner of LaundryAngel</a>,
+            whose professional profile brings together accounting, internal auditing
+            and business technology.
+          </p>
+        </div>
       </section>
 
       <section className="public-final-cta">
@@ -192,6 +199,7 @@ export function PublicHomePage() {
           <span>Laundry<span>Angel</span></span>
         </Link>
         <span>© {new Date().getFullYear()} LaundryAngel. All rights reserved.</span>
+        <a href="/founder/">Meet the founder</a>
         <Link to="/login">Sign in</Link>
       </footer>
     </main>
